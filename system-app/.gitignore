@@ -49,3 +49,6 @@ example
 
 # test output
 coverage/
+
+# firebase emulator logs
+*-debug.log

@@ -1,12 +1,85 @@
 rules_version = '2';
 
-// Deny by default. Per-collection rules are added with the feature that needs
-// them (users and usernames in M1, splits and votes in M5) and tested with the
-// Firebase Emulator.
+// Deny by default. Each feature adds its own rules and tests (tests/rules).
+//
+// No Cloud Functions (Spark plan), so uniqueness and ownership are enforced
+// here: a username doc can only be created for yourself, never edited, and a
+// user profile can only point at a username that belongs to the same user.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // ---- usernames/{name}: { uid, email } --------------------------------
+    // `get` is public so a username can be resolved to an email at login.
+    // `list` is denied, so usernames and emails cannot be enumerated.
+    match /usernames/{name} {
+      allow get: if true;
+      allow list: if false;
+
+      allow create: if signedIn()
+        && name.matches('^[a-z0-9_]{3,20}$')
+        && request.resource.data.keys().hasOnly(['uid', 'email'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email is string
+        && request.auth.token.email != null
+        && request.resource.data.email.lower() == request.auth.token.email.lower();
+
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // ---- users/{uid} -----------------------------------------------------
+    match /users/{uid} {
+      function ownsUsername(username) {
+        return existsAfter(/databases/$(database)/documents/usernames/$(username))
+          && getAfter(/databases/$(database)/documents/usernames/$(username)).data.uid == uid;
+      }
+
+      // Roughly 13 years (4745 days); the app checks the exact age.
+      function oldEnough(birthday) {
+        return birthday is timestamp
+          && birthday <= request.time - duration.value(4745, 'd');
+      }
+
+      allow read: if isOwner(uid);
+
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly([
+          'username', 'email', 'sex', 'birthday', 'profileComplete', 'createdAt',
+          'consentAcceptedAt', 'xp', 'level', 'streak', 'settings'
+        ])
+        && request.resource.data.username is string
+        && request.resource.data.username.matches('^[a-z0-9_]{3,20}$')
+        && ownsUsername(request.resource.data.username)
+        && request.resource.data.email is string
+        && request.resource.data.email.lower() == request.auth.token.email.lower()
+        && request.resource.data.sex in ['male', 'female']
+        && oldEnough(request.resource.data.birthday)
+        && request.resource.data.profileComplete == true
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.consentAcceptedAt == request.time
+        && request.resource.data.xp == 0
+        && request.resource.data.level == 1;
+
+      // Immutable: email, createdAt, consentAcceptedAt. A changed username must
+      // be claimed in the same write. XP/level caps arrive with M7.
+      allow update: if isOwner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['username', 'sex', 'birthday', 'profileComplete', 'xp', 'level', 'streak', 'settings'])
+        && request.resource.data.username.matches('^[a-z0-9_]{3,20}$')
+        && (request.resource.data.username == resource.data.username
+            || ownsUsername(request.resource.data.username))
+        && request.resource.data.sex in ['male', 'female']
+        && oldEnough(request.resource.data.birthday);
+
+      allow delete: if isOwner(uid);
     }
   }
 }

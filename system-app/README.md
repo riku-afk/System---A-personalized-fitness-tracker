@@ -23,9 +23,16 @@ cp .env.example .env     # then fill in the values below
 1. In the [Firebase console](https://console.firebase.google.com), create a project (or use yours).
 2. Add a **Web app** and copy its config into `.env` (`EXPO_PUBLIC_FIREBASE_*`).
 3. Enable **Authentication** → Email/Password and Google.
-4. Create a **Firestore** database. Deploy the rules with `firebase deploy --only firestore:rules`
-   (`firestore.rules` denies everything until the feature rules land in M1+).
-5. Google sign-in client IDs (`EXPO_PUBLIC_GOOGLE_*`) are needed from M1.
+4. Create a **Firestore** database, then deploy the rules (re-deploy whenever `firestore.rules` changes):
+   ```bash
+   npx firebase login
+   npx firebase deploy --only firestore:rules --project <your-project-id>
+   ```
+5. **Google sign-in:** set `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` to the *Web client* ID
+   (Firebase console → Authentication → Sign-in method → Google → Web SDK configuration).
+   For Android, add the build's **SHA-1** fingerprint to the Android app in Project settings
+   (`eas credentials` shows the development build's SHA-1). iOS also needs
+   `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`.
 
 `.env` is git-ignored. Only `.env.example` is committed.
 
@@ -57,7 +64,16 @@ Until M1 adds Google sign-in, `npm run android` with a local Android SDK also wo
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint (with Prettier rules) |
 | `npm test` | Jest + React Native Testing Library |
+| `npm run test:rules` | Firestore rules tests on the local emulator (needs Java 11+) |
 | `npm run format` | Format the repo with Prettier |
+
+## Testing the Firestore rules
+
+`npm run test:rules` starts the Firestore emulator and runs `tests/rules`. It needs Java 11 or newer.
+On Windows the emulator's Java process can outlive the run and keep port 8080 busy
+("Could not start Firestore Emulator, port taken"). End the leftover `java` process and rerun.
+`firebase-tools` is pinned to 13.x because 14+ requires JDK 25, and
+`@firebase/rules-unit-testing` is overridden to accept Firebase 13 (see `overrides` in `package.json`).
 
 ## Project layout
 

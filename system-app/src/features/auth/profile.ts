@@ -1,0 +1,64 @@
+import type { UserProfile, ThemePreference } from '@/features/auth/types';
+import { sexSchema } from '@/lib/schemas';
+
+interface TimestampLike {
+  toDate: () => Date;
+}
+
+function isTimestampLike(value: unknown): value is TimestampLike {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as TimestampLike).toDate === 'function'
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+const THEMES: ThemePreference[] = ['system', 'light', 'dark'];
+
+/**
+ * Maps raw Firestore data to a `UserProfile`. Returns null when the document
+ * is missing the fields a complete profile needs, so the auth gate sends the
+ * user to profile setup instead of crashing on bad data.
+ */
+export function profileFromData(uid: string, data: unknown): UserProfile | null {
+  if (!isRecord(data)) return null;
+
+  const sex = sexSchema.safeParse(data.sex);
+  if (
+    typeof data.username !== 'string' ||
+    typeof data.email !== 'string' ||
+    !sex.success ||
+    !isTimestampLike(data.birthday)
+  ) {
+    return null;
+  }
+
+  const streak = isRecord(data.streak) ? data.streak : {};
+  const settings = isRecord(data.settings) ? data.settings : {};
+  const theme = THEMES.find((t) => t === settings.theme) ?? 'system';
+
+  return {
+    uid,
+    username: data.username,
+    email: data.email,
+    sex: sex.data,
+    birthday: data.birthday.toDate(),
+    profileComplete: data.profileComplete === true,
+    xp: typeof data.xp === 'number' ? data.xp : 0,
+    level: typeof data.level === 'number' ? data.level : 1,
+    streak: {
+      current: typeof streak.current === 'number' ? streak.current : 0,
+      best: typeof streak.best === 'number' ? streak.best : 0,
+      lastWorkoutDate: typeof streak.lastWorkoutDate === 'string' ? streak.lastWorkoutDate : null,
+    },
+    settings: {
+      theme,
+      notifications: settings.notifications === true,
+      reminderTime: typeof settings.reminderTime === 'string' ? settings.reminderTime : '18:00',
+    },
+  };
+}

@@ -1,0 +1,282 @@
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import { readFileSync } from 'fs';
+import {
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  collection,
+  serverTimestamp,
+  setLogLevel,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  writeBatch,
+} from 'firebase/firestore';
+
+// Denied writes are expected here; keep the SDK from logging each one.
+setLogLevel('silent');
+
+let env: RulesTestEnvironment;
+
+const ALICE = { uid: 'alice', email: 'alice@example.com' };
+const BOB = { uid: 'bob', email: 'bob@example.com' };
+
+const asUser = (u: { uid: string; email: string }) =>
+  env.authenticatedContext(u.uid, { email: u.email }).firestore();
+const asGuest = () => env.unauthenticatedContext().firestore();
+
+type Db = ReturnType<typeof asGuest>;
+
+/** A valid `users/{uid}` document. Override fields to build invalid ones. */
+function userDoc(
+  u: { email: string },
+  username: string,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    username,
+    email: u.email,
+    sex: 'female',
+    birthday: Timestamp.fromDate(new Date('1995-06-15')),
+    profileComplete: true,
+    createdAt: serverTimestamp(),
+    consentAcceptedAt: serverTimestamp(),
+    xp: 0,
+    level: 1,
+    streak: { current: 0, best: 0, lastWorkoutDate: null },
+    settings: { theme: 'system', notifications: false, reminderTime: '18:00' },
+    ...overrides,
+  };
+}
+
+/** Mirrors the app: claim the username and create the profile in one batch. */
+async function register(
+  db: Db,
+  u: { uid: string; email: string },
+  username: string,
+  userOverrides: Record<string, unknown> = {},
+) {
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'usernames', username), { uid: u.uid, email: u.email });
+  batch.set(doc(db, 'users', u.uid), userDoc(u, username, userOverrides));
+  return batch.commit();
+}
+
+/** Seed data, bypassing rules. */
+async function seed(fn: (db: Db) => Promise<void>) {
+  await env.withSecurityRulesDisabled(async (ctx) => fn(ctx.firestore()));
+}
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-system',
+    firestore: { rules: readFileSync('firestore.rules', 'utf8') },
+  });
+});
+
+afterAll(async () => {
+  await env.cleanup();
+});
+
+beforeEach(async () => {
+  await env.clearFirestore();
+});
+
+describe('default', () => {
+  it('denies collections that have no rules', async () => {
+    await assertFails(getDoc(doc(asUser(ALICE), 'splits', 'x')));
+    await assertFails(setDoc(doc(asUser(ALICE), 'splits', 'x'), { name: 'x' }));
+    await assertFails(getDoc(doc(asUser(ALICE), 'users', 'alice', 'plan', 'mon')));
+  });
+});
+
+describe('usernames', () => {
+  beforeEach(async () => {
+    await seed((db) => setDoc(doc(db, 'usernames', 'bob'), { uid: BOB.uid, email: BOB.email }));
+  });
+
+  it('can be read by anyone with get (login lookup)', async () => {
+    await assertSucceeds(getDoc(doc(asGuest(), 'usernames', 'bob')));
+  });
+
+  it('cannot be listed', async () => {
+    await assertFails(getDocs(collection(asGuest(), 'usernames')));
+    await assertFails(getDocs(collection(asUser(ALICE), 'usernames')));
+  });
+
+  it('can be claimed by a signed-in user for themselves', async () => {
+    await assertSucceeds(
+      setDoc(doc(asUser(ALICE), 'usernames', 'alice'), { uid: ALICE.uid, email: ALICE.email }),
+    );
+  });
+
+  it('accepts an email that differs only in case', async () => {
+    await assertSucceeds(
+      setDoc(doc(asUser(ALICE), 'usernames', 'alice'), {
+        uid: ALICE.uid,
+        email: 'Alice@Example.com',
+      }),
+    );
+  });
+
+  it('cannot be claimed while signed out', async () => {
+    await assertFails(
+      setDoc(doc(asGuest(), 'usernames', 'ghost'), { uid: ALICE.uid, email: ALICE.email }),
+    );
+  });
+
+  it('cannot be claimed for another uid', async () => {
+    await assertFails(
+      setDoc(doc(asUser(ALICE), 'usernames', 'alice'), { uid: BOB.uid, email: ALICE.email }),
+    );
+  });
+
+  it('cannot map to someone else’s email', async () => {
+    await assertFails(
+      setDoc(doc(asUser(ALICE), 'usernames', 'alice'), { uid: ALICE.uid, email: BOB.email }),
+    );
+  });
+
+  it('cannot be taken over once claimed', async () => {
+    await assertFails(
+      setDoc(doc(asUser(ALICE), 'usernames', 'bob'), { uid: ALICE.uid, email: ALICE.email }),
+    );
+  });
+
+  it.each(['ab', 'a'.repeat(21), 'Alice', 'al ice', 'al-ice'])(
+    'rejects invalid name %s',
+    async (name) => {
+      await assertFails(
+        setDoc(doc(asUser(ALICE), 'usernames', name), { uid: ALICE.uid, email: ALICE.email }),
+      );
+    },
+  );
+
+  it('rejects extra fields', async () => {
+    await assertFails(
+      setDoc(doc(asUser(ALICE), 'usernames', 'alice'), {
+        uid: ALICE.uid,
+        email: ALICE.email,
+        admin: true,
+      }),
+    );
+  });
+
+  it('cannot be updated, even by the owner', async () => {
+    await assertFails(
+      updateDoc(doc(asUser(BOB), 'usernames', 'bob'), { email: 'new@example.com' }),
+    );
+  });
+
+  it('can be released only by its owner', async () => {
+    await assertFails(deleteDoc(doc(asUser(ALICE), 'usernames', 'bob')));
+    await assertSucceeds(deleteDoc(doc(asUser(BOB), 'usernames', 'bob')));
+  });
+});
+
+describe('users', () => {
+  it('can be created together with the username claim', async () => {
+    await assertSucceeds(register(asUser(ALICE), ALICE, 'alice'));
+  });
+
+  it('cannot be created without claiming the username', async () => {
+    await assertFails(setDoc(doc(asUser(ALICE), 'users', 'alice'), userDoc(ALICE, 'alice')));
+  });
+
+  it('cannot be created with a username claimed by someone else', async () => {
+    await seed((db) => setDoc(doc(db, 'usernames', 'bob'), { uid: BOB.uid, email: BOB.email }));
+    await assertFails(setDoc(doc(asUser(ALICE), 'users', 'alice'), userDoc(ALICE, 'bob')));
+  });
+
+  it('cannot be created for another uid', async () => {
+    await assertFails(register(asUser(ALICE), BOB, 'bob'));
+  });
+
+  it('rejects users younger than 13', async () => {
+    const recent = new Date();
+    recent.setFullYear(recent.getFullYear() - 10);
+    await assertFails(
+      register(asUser(ALICE), ALICE, 'alice', { birthday: Timestamp.fromDate(recent) }),
+    );
+  });
+
+  it('rejects a spoofed starting XP or level', async () => {
+    await assertFails(register(asUser(ALICE), ALICE, 'alice', { xp: 9999 }));
+    await assertFails(register(asUser(ALICE), ALICE, 'alice', { level: 50 }));
+  });
+
+  it('rejects a client-supplied createdAt', async () => {
+    await assertFails(
+      register(asUser(ALICE), ALICE, 'alice', {
+        createdAt: Timestamp.fromDate(new Date('2000-01-01')),
+      }),
+    );
+  });
+
+  it('rejects unknown fields and invalid sex', async () => {
+    await assertFails(register(asUser(ALICE), ALICE, 'alice', { isAdmin: true }));
+    await assertFails(register(asUser(ALICE), ALICE, 'alice', { sex: 'other' }));
+  });
+
+  it('rejects an email that is not the account email', async () => {
+    await assertFails(register(asUser(ALICE), ALICE, 'alice', { email: BOB.email }));
+  });
+
+  describe('once created', () => {
+    beforeEach(async () => {
+      await assertSucceeds(register(asUser(ALICE), ALICE, 'alice'));
+    });
+
+    it('is readable only by its owner', async () => {
+      await assertSucceeds(getDoc(doc(asUser(ALICE), 'users', 'alice')));
+      await assertFails(getDoc(doc(asUser(BOB), 'users', 'alice')));
+      await assertFails(getDoc(doc(asGuest(), 'users', 'alice')));
+    });
+
+    it('lets the owner update settings and progress', async () => {
+      await assertSucceeds(
+        updateDoc(doc(asUser(ALICE), 'users', 'alice'), {
+          'settings.theme': 'dark',
+          xp: 40,
+          streak: { current: 1, best: 1, lastWorkoutDate: '2026-12-14' },
+        }),
+      );
+    });
+
+    it('keeps email and createdAt immutable', async () => {
+      await assertFails(
+        updateDoc(doc(asUser(ALICE), 'users', 'alice'), { email: 'x@example.com' }),
+      );
+      await assertFails(
+        updateDoc(doc(asUser(ALICE), 'users', 'alice'), { createdAt: Timestamp.now() }),
+      );
+    });
+
+    it('rejects updates from other users', async () => {
+      await assertFails(updateDoc(doc(asUser(BOB), 'users', 'alice'), { xp: 10 }));
+    });
+
+    it('rejects switching to a username that is not claimed', async () => {
+      await assertFails(updateDoc(doc(asUser(ALICE), 'users', 'alice'), { username: 'alice2' }));
+    });
+
+    it('allows switching username when claimed in the same batch', async () => {
+      const db = asUser(ALICE);
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'usernames', 'alice2'), { uid: ALICE.uid, email: ALICE.email });
+      batch.update(doc(db, 'users', 'alice'), { username: 'alice2' });
+      await assertSucceeds(batch.commit());
+    });
+
+    it('can be deleted only by its owner', async () => {
+      await assertFails(deleteDoc(doc(asUser(BOB), 'users', 'alice')));
+      await assertSucceeds(deleteDoc(doc(asUser(ALICE), 'users', 'alice')));
+    });
+  });
+});

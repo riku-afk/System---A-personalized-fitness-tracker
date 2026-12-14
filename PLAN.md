@@ -104,7 +104,7 @@ Each milestone ends with a working app, passing lint/tests, and **one commit pus
 - README with setup steps
 - **Commit:** `chore: scaffold Expo app with Firebase, theming and tooling`
 
-### M1: Authentication
+### M1: Authentication ✅
 - **Register:** email, username, password, sex, birthday (age is calculated, not entered). Min age 13. Username unique, 3–20 chars, `[a-z0-9_]`
 - **Login:** username **or** email + password. A username is turned into an email by a callable Cloud Function so emails are never public
 - **Google sign-in** → if `profileComplete` is false, go to **Profile setup** (username, sex, birthday)
@@ -195,3 +195,5 @@ Decided at project start. This section overrides the Cloud Functions wording in 
 - **XP (M7):** computed on the client. Rules cap how much XP and level can change per write. Cheating only affects the user's own profile.
 - **Account deletion (M6):** client-side batch delete of the user's documents.
 - **Offline (M8):** the Firestore JS SDK has no persistent cache on React Native (IndexedDB is unavailable), so offline support there means the in-memory cache plus queued local state, not full persistence.
+- **Profile document (M1):** `users/{uid}` is created only when the profile is complete (register, or profile setup after Google), always with `profileComplete: true`. A signed-in user with no document is sent to profile setup. It also stores `consentAcceptedAt`. `streak.lastWorkoutDate` is a `yyyy-MM-dd` string (or null), not a Timestamp.
+- **Password reset (M1):** the reset screen is `(auth)/forgot-password` and always shows the same confirmation, whether or not the email has an account.

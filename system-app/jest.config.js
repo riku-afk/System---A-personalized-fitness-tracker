@@ -3,5 +3,7 @@ module.exports = {
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
   },
-  testPathIgnorePatterns: ['/node_modules/', '/.expo/'],
+  // The first render in a cold Jest cache is slow.
+  testTimeout: 20000,
+  testPathIgnorePatterns: ['/node_modules/', '/.expo/', '/tests/rules/'],
 };
