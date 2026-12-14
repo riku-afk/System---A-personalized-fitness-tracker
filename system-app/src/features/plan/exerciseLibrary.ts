@@ -1,4 +1,4 @@
-import type { MuscleId } from '@/lib/muscles';
+import { MUSCLES, MUSCLE_GROUPS, type MuscleGroup, type MuscleId } from '@/lib/muscles';
 
 export type Equipment = 'barbell' | 'dumbbell' | 'machine' | 'cable' | 'bodyweight';
 
@@ -182,4 +182,44 @@ export function searchExercises(query: string): readonly LibraryExercise[] {
   const q = query.trim().toLowerCase();
   if (!q) return EXERCISE_LIBRARY;
   return EXERCISE_LIBRARY.filter((ex) => ex.name.toLowerCase().includes(q));
+}
+
+/** A category chip in the picker: one muscle group, or everything. */
+export type ExerciseFilter = MuscleGroup | 'all';
+
+/**
+ * The category an exercise is listed under in the "All" view: the group of its
+ * first primary muscle, so every exercise appears exactly once.
+ */
+export function exerciseCategory(exercise: LibraryExercise): MuscleGroup {
+  return MUSCLES[exercise.primary[0]].group;
+}
+
+/** True when any primary muscle is in the group (Deadlift counts for both Back and Legs). */
+export function exerciseTargetsGroup(exercise: LibraryExercise, group: MuscleGroup): boolean {
+  return exercise.primary.some((id) => MUSCLES[id].group === group);
+}
+
+/** Library entries matching the search text, narrowed to one muscle group if chosen. */
+export function browseExercises(
+  query: string,
+  filter: ExerciseFilter = 'all',
+): readonly LibraryExercise[] {
+  const found = searchExercises(query);
+  return filter === 'all' ? found : found.filter((ex) => exerciseTargetsGroup(ex, filter));
+}
+
+export interface ExerciseSection {
+  group: MuscleGroup;
+  title: string;
+  data: LibraryExercise[];
+}
+
+/** Splits a list into one section per category, in the order of the filter chips. */
+export function sectionExercises(exercises: readonly LibraryExercise[]): ExerciseSection[] {
+  return MUSCLE_GROUPS.map(({ id, label }) => ({
+    group: id,
+    title: label,
+    data: exercises.filter((ex) => exerciseCategory(ex) === id),
+  })).filter((section) => section.data.length > 0);
 }

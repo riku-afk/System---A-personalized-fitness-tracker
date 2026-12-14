@@ -2,6 +2,7 @@ import type { PlanDay, PlanExercise } from '@/lib/schemas';
 
 import {
   addExercise,
+  addExercises,
   addSet,
   adjustRest,
   buildSessionContent,
@@ -138,6 +139,12 @@ describe('editing sets', () => {
     const skipped = setSkipped(s, keyOf(s, 0), true);
     expect(skipped.exercises[0].skipped).toBe(true);
     expect(setSkipped(skipped, keyOf(s, 0), false).exercises[0].skipped).toBe(false);
+  });
+
+  it('adds several exercises at once, in order', () => {
+    const s = addExercises(createFreeformSession('u', NOW), [curl, bench]);
+    expect(s.exercises.map((e) => e.name)).toEqual(['Curl', 'Bench Press']);
+    expect(addExercises(s, [])).toEqual(s);
   });
 
   it('adds an exercise mid-workout', () => {

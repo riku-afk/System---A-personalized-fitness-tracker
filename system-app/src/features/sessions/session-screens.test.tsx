@@ -159,6 +159,21 @@ describe('workout session screen', () => {
     expect(screen.getByRole('button', { name: 'Restore Dips' })).toBeTruthy();
   });
 
+  it('adds several exercises from the picker in one go', async () => {
+    startWorkout();
+    await render(<WorkoutSessionScreen />);
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Add exercise' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Arms exercises' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: /^Barbell Curl/ }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Core exercises' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: /^Plank/ }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add 2 exercises' }));
+
+    const names = useSessionStore.getState().session?.exercises.map((e) => e.name);
+    expect(names).toEqual(['Bench Press', 'Dips', 'Barbell Curl', 'Plank']);
+  });
+
   it('finishes: saves the workout, opens its summary and clears the in-progress workout', async () => {
     mockSave.mockResolvedValue(savedSession);
     startWorkout();

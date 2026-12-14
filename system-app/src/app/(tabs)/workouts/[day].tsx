@@ -1,8 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { StyleSheet, Switch, View } from 'react-native';
+import { Platform, StyleSheet, Switch, View } from 'react-native';
+import { Gesture } from 'react-native-gesture-handler';
 import ReorderableList, { reorderItems } from 'react-native-reorderable-list';
 
 import { Button, ConfirmDialog, Input, Screen, Text } from '@/components/ui';
@@ -26,6 +27,27 @@ import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
 import { spacing, useTheme } from '@/theme';
+
+type ListPanGesture = ComponentProps<typeof ReorderableList>['panGesture'];
+
+/**
+ * On web the reorder library's gesture handler marks the whole list `touch-action: none`,
+ * which stops touch scrolling completely once the day has more exercises than fit on screen
+ * (the mouse wheel still worked, so it was easy to miss). `pan-y` hands vertical swipes
+ * back to the browser. Native platforms ignore `touchAction`, so they keep the default.
+ *
+ * The cast is needed because the library types `panGesture` against a different
+ * Gesture Handler type than the `Gesture.Pan()` builder it calls at runtime. `config` is
+ * the builder's own settings object, which is where Gesture Handler reads `touchAction`.
+ */
+const listPanGesture: ListPanGesture =
+  Platform.OS === 'web'
+    ? (() => {
+        const pan = Gesture.Pan();
+        (pan.config as { touchAction?: string }).touchAction = 'pan-y';
+        return pan as unknown as ListPanGesture;
+      })()
+    : undefined;
 
 export default function EditDayScreen() {
   const { day } = useLocalSearchParams<{ day: string }>();
@@ -80,8 +102,8 @@ function DayEditor({ dayKey, existing }: DayEditorProps) {
   });
   const restDay = useWatch({ control, name: 'restDay' });
 
-  const addExercise = (exercise: PlanExercise) => {
-    setExercises((current) => [...current, exercise]);
+  const addExercises = (added: PlanExercise[]) => {
+    setExercises((current) => [...current, ...added].slice(0, MAX_EXERCISES_PER_DAY));
     setListError(null);
   };
 
@@ -125,6 +147,7 @@ function DayEditor({ dayKey, existing }: DayEditorProps) {
       <Stack.Screen options={{ title: long }} />
 
       <ReorderableList
+        panGesture={listPanGesture}
         data={restDay ? [] : exercises}
         keyExtractor={(item) => item.id}
         onReorder={({ from, to }) => setExercises((current) => reorderItems(current, from, to))}
@@ -219,9 +242,10 @@ function DayEditor({ dayKey, existing }: DayEditorProps) {
       <ExercisePickerModal
         visible={pickerOpen}
         onClose={() => setPickerOpen(false)}
-        onPick={(entry) => {
+        limit={MAX_EXERCISES_PER_DAY - exercises.length}
+        onAdd={(entries) => {
           setPickerOpen(false);
-          addExercise(exerciseFromLibrary(entry));
+          addExercises(entries.map(exerciseFromLibrary));
         }}
         onCustom={() => {
           setPickerOpen(false);
@@ -236,7 +260,7 @@ function DayEditor({ dayKey, existing }: DayEditorProps) {
           isNew={editing.isNew}
           onClose={() => setEditing(null)}
           onSave={(saved) => {
-            if (editing.isNew) addExercise(saved);
+            if (editing.isNew) addExercises([saved]);
             else setExercises((c) => c.map((x) => (x.id === saved.id ? saved : x)));
             setEditing(null);
           }}

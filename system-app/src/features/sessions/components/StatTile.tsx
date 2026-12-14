@@ -1,16 +1,24 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Text } from '@/components/ui';
 import { radius, spacing, useTheme } from '@/theme';
 
 /** A labelled number in a summary grid. */
-export function StatTile({ label, value }: { label: string; value: string }) {
+export function StatTile({
+  label,
+  value,
+  style,
+}: {
+  label: string;
+  value: string;
+  style?: StyleProp<ViewStyle>;
+}) {
   const { colors } = useTheme();
   return (
     <View
       accessible
       accessibilityLabel={`${label}: ${value}`}
-      style={[styles.tile, { backgroundColor: colors.surfaceAlt }]}
+      style={[styles.tile, { backgroundColor: colors.surfaceAlt }, style]}
     >
       <Text variant="caption" color="textSecondary">
         {label}

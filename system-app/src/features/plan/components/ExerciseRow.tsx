@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useReorderableDrag } from 'react-native-reorderable-list';
 
 import { Button, Text } from '@/components/ui';
@@ -16,7 +16,10 @@ export interface ExerciseRowProps {
   onMove: (to: number) => void;
 }
 
-/** One exercise in the day editor. Drag the handle, or use the screen-reader move actions. */
+/**
+ * One exercise in the day editor. Drag the handle, use the screen-reader move actions, or (on web)
+ * the up/down buttons.
+ */
 export function ExerciseRow({
   exercise,
   index,
@@ -70,6 +73,32 @@ export function ExerciseRow({
         </Text>
       </Pressable>
 
+      {Platform.OS === 'web' ? (
+        // Touch screens in a browser cannot drag-and-scroll at once, so offer plain buttons too.
+        <View style={styles.moveButtons}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Move ${exercise.name} up`}
+            accessibilityState={{ disabled: index === 0 }}
+            disabled={index === 0}
+            onPress={() => onMove(index - 1)}
+            style={[styles.moveButton, index === 0 && styles.moveDisabled]}
+          >
+            <Text color="textSecondary">▲</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Move ${exercise.name} down`}
+            accessibilityState={{ disabled: index >= count - 1 }}
+            disabled={index >= count - 1}
+            onPress={() => onMove(index + 1)}
+            style={[styles.moveButton, index >= count - 1 && styles.moveDisabled]}
+          >
+            <Text color="textSecondary">▼</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       <Button
         title="Remove"
         variant="ghost"
@@ -95,5 +124,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   handleGlyph: { fontSize: 20 },
+  moveButtons: { width: 36 },
+  moveButton: { height: 40, alignItems: 'center', justifyContent: 'center' },
+  moveDisabled: { opacity: 0.3 },
   body: { flex: 1, paddingVertical: spacing.md, gap: 2 },
 });

@@ -10,6 +10,8 @@ export interface ChipProps {
   /** Visual state. `neutral` is unselected; the others are filled. */
   tone?: ChipTone;
   onPress?: () => void;
+  /** Selected state for screen readers, for chips that act as a filter. */
+  selected?: boolean;
   accessibilityLabel?: string;
   accessibilityHint?: string;
 }
@@ -22,6 +24,7 @@ export function Chip({
   label,
   tone = 'neutral',
   onPress,
+  selected,
   accessibilityLabel,
   accessibilityHint,
 }: ChipProps) {
@@ -52,6 +55,7 @@ export function Chip({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
+      accessibilityState={selected === undefined ? undefined : { selected }}
       onPress={onPress}
       style={style}
     >

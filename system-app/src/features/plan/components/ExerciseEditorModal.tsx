@@ -112,8 +112,9 @@ export function ExerciseEditorModal({
           }}
           error={errors.primaryMuscles ?? errors.secondaryMuscles}
         />
-        <Button title={isNew ? addLabel : 'Save changes'} onPress={submit} />
       </ScrollView>
+      {/* Outside the scroll area, so it is always reachable on a short screen. */}
+      <Button title={isNew ? addLabel : 'Save changes'} onPress={submit} />
     </ModalSheet>
   );
 }

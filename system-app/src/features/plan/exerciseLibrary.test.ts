@@ -1,6 +1,13 @@
 import { isMuscleId } from '@/lib/muscles';
 
-import { EXERCISE_LIBRARY, searchExercises } from './exerciseLibrary';
+import {
+  EXERCISE_LIBRARY,
+  browseExercises,
+  exerciseCategory,
+  exerciseTargetsGroup,
+  searchExercises,
+  sectionExercises,
+} from './exerciseLibrary';
 
 describe('EXERCISE_LIBRARY', () => {
   it('has about 60 exercises', () => {
@@ -45,5 +52,65 @@ describe('searchExercises', () => {
 
   it('returns nothing for no match', () => {
     expect(searchExercises('zzzz')).toEqual([]);
+  });
+});
+
+describe('categories', () => {
+  const names = (list: readonly { name: string }[]) => list.map((x) => x.name);
+
+  it('lists every exercise under exactly one category in the All view', () => {
+    const sections = sectionExercises(EXERCISE_LIBRARY);
+    expect(sections.map((s) => s.title)).toEqual([
+      'Chest',
+      'Shoulders',
+      'Arms',
+      'Back',
+      'Core',
+      'Legs',
+    ]);
+    expect(sections.flatMap((s) => s.data)).toHaveLength(EXERCISE_LIBRARY.length);
+    for (const section of sections) {
+      for (const ex of section.data) expect(exerciseCategory(ex)).toBe(section.group);
+    }
+  });
+
+  it('only shows arm exercises under Arms', () => {
+    const arms = browseExercises('', 'arms');
+    expect(arms.length).toBeGreaterThan(5);
+    expect(names(arms)).toEqual(expect.arrayContaining(['Barbell Curl', 'Triceps Pushdown']));
+    expect(names(arms)).not.toContain('Barbell Bench Press');
+    expect(names(arms)).not.toContain('Back Squat');
+    for (const ex of arms) expect(exerciseTargetsGroup(ex, 'arms')).toBe(true);
+  });
+
+  it.each(['chest', 'shoulders', 'back', 'core', 'legs'] as const)(
+    '%s has exercises and every one trains that group as a primary',
+    (group) => {
+      const found = browseExercises('', group);
+      expect(found.length).toBeGreaterThan(0);
+      for (const ex of found) expect(exerciseTargetsGroup(ex, group)).toBe(true);
+    },
+  );
+
+  it('does not list an exercise under a group it only assists', () => {
+    // Pull-ups hit the biceps as a secondary muscle only.
+    expect(names(browseExercises('', 'arms'))).not.toContain('Pull-Up');
+  });
+
+  it('lists a mixed exercise under every group it trains as a primary', () => {
+    // Deadlift: lower back (Back) plus glutes and hamstrings (Legs).
+    expect(names(browseExercises('', 'back'))).toContain('Deadlift');
+    expect(names(browseExercises('', 'legs'))).toContain('Deadlift');
+    expect(names(browseExercises('', 'arms'))).not.toContain('Deadlift');
+  });
+
+  it('combines the search text with the category', () => {
+    expect(names(browseExercises('curl', 'arms')).every((n) => /curl/i.test(n))).toBe(true);
+    expect(browseExercises('curl', 'chest')).toEqual([]);
+    expect(browseExercises('bench', 'all').length).toBeGreaterThan(0);
+  });
+
+  it('the All filter returns the whole library', () => {
+    expect(browseExercises('', 'all')).toHaveLength(EXERCISE_LIBRARY.length);
   });
 });

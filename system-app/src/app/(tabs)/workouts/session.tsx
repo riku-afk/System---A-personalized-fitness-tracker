@@ -10,8 +10,9 @@ import { blankExercise, exerciseFromLibrary } from '@/features/plan/exercises';
 import { saveSession } from '@/features/sessions/api';
 import { ExerciseCard } from '@/features/sessions/components/ExerciseCard';
 import { RestTimerBar } from '@/features/sessions/components/RestTimerBar';
+import { StatTile } from '@/features/sessions/components/StatTile';
 import {
-  addExercise,
+  addExercises,
   addSet,
   adjustRest,
   formatClock,
@@ -25,6 +26,7 @@ import {
   updateSet,
 } from '@/features/sessions/logic';
 import { WORKOUTS_HREF } from '@/lib/routes';
+import { MAX_SESSION_EXERCISES } from '@/lib/schemas';
 import { useNow } from '@/lib/useNow';
 import { showError } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
@@ -103,26 +105,9 @@ export default function WorkoutSessionScreen() {
       <Stack.Screen options={{ title: session.title }} />
 
       <View style={styles.header}>
-        <View style={styles.stat}>
-          <Text variant="caption" color="textSecondary">
-            Time
-          </Text>
-          <Text variant="heading" accessibilityLabel={`Elapsed ${formatClock(elapsed)}`}>
-            {formatClock(elapsed)}
-          </Text>
-        </View>
-        <View style={styles.stat}>
-          <Text variant="caption" color="textSecondary">
-            Sets
-          </Text>
-          <Text variant="heading">{totals.totalSets}</Text>
-        </View>
-        <View style={styles.stat}>
-          <Text variant="caption" color="textSecondary">
-            Volume
-          </Text>
-          <Text variant="heading">{formatVolume(totals.totalVolume)}</Text>
-        </View>
+        <StatTile label="Time" value={formatClock(elapsed)} style={styles.stat} />
+        <StatTile label="Sets" value={String(totals.totalSets)} style={styles.stat} />
+        <StatTile label="Volume" value={formatVolume(totals.totalVolume)} style={styles.stat} />
       </View>
 
       <ScrollView
@@ -173,8 +158,9 @@ export default function WorkoutSessionScreen() {
       <ExercisePickerModal
         visible={picking}
         onClose={() => setPicking(false)}
-        onPick={(entry) => {
-          update((s) => addExercise(s, exerciseFromLibrary(entry)));
+        limit={MAX_SESSION_EXERCISES - session.exercises.length}
+        onAdd={(entries) => {
+          update((s) => addExercises(s, entries.map(exerciseFromLibrary)));
           setPicking(false);
         }}
         onCustom={() => {
@@ -191,7 +177,7 @@ export default function WorkoutSessionScreen() {
           addLabel="Add to workout"
           onClose={() => setCustom(null)}
           onSave={(saved) => {
-            update((s) => addExercise(s, saved));
+            update((s) => addExercises(s, [saved]));
             setCustom(null);
           }}
         />
@@ -222,7 +208,7 @@ export default function WorkoutSessionScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  header: { flexDirection: 'row', gap: spacing.md },
-  stat: { flex: 1, gap: 2 },
+  header: { flexDirection: 'row', gap: spacing.sm },
+  stat: { flexBasis: 0, flexGrow: 1, minWidth: 0 },
   list: { gap: spacing.md, paddingBottom: spacing.md },
 });

@@ -177,6 +177,14 @@ export function addExercise(session: ActiveSession, exercise: PlanExercise): Act
   return { ...session, exercises: [...session.exercises, liveExerciseFromPlan(exercise)] };
 }
 
+/** Adds several exercises at once, in order, stopping at the per-workout limit. */
+export function addExercises(
+  session: ActiveSession,
+  exercises: readonly PlanExercise[],
+): ActiveSession {
+  return exercises.reduce(addExercise, session);
+}
+
 // ---- Rest timer -----------------------------------------------------------
 
 /** Whole seconds left on the rest timer; 0 when not resting or finished. */
