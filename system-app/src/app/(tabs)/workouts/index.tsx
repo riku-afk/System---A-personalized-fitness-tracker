@@ -14,10 +14,13 @@ import {
 } from '@/features/plan/anatomy';
 import { WeekStrip } from '@/features/plan/components/WeekStrip';
 import { formatMuscles, formatPrescription } from '@/features/plan/exercises';
+import { createSession } from '@/features/sessions/logic';
 import { DAY_LABELS, dayKeyFromDate, type DayKey } from '@/lib/dates';
 import { MUSCLES, MUSCLE_IDS } from '@/lib/muscles';
+import { HISTORY_HREF } from '@/lib/routes';
 import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
+import { selectActiveSession, useSessionStore } from '@/store/session';
 import { spacing, useTheme } from '@/theme';
 
 type ViewMode = 'day' | 'week';
@@ -40,12 +43,23 @@ export default function WorkoutsScreen() {
   const loaded = usePlanStore((s) => s.loaded);
   const error = usePlanStore((s) => s.error);
 
+  const uid = useAuthStore((s) => s.user?.uid);
+  const active = useSessionStore(selectActiveSession(uid));
+  const startSession = useSessionStore((s) => s.start);
+
   const today = dayKeyFromDate(new Date());
   const [selected, setSelected] = useState<DayKey>(today);
   const [mode, setMode] = useState<ViewMode>('day');
   const [side, setSide] = useState<BodySide>('front');
 
   const edit = (day: DayKey) => router.push({ pathname: '/workouts/[day]', params: { day } });
+
+  /** Starts a workout from the selected day (or an empty one) and opens it. */
+  const startWorkout = (planned: boolean) => {
+    if (!uid) return;
+    startSession(createSession(uid, selected, planned ? plan[selected] : null, Date.now()));
+    router.push('/workouts/session');
+  };
 
   const day = plan[selected];
   const counts = weeklyMuscleCounts(plan);
@@ -65,9 +79,20 @@ export default function WorkoutsScreen() {
 
   return (
     <Screen>
-      <Text variant="title" accessibilityRole="header">
-        Workouts
-      </Text>
+      <View style={styles.titleRow}>
+        <Text variant="title" accessibilityRole="header" style={styles.titleText}>
+          Workouts
+        </Text>
+        <Button title="History" variant="secondary" onPress={() => router.push(HISTORY_HREF)} />
+      </View>
+
+      {active ? (
+        <Card>
+          <Text variant="heading">Workout in progress</Text>
+          <Text color="textSecondary">{active.title}</Text>
+          <Button title="Resume workout" onPress={() => router.push('/workouts/session')} />
+        </Card>
+      ) : null}
 
       <SegmentedControl label="View" options={MODE_OPTIONS} value={mode} onChange={setMode} />
 
@@ -95,6 +120,8 @@ export default function WorkoutsScreen() {
           day={day}
           primaryColor={colors.musclePrimary}
           secondaryColor={colors.muscleSecondary}
+          canStart={!active}
+          onStart={startWorkout}
           onEdit={() => edit(selected)}
         />
       ) : (
@@ -154,6 +181,10 @@ interface DayDetailsProps {
   day: ReturnType<typeof usePlanStore.getState>['plan'][DayKey];
   primaryColor: string;
   secondaryColor: string;
+  /** False while another workout is in progress. */
+  canStart: boolean;
+  /** `planned` starts from the day's exercises; otherwise an empty workout. */
+  onStart: (planned: boolean) => void;
   onEdit: () => void;
 }
 
@@ -163,6 +194,8 @@ function DayDetails({
   day,
   primaryColor,
   secondaryColor,
+  canStart,
+  onStart,
   onEdit,
 }: DayDetailsProps) {
   const long = DAY_LABELS[dayKey].long;
@@ -181,6 +214,9 @@ function DayDetails({
         <Text variant="heading">{long}</Text>
         <Text color="textSecondary">Nothing planned yet.</Text>
         <Button title={`Plan ${long}`} onPress={onEdit} />
+        {canStart ? (
+          <Button title="Start empty workout" variant="secondary" onPress={() => onStart(false)} />
+        ) : null}
       </Card>
     );
   }
@@ -191,6 +227,9 @@ function DayDetails({
         <Text variant="heading">{long}: Rest day</Text>
         <Text color="textSecondary">Recovery is part of the plan.</Text>
         <Button title="Edit day" variant="secondary" onPress={onEdit} />
+        {canStart ? (
+          <Button title="Start empty workout" variant="secondary" onPress={() => onStart(false)} />
+        ) : null}
       </Card>
     );
   }
@@ -218,12 +257,20 @@ function DayDetails({
           </Text>
         </View>
       ))}
+      {canStart ? <Button title="Start workout" onPress={() => onStart(true)} /> : null}
       <Button title="Edit day" variant="secondary" onPress={onEdit} />
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  titleText: { flex: 1 },
   legend: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   swatch: { width: 20, height: 20, borderRadius: 4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

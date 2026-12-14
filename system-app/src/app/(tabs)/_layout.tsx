@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 
 import { usePlanSubscription } from '@/features/plan/usePlanSubscription';
+import { useSessionsSubscription } from '@/features/sessions/useSessionsSubscription';
 import { useAuthStore } from '@/store/auth';
 
 import { useTheme } from '@/theme';
@@ -8,7 +9,9 @@ import { useTheme } from '@/theme';
 /** Tabs grow with each milestone (Workouts M2, Splits M5). */
 export default function TabsLayout() {
   const { colors } = useTheme();
-  usePlanSubscription(useAuthStore((s) => s.user?.uid));
+  const uid = useAuthStore((s) => s.user?.uid);
+  usePlanSubscription(uid);
+  useSessionsSubscription(uid);
 
   return (
     <Tabs

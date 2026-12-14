@@ -103,6 +103,44 @@ service cloud.firestore {
 
         allow delete: if isOwner(uid);
       }
+
+      // ---- users/{uid}/sessions/{id}: finished workouts --------------------
+      // Immutable history: created once, never edited. Exercises are validated
+      // by the app (zod); rules check the shape and that the end time is the
+      // server's, so a client cannot backdate when it finished. XP is always 0
+      // until M7 adds capped awards.
+      match /sessions/{id} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && id.matches('^[A-Za-z0-9]{1,40}$')
+          && request.resource.data.keys().hasOnly([
+            'title', 'dayOfWeek', 'exercises', 'totalVolume', 'totalSets',
+            'xpEarned', 'startedAt', 'endedAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'title', 'dayOfWeek', 'exercises', 'totalVolume', 'totalSets',
+            'xpEarned', 'startedAt', 'endedAt'
+          ])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 30
+          && request.resource.data.dayOfWeek in ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+          && request.resource.data.exercises is list
+          && request.resource.data.exercises.size() >= 1
+          && request.resource.data.exercises.size() <= 40
+          && request.resource.data.totalVolume is number
+          && request.resource.data.totalVolume >= 0
+          && request.resource.data.totalSets is int
+          && request.resource.data.totalSets >= 1
+          && request.resource.data.xpEarned == 0
+          && request.resource.data.startedAt is timestamp
+          && request.resource.data.startedAt <= request.time
+          && request.resource.data.endedAt == request.time;
+
+        allow update: if false;
+        allow delete: if isOwner(uid);
+      }
     }
   }
 }

@@ -36,6 +36,10 @@ const MESSAGES: Record<string, string> = {
   'auth/too-many-requests': 'Too many attempts. Wait a moment and try again.',
   'auth/network-request-failed': 'No connection. Check your internet and try again.',
   'auth/requires-recent-login': 'Please log in again to continue.',
+  // Sessions (features/sessions/api.ts)
+  'nothing-logged': 'Tick at least one set before finishing.',
+  timeout:
+    'Could not reach the server. Your workout is still saved on this device. Try finishing again when you are back online.',
   // Firestore
   'permission-denied': 'You do not have permission to do that.',
   unavailable: 'The service is unavailable. Check your connection and try again.',

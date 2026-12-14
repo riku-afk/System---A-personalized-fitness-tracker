@@ -1,0 +1,276 @@
+import type { PlanDay, PlanExercise } from '@/lib/schemas';
+
+import {
+  addExercise,
+  addSet,
+  adjustRest,
+  buildSessionContent,
+  createFreeformSession,
+  createSession,
+  formatClock,
+  formatDuration,
+  formatSet,
+  formatVolume,
+  liveTotals,
+  removeSet,
+  restRemainingSeconds,
+  sessionTotals,
+  setSkipped,
+  skipRest,
+  toggleSetDone,
+  updateSet,
+  DEFAULT_REST_SECONDS,
+  type ActiveSession,
+} from './logic';
+
+const NOW = 1_700_000_000_000;
+
+const bench: PlanExercise = {
+  id: 'bench',
+  name: 'Bench Press',
+  sets: 3,
+  reps: 8,
+  targetWeight: 60,
+  primaryMuscles: ['chest'],
+  secondaryMuscles: ['triceps'],
+  order: 0,
+};
+const curl: PlanExercise = {
+  id: 'curl',
+  name: 'Curl',
+  sets: 2,
+  reps: 12,
+  primaryMuscles: ['biceps'],
+  secondaryMuscles: [],
+  order: 1,
+};
+const pushDay: PlanDay = { title: 'Push', restDay: false, exercises: [bench, curl] };
+
+const start = (): ActiveSession => createSession('uid1', 'mon', pushDay, NOW);
+const keyOf = (s: ActiveSession, i: number) => s.exercises[i].key;
+
+describe('createSession', () => {
+  it('seeds every exercise with its planned sets, reps and weight', () => {
+    const s = start();
+    expect(s).toMatchObject({ uid: 'uid1', dayOfWeek: 'mon', title: 'Push', startedAt: NOW });
+    expect(s.restEndsAt).toBeNull();
+    expect(s.exercises.map((e) => e.name)).toEqual(['Bench Press', 'Curl']);
+    expect(s.exercises[0].sets).toEqual([
+      { reps: 8, weight: 60, done: false },
+      { reps: 8, weight: 60, done: false },
+      { reps: 8, weight: 60, done: false },
+    ]);
+    // Bodyweight / unweighted plan exercises start at 0 kg.
+    expect(s.exercises[1].sets[0]).toEqual({ reps: 12, weight: 0, done: false });
+  });
+
+  it('gives each exercise its own key, even when the same exercise appears twice', () => {
+    const s = addExercise(start(), bench);
+    expect(new Set(s.exercises.map((e) => e.key)).size).toBe(3);
+  });
+
+  it('starts empty for a rest day, a missing day and a freeform workout', () => {
+    const rest: PlanDay = { title: 'Rest', restDay: true, exercises: [] };
+    expect(createSession('u', 'sun', rest, NOW).exercises).toEqual([]);
+    expect(createSession('u', 'sun', null, NOW).title).toBe('Workout');
+    expect(createFreeformSession('u', NOW).exercises).toEqual([]);
+  });
+
+  it('does not share set objects with the plan', () => {
+    const s = start();
+    expect(bench.sets).toBe(3);
+    expect(s.exercises[0].primaryMuscles).not.toBe(bench.primaryMuscles);
+  });
+});
+
+describe('editing sets', () => {
+  it('updates one set without touching the others or mutating the input', () => {
+    const s = start();
+    const next = updateSet(s, keyOf(s, 0), 1, { weight: 65, reps: 6 });
+    expect(next.exercises[0].sets[1]).toEqual({ reps: 6, weight: 65, done: false });
+    expect(next.exercises[0].sets[0].weight).toBe(60);
+    expect(s.exercises[0].sets[1].weight).toBe(60);
+  });
+
+  it('ticks a set done and starts the rest timer', () => {
+    const s = toggleSetDone(start(), keyOf(start(), 0), 0, NOW);
+    expect(s.exercises[0].sets[0].done).toBe(false); // different key: no match
+    const real = start();
+    const done = toggleSetDone(real, keyOf(real, 0), 0, NOW);
+    expect(done.exercises[0].sets[0].done).toBe(true);
+    expect(done.restEndsAt).toBe(NOW + DEFAULT_REST_SECONDS * 1000);
+  });
+
+  it('unticking a set leaves the running rest alone', () => {
+    const real = start();
+    const done = toggleSetDone(real, keyOf(real, 0), 0, NOW);
+    const undone = toggleSetDone(done, keyOf(real, 0), 0, NOW + 5_000);
+    expect(undone.exercises[0].sets[0].done).toBe(false);
+    expect(undone.restEndsAt).toBe(done.restEndsAt);
+  });
+
+  it('ignores a toggle for an unknown set', () => {
+    const s = start();
+    expect(toggleSetDone(s, keyOf(s, 0), 99, NOW)).toBe(s);
+  });
+
+  it('adds a set that copies the previous one, up to 20', () => {
+    let s = start();
+    const key = keyOf(s, 0);
+    s = updateSet(s, key, 2, { weight: 70, reps: 5 });
+    s = addSet(s, key);
+    expect(s.exercises[0].sets[3]).toEqual({ reps: 5, weight: 70, done: false });
+    for (let i = 0; i < 30; i++) s = addSet(s, key);
+    expect(s.exercises[0].sets).toHaveLength(20);
+  });
+
+  it('removes a set but always keeps one', () => {
+    let s = start();
+    const key = keyOf(s, 1); // 2 sets
+    s = removeSet(s, key, 0);
+    expect(s.exercises[1].sets).toHaveLength(1);
+    s = removeSet(s, key, 0);
+    expect(s.exercises[1].sets).toHaveLength(1);
+  });
+
+  it('skips and restores an exercise', () => {
+    const s = start();
+    const skipped = setSkipped(s, keyOf(s, 0), true);
+    expect(skipped.exercises[0].skipped).toBe(true);
+    expect(setSkipped(skipped, keyOf(s, 0), false).exercises[0].skipped).toBe(false);
+  });
+
+  it('adds an exercise mid-workout', () => {
+    const s = addExercise(createFreeformSession('u', NOW), curl);
+    expect(s.exercises).toHaveLength(1);
+    expect(s.exercises[0]).toMatchObject({ exerciseId: 'curl', skipped: false });
+  });
+});
+
+describe('rest timer', () => {
+  const resting = (): ActiveSession => {
+    const s = start();
+    return toggleSetDone(s, keyOf(s, 0), 0, NOW, 60);
+  };
+
+  it('counts down in whole seconds, rounding up, and never below 0', () => {
+    const s = resting();
+    expect(restRemainingSeconds(s, NOW)).toBe(60);
+    expect(restRemainingSeconds(s, NOW + 500)).toBe(60);
+    expect(restRemainingSeconds(s, NOW + 1_500)).toBe(59);
+    expect(restRemainingSeconds(s, NOW + 61_000)).toBe(0);
+    expect(restRemainingSeconds(start(), NOW)).toBe(0);
+  });
+
+  it('extends and shortens the remaining time', () => {
+    const s = resting();
+    expect(restRemainingSeconds(adjustRest(s, 15, NOW + 10_000), NOW + 10_000)).toBe(65);
+    expect(restRemainingSeconds(adjustRest(s, -15, NOW + 10_000), NOW + 10_000)).toBe(35);
+  });
+
+  it('ends the rest when shortened past zero, and caps long rests at 15 minutes', () => {
+    const s = resting();
+    expect(adjustRest(s, -15, NOW + 50_000).restEndsAt).toBeNull();
+    expect(restRemainingSeconds(adjustRest(s, 100_000, NOW), NOW)).toBe(900);
+  });
+
+  it('does nothing when not resting, and can be skipped', () => {
+    const s = start();
+    expect(adjustRest(s, 15, NOW)).toBe(s);
+    expect(skipRest(resting()).restEndsAt).toBeNull();
+  });
+});
+
+describe('totals and the saved summary', () => {
+  const logged = (): ActiveSession => {
+    let s = start();
+    const bk = keyOf(s, 0);
+    const ck = keyOf(s, 1);
+    s = updateSet(s, bk, 0, { weight: 60, reps: 8 });
+    s = updateSet(s, bk, 1, { weight: 65, reps: 6 });
+    s = toggleSetDone(s, bk, 0, NOW);
+    s = toggleSetDone(s, bk, 1, NOW);
+    s = updateSet(s, ck, 0, { weight: 20, reps: 12 });
+    s = toggleSetDone(s, ck, 0, NOW);
+    return s;
+  };
+
+  it('sums reps x weight over done sets only', () => {
+    // 60*8 + 65*6 + 20*12 = 480 + 390 + 240
+    expect(liveTotals(logged())).toEqual({ totalSets: 3, totalVolume: 1110, exerciseCount: 2 });
+  });
+
+  it('does not count skipped exercises', () => {
+    const s = logged();
+    const skipped = setSkipped(s, keyOf(s, 0), true);
+    expect(liveTotals(skipped)).toEqual({ totalSets: 1, totalVolume: 240, exerciseCount: 1 });
+  });
+
+  it('builds the document: skipped and untouched exercises are left out', () => {
+    let s = logged();
+    s = addExercise(s, { ...bench, id: 'extra', name: 'Extra' }); // nothing ticked
+    const doc = buildSessionContent(setSkipped(s, keyOf(s, 1), true));
+    expect(doc?.exercises.map((e) => e.name)).toEqual(['Bench Press']);
+    expect(doc).toMatchObject({
+      title: 'Push',
+      dayOfWeek: 'mon',
+      totalSets: 2,
+      totalVolume: 870,
+      xpEarned: 0,
+    });
+  });
+
+  it('keeps unticked sets inside a counted exercise, marked not done', () => {
+    const doc = buildSessionContent(logged());
+    const benchSets = doc?.exercises[0].sets ?? [];
+    expect(benchSets.map((x) => x.done)).toEqual([true, true, false]);
+  });
+
+  it('returns null when nothing was ticked', () => {
+    expect(buildSessionContent(start())).toBeNull();
+  });
+
+  it('truncates an over-long title and falls back when it is blank', () => {
+    const s = { ...logged(), title: 'x'.repeat(50) };
+    expect(buildSessionContent(s)?.title).toHaveLength(30);
+    expect(buildSessionContent({ ...logged(), title: '   ' })?.title).toBe('Workout');
+  });
+
+  it('computes totals for saved data too', () => {
+    expect(
+      sessionTotals([
+        {
+          sets: [
+            { reps: 5, weight: 100, done: true },
+            { reps: 5, weight: 100, done: false },
+          ],
+        },
+        { sets: [{ reps: 10, weight: 0, done: true }] },
+        { sets: [{ reps: 3, weight: 50, done: false }] },
+      ]),
+    ).toEqual({ totalSets: 2, totalVolume: 500, exerciseCount: 2 });
+  });
+});
+
+describe('formatting', () => {
+  it('formats a running clock', () => {
+    expect(formatClock(0)).toBe('0:00');
+    expect(formatClock(65)).toBe('1:05');
+    expect(formatClock(3_725)).toBe('1:02:05');
+    expect(formatClock(-5)).toBe('0:00');
+    expect(formatClock(59.9)).toBe('0:59');
+  });
+
+  it('formats a summary duration', () => {
+    expect(formatDuration(20)).toBe('0 min');
+    expect(formatDuration(45 * 60)).toBe('45 min');
+    expect(formatDuration(65 * 60)).toBe('1 h 05 min');
+  });
+
+  it('formats volume and sets', () => {
+    expect(formatVolume(1234.6)).toBe('1,235 kg');
+    expect(formatVolume(0)).toBe('0 kg');
+    expect(formatSet({ weight: 60, reps: 8 })).toBe('60 kg × 8');
+    expect(formatSet({ weight: 0, reps: 15 })).toBe('15 reps');
+  });
+});

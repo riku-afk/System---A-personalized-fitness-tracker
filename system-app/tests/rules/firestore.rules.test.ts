@@ -351,3 +351,85 @@ describe('users/{uid}/plan/{day}', () => {
     await assertFails(setDoc(planDoc(asUser(ALICE), 'alice', 'wed'), trainingDay(over)));
   });
 });
+
+describe('users/{uid}/sessions/{id}', () => {
+  const loggedExercise = {
+    exerciseId: 'e1',
+    name: 'Bench Press',
+    primaryMuscles: ['chest'],
+    secondaryMuscles: ['triceps'],
+    sets: [{ reps: 10, weight: 60, done: true }],
+  };
+  const session = (over: Record<string, unknown> = {}) => ({
+    title: 'Push',
+    dayOfWeek: 'mon',
+    exercises: [loggedExercise],
+    totalVolume: 600,
+    totalSets: 1,
+    xpEarned: 0,
+    startedAt: Timestamp.fromDate(new Date(Date.now() - 45 * 60 * 1000)),
+    endedAt: serverTimestamp(),
+    ...over,
+  });
+  const sessionDoc = (db: Db, uid: string, id: string) => doc(db, 'users', uid, 'sessions', id);
+
+  it('lets the owner save a finished workout, read it, list it and delete it', async () => {
+    const db = asUser(ALICE);
+    await assertSucceeds(setDoc(sessionDoc(db, 'alice', 's1'), session()));
+    await assertSucceeds(getDoc(sessionDoc(db, 'alice', 's1')));
+    await assertSucceeds(getDocs(collection(db, 'users', 'alice', 'sessions')));
+    await assertSucceeds(deleteDoc(sessionDoc(db, 'alice', 's1')));
+  });
+
+  it('keeps history immutable: a saved workout cannot be edited', async () => {
+    await seed((db) =>
+      setDoc(sessionDoc(db, 'alice', 's2'), {
+        ...session(),
+        endedAt: Timestamp.fromDate(new Date()),
+      }),
+    );
+    await assertFails(updateDoc(sessionDoc(asUser(ALICE), 'alice', 's2'), { totalVolume: 99999 }));
+    await assertFails(setDoc(sessionDoc(asUser(ALICE), 'alice', 's2'), session()));
+  });
+
+  it('keeps other users and guests out', async () => {
+    await seed((db) =>
+      setDoc(sessionDoc(db, 'alice', 's3'), { ...session(), endedAt: Timestamp.fromDate(new Date()) }),
+    );
+    await assertFails(getDoc(sessionDoc(asUser(BOB), 'alice', 's3')));
+    await assertFails(getDoc(sessionDoc(asGuest(), 'alice', 's3')));
+    await assertFails(getDocs(collection(asUser(BOB), 'users', 'alice', 'sessions')));
+    await assertFails(setDoc(sessionDoc(asUser(BOB), 'alice', 's4'), session()));
+    await assertFails(deleteDoc(sessionDoc(asUser(BOB), 'alice', 's3')));
+  });
+
+  it('rejects ids that are not plain alphanumerics', async () => {
+    await assertFails(setDoc(sessionDoc(asUser(ALICE), 'alice', 'bad-id'), session()));
+    await assertFails(setDoc(sessionDoc(asUser(ALICE), 'alice', 'x'.repeat(41)), session()));
+  });
+
+  it.each([
+    ['an empty title', { title: '' }],
+    ['a title over 30 characters', { title: 'x'.repeat(31) }],
+    ['an unknown day', { dayOfWeek: 'someday' }],
+    ['no exercises', { exercises: [] }],
+    ['more than 40 exercises', { exercises: Array.from({ length: 41 }, () => loggedExercise) }],
+    ['exercises that are not a list', { exercises: 'bench' }],
+    ['negative volume', { totalVolume: -1 }],
+    ['volume that is not a number', { totalVolume: '600' }],
+    ['zero sets', { totalSets: 0 }],
+    ['fractional sets', { totalSets: 1.5 }],
+    ['self-awarded XP', { xpEarned: 500 }],
+    ['a client-supplied end time', { endedAt: Timestamp.fromDate(new Date('2000-01-01')) }],
+    ['a start time in the future', { startedAt: Timestamp.fromDate(new Date(Date.now() + 3_600_000)) }],
+    ['a start time that is not a timestamp', { startedAt: 'now' }],
+    ['unknown fields', { isPublic: true }],
+  ])('rejects %s', async (_label, over) => {
+    await assertFails(setDoc(sessionDoc(asUser(ALICE), 'alice', 's9'), session(over)));
+  });
+
+  it('rejects a workout with a missing field', async () => {
+    const { totalSets: _omit, ...withoutSets } = session();
+    await assertFails(setDoc(sessionDoc(asUser(ALICE), 'alice', 's10'), withoutSets));
+  });
+});

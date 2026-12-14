@@ -12,6 +12,8 @@ export interface ExerciseEditorModalProps {
   /** The exercise being added or edited. Mount with a `key` per exercise so state resets. */
   exercise: PlanExercise;
   isNew: boolean;
+  /** Label of the save button for a new exercise (default "Add to day"). */
+  addLabel?: string;
   onSave: (exercise: PlanExercise) => void;
   onClose: () => void;
 }
@@ -23,6 +25,7 @@ type FieldErrors = Partial<
 export function ExerciseEditorModal({
   exercise,
   isNew,
+  addLabel = 'Add to day',
   onSave,
   onClose,
 }: ExerciseEditorModalProps) {
@@ -109,7 +112,7 @@ export function ExerciseEditorModal({
           }}
           error={errors.primaryMuscles ?? errors.secondaryMuscles}
         />
-        <Button title={isNew ? 'Add to day' : 'Save changes'} onPress={submit} />
+        <Button title={isNew ? addLabel : 'Save changes'} onPress={submit} />
       </ScrollView>
     </ModalSheet>
   );

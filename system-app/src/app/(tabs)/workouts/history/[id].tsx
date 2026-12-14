@@ -1,0 +1,149 @@
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { Button, Card, Chip, ConfirmDialog, Screen, Text } from '@/components/ui';
+import { authErrorMessage } from '@/features/auth/errors';
+import { formatMuscles } from '@/features/plan/exercises';
+import { deleteSession } from '@/features/sessions/api';
+import { StatTile } from '@/features/sessions/components/StatTile';
+import {
+  formatDuration,
+  formatSessionDate,
+  formatSet,
+  formatVolume,
+  setVolume,
+} from '@/features/sessions/logic';
+import { MUSCLE_IDS } from '@/lib/muscles';
+import { HISTORY_HREF, WORKOUTS_HREF } from '@/lib/routes';
+import { showError, showSuccess } from '@/lib/toast';
+import { useAuthStore } from '@/store/auth';
+import { useSessionsStore } from '@/store/sessions';
+import { spacing } from '@/theme';
+
+export default function SessionDetailScreen() {
+  const { id, finished } = useLocalSearchParams<{ id: string; finished?: string }>();
+  const router = useRouter();
+  const uid = useAuthStore((s) => s.user?.uid);
+  const loaded = useSessionsStore((s) => s.loaded);
+  const session = useSessionsStore((s) => s.sessions.find((x) => x.id === id));
+
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  if (!session) {
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: 'Workout' }} />
+        {loaded ? (
+          <Card>
+            <Text variant="heading">Workout not found</Text>
+            <Text color="textSecondary">It may have been deleted.</Text>
+            <Button title="Back to history" onPress={() => router.replace(HISTORY_HREF)} />
+          </Card>
+        ) : (
+          <Text color="textSecondary">Loading...</Text>
+        )}
+      </Screen>
+    );
+  }
+
+  const seconds = (session.endedAt - session.startedAt) / 1000;
+  const trained = MUSCLE_IDS.filter((muscle) =>
+    session.exercises.some((e) => e.primaryMuscles.includes(muscle)),
+  );
+
+  const remove = async () => {
+    if (!uid) return;
+    setDeleting(true);
+    try {
+      await deleteSession(uid, session.id);
+      showSuccess('Workout deleted');
+      router.replace(HISTORY_HREF);
+    } catch (error) {
+      setConfirming(false);
+      showError(authErrorMessage(error));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <Screen>
+      <Stack.Screen options={{ title: session.title }} />
+
+      {finished ? (
+        <Card accessibilityLiveRegion="polite">
+          <Text variant="title" color="success">
+            Workout complete
+          </Text>
+          <Text color="textSecondary">Nice work. Your session is saved.</Text>
+        </Card>
+      ) : null}
+
+      <View>
+        <Text variant="title" accessibilityRole="header">
+          {session.title}
+        </Text>
+        <Text color="textSecondary">{formatSessionDate(session.startedAt)}</Text>
+      </View>
+
+      <View style={styles.grid}>
+        <StatTile label="Duration" value={formatDuration(seconds)} />
+        <StatTile label="Volume" value={formatVolume(session.totalVolume)} />
+        <StatTile label="Sets" value={String(session.totalSets)} />
+        <StatTile label="Exercises" value={String(session.exercises.length)} />
+      </View>
+
+      <Card>
+        <Text variant="label" color="textSecondary">
+          Muscles trained
+        </Text>
+        <View style={styles.chips}>
+          {trained.map((muscle) => (
+            <Chip key={muscle} label={formatMuscles([muscle])} tone="primary" />
+          ))}
+        </View>
+      </Card>
+
+      {session.exercises.map((exercise, i) => (
+        <Card key={`${exercise.exerciseId}-${i}`}>
+          <Text variant="heading">{exercise.name}</Text>
+          {exercise.sets.map((set, index) => (
+            <View key={index} style={styles.setRow}>
+              <Text color={set.done ? 'text' : 'textSecondary'}>
+                Set {index + 1}: {formatSet(set)}
+              </Text>
+              <Text variant="caption" color="textSecondary">
+                {set.done ? (set.weight > 0 ? formatVolume(setVolume(set)) : 'Done') : 'Not done'}
+              </Text>
+            </View>
+          ))}
+        </Card>
+      ))}
+
+      {finished ? (
+        <Button title="Done" onPress={() => router.replace(WORKOUTS_HREF)} />
+      ) : (
+        <Button title="Delete workout" variant="ghost" onPress={() => setConfirming(true)} />
+      )}
+
+      <ConfirmDialog
+        visible={confirming}
+        title="Delete this workout?"
+        message="It will be removed from your history. This cannot be undone."
+        confirmLabel="Delete"
+        destructive
+        loading={deleting}
+        onConfirm={() => void remove()}
+        onCancel={() => setConfirming(false)}
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  setRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
+});

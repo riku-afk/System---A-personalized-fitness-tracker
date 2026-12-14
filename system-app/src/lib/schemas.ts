@@ -164,3 +164,35 @@ export const planDayHeaderSchema = z
     message: 'Give this day a title',
   });
 export type PlanDayHeaderValues = z.infer<typeof planDayHeaderSchema>;
+
+// ---- Workout sessions (users/{uid}/sessions/{id}) -------------------------
+
+export const MAX_SESSION_EXERCISES = 40;
+
+export const sessionSetSchema = z.object({
+  reps: z.number().int().min(0).max(MAX_REPS),
+  /** Kilograms. 0 for bodyweight work. */
+  weight: z.number().min(0).max(MAX_WEIGHT_KG),
+  done: z.boolean(),
+});
+export type SessionSet = z.infer<typeof sessionSetSchema>;
+
+export const sessionExerciseSchema = z.object({
+  exerciseId: z.string().min(1),
+  name: z.string().trim().min(1).max(EXERCISE_NAME_MAX),
+  primaryMuscles: z.array(muscleIdSchema),
+  secondaryMuscles: z.array(muscleIdSchema),
+  sets: z.array(sessionSetSchema).min(1).max(MAX_SETS),
+});
+export type SessionExercise = z.infer<typeof sessionExerciseSchema>;
+
+/** Everything in a saved session except the two timestamps, which the API converts. */
+export const sessionContentSchema = z.object({
+  title: z.string().trim().min(1).max(DAY_TITLE_MAX),
+  dayOfWeek: z.enum(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']),
+  exercises: z.array(sessionExerciseSchema).min(1).max(MAX_SESSION_EXERCISES),
+  totalVolume: z.number().min(0),
+  totalSets: z.number().int().min(0),
+  xpEarned: z.number().int().min(0),
+});
+export type SessionContent = z.infer<typeof sessionContentSchema>;
