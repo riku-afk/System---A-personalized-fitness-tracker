@@ -1,0 +1,197 @@
+# System: A Personalized Fitness Tracker (Build Plan)
+
+A gamified workout planner and tracker. Users plan a weekly split, see the muscles they're targeting on an anatomy map, log sessions, earn XP and levels, and share or vote on training splits.
+
+---
+
+## 1. Tech stack
+
+| Area | Choice | Notes |
+|---|---|---|
+| App | **Expo (React Native) + TypeScript** | One codebase for Android and iOS |
+| Navigation | **expo-router** | File-based routes, `(auth)` and `(tabs)` groups |
+| Backend | **Firebase**: Auth + Firestore on the free **Spark** plan | No Cloud Functions (needs Blaze). Rules and client transactions replace them, see section 7 |
+| Google sign-in | `@react-native-google-signin/google-signin` + Firebase credential | Needs an **Expo dev build**, not Expo Go |
+| State | **zustand** | Auth/session, theme, active workout |
+| Forms | **react-hook-form + zod** | Same zod schemas reused for Firestore writes |
+| Toasts | `react-native-toast-message` | "Login successful" etc. |
+| Anatomy | `react-native-body-highlighter` (male/female, front/back) | Check the license and current version first; fall back to custom SVGs if needed |
+| Charts | `victory-native` or `react-native-gifted-charts` | Home weekly stats |
+| Notifications | `expo-notifications` | Local workout reminders first; push later |
+| Dates | `date-fns` | Age from birthday, week ranges |
+| Tests | Jest + React Native Testing Library; Firebase Emulator for rules | |
+
+Secrets go in `.env` (`EXPO_PUBLIC_FIREBASE_*`, Google client IDs). Commit `.env.example` only.
+
+---
+
+## 2. Folder structure
+
+The app lives in `system-app/`. Routes sit in `src/app/` (the Expo SDK 58 template default), not a root `app/`.
+
+```
+src/app/
+  _layout.tsx               # providers, theme, toast, auth gate
+  (auth)/login.tsx
+  (auth)/register.tsx
+  (auth)/profile-setup.tsx  # after first Google sign-in
+  (tabs)/_layout.tsx        # Home, Workouts, Splits, Settings
+  (tabs)/index.tsx          # Home
+  (tabs)/workouts/index.tsx
+  (tabs)/workouts/[day].tsx
+  (tabs)/workouts/session.tsx   # active workout logging
+  (tabs)/splits/index.tsx
+  (tabs)/splits/[id].tsx
+  (tabs)/splits/new.tsx
+  (tabs)/settings.tsx
+  privacy.tsx
+src/
+  components/   # ui primitives, AnatomyMap, StatCard, XPBar...
+  features/     # auth, plan, sessions, splits, gamification, settings
+  lib/          # firebase.ts, schemas.ts, dates.ts, muscles.ts
+  store/        # zustand stores
+  theme/        # tokens, light/dark palettes
+firestore.rules   # at the system-app/ root
+```
+
+---
+
+## 3. Data model (Firestore)
+
+```
+users/{uid}
+  username, email, sex: "male"|"female", birthday: Timestamp,
+  profileComplete: bool, createdAt,
+  xp, level, streak: { current, best, lastWorkoutDate },
+  settings: { theme: "system"|"light"|"dark", notifications: bool, reminderTime }
+
+usernames/{usernameLower}          -> { uid }        # uniqueness; written only by a Function
+userEmails/{uid}                   -> private, never client-readable
+
+users/{uid}/plan/{dayOfWeek}       # "mon".."sun"
+  title: "Arms", restDay: bool,
+  exercises: [{ id, name, sets, reps, targetWeight?, primaryMuscles[], secondaryMuscles[], order }]
+
+users/{uid}/planBackups/{id}       # snapshot saved before a preset replaces the plan
+users/{uid}/sessions/{id}
+  startedAt, endedAt, dayOfWeek,
+  exercises: [{ exerciseId, name, sets: [{ reps, weight, done }] }],
+  totalVolume, xpEarned
+
+splits/{id}
+  name, description, isPreset, authorUid?, authorUsername?,
+  days: { mon: { title, exercises[] }, ... },
+  upvotes, downvotes, score, reportCount, hidden: bool, createdAt
+splits/{id}/votes/{uid}            -> { value: 1 | -1 }
+splits/{id}/reports/{uid}          -> { reason, createdAt }
+```
+
+**Muscle IDs:** one shared list in `src/lib/muscles.ts` (chest, front-delts, biceps, triceps, forearms, abs, obliques, quads, hamstrings, glutes, calves, lats, traps, lower-back, etc.), mapped to the anatomy library's slugs.
+
+**Colors:** orange = primary muscles for the selected day; light blue = secondary. The weekly view shades muscles by how many times they're trained that week.
+
+---
+
+## 4. Milestones
+
+Each milestone ends with a working app, passing lint/tests, and **one commit pushed to `main`** (see CLAUDE.md for the commit rules).
+
+### M0: Project setup ✅
+- `create-expo-app` (TypeScript, expo-router), ESLint + Prettier, path aliases (`@/`)
+- Firebase project, `src/lib/firebase.ts`, `.env.example`
+- Theme tokens (light/dark), base UI primitives (Button, Input, Card, Screen)
+- EAS dev build profile (needed for Google sign-in)
+- README with setup steps
+- **Commit:** `chore: scaffold Expo app with Firebase, theming and tooling`
+
+### M1: Authentication
+- **Register:** email, username, password, sex, birthday (age is calculated, not entered). Min age 13. Username unique, 3–20 chars, `[a-z0-9_]`
+- **Login:** username **or** email + password. A username is turned into an email by a callable Cloud Function so emails are never public
+- **Google sign-in** → if `profileComplete` is false, go to **Profile setup** (username, sex, birthday)
+- Forgot password (Firebase reset email)
+- Toast **"Login successful"** on success; friendly error toasts otherwise
+- Auth gate in root layout: signed out → `(auth)`, incomplete profile → setup, otherwise → `(tabs)`
+- Firestore rules: users can read/write only their own doc; `usernames` is Function-write only
+- **Commit:** `feat(auth): email/username login, registration, Google sign-in and profile setup`
+
+### M2: Workouts tab (weekly plan + anatomy)
+- Anatomy map uses the user's sex; front/back toggle
+- Week strip Mon–Sun; selecting a day highlights its muscles (orange/light blue)
+- "This week" view: all targeted muscles, shaded by frequency, and untrained muscles called out
+- Per-day **create/edit/delete**: day title (e.g. "Arms"), rest-day toggle, exercises with sets/reps/target weight and target muscles; drag to reorder
+- Starter exercise library (~60 exercises with muscle tags) to pick from, plus custom exercises
+- **Commit:** `feat(workouts): weekly plan CRUD with sex-specific anatomy highlighting`
+
+### M3: Workout logging
+- "Start today's workout" from the plan → session screen
+- Log reps/weight per set, tick sets as done, rest timer, add/skip exercises
+- Finish → summary (duration, volume, sets) saved to `sessions`
+- Session history list and detail
+- Resume an in-progress session if the app closes (persist in zustand + AsyncStorage)
+- **Commit:** `feat(sessions): live workout logging, summaries and history`
+
+### M4: Home dashboard
+- Greeting with level and XP bar
+- Weekly stat cards: workouts done / planned, total volume, sets, time trained, streak
+- Weekly volume chart; muscle-coverage mini map
+- "Today" card: today's plan with a Start button, or rest day
+- Empty states for new users
+- **Commit:** `feat(home): dashboard with weekly stats and today's plan`
+
+### M5: Splits
+- Built-in presets (seeded): Arnold, PPL, Upper/Lower, Bro Split, Full Body 3x, PHUL
+- Split detail: description, day-by-day exercises, **Apply split** → confirm dialog → back up current plan → replace plan; **Restore previous plan** option
+- Create, edit and delete your own custom split (publish to community or keep private)
+- Community list: sort by Top / New; **upvote and downvote** (one vote per user, toggleable); a Cloud Function keeps counts in sync
+- Report button; auto-hide at N reports; basic profanity filter on names and descriptions
+- **Commit:** `feat(splits): preset and community splits with apply, voting and reporting`
+
+### M6: Settings
+- Profile edit (username, sex, birthday), change password, delete account (and its data)
+- Theme: System / Light / Dark (saved to profile and device)
+- Notifications toggle + reminder time (local daily reminder on planned days)
+- Privacy Policy and Terms screens
+- Logout (clears stores, toast)
+- **Commit:** `feat(settings): profile, theme, notifications, privacy and logout`
+
+### M7: Gamification ("System" layer)
+- XP rules (server-checked in a Function on session finish):
+  - +10 XP per completed set, +50 per finished session, +25 for hitting all planned exercises
+  - Streak bonus: +10% per consecutive planned day, max +50%
+  - Level curve: `xpForLevel(n) = 100 * n^1.5`
+- Stats derived from training: STR (volume), END (sets/time), CON (streak/consistency)
+- Daily quest from today's plan; weekly quests (e.g. "Train every muscle group once")
+- Achievements/badges; level-up "System notification" modal
+- Original visual style. Don't copy art, names or UI from existing anime or games
+- **Commit:** `feat(gamification): XP, levels, stats, quests and achievements`
+
+### M8: Polish and release prep
+- Accessibility pass (contrast, touch targets, screen-reader labels)
+- Offline support (Firestore persistence), loading skeletons, error boundaries
+- App icon, splash screen, store screenshots
+- Privacy policy hosted online (required by the stores)
+- EAS build for Android (internal testing) and iOS (TestFlight)
+- **Commit:** `chore: polish, accessibility and release configuration`
+
+---
+
+## 5. Privacy and compliance
+- The Philippines **Data Privacy Act (RA 10173)** applies: collect only what's needed, get consent at registration, and allow data export and deletion
+- Minimum age 13; birthday is used only for age checks and stats
+- Health and fitness data stays private by default; only splits the user publishes are public
+- Firestore rules deny by default; test them with the emulator
+
+## 6. Open decisions
+- Final anatomy asset (library vs custom SVG) after checking license and look
+- Whether usernames can be changed (and how often)
+- Monetization later (cosmetic themes, advanced stats), not in the MVP
+
+## 7. Spark plan decisions (no Cloud Functions)
+
+Decided at project start. This section overrides the Cloud Functions wording in M1, M5 and M7 below. The Firebase project stays on the free Spark plan, so nothing runs server-side.
+- **Username uniqueness (M1):** a Firestore transaction creates `usernames/{name}`; rules allow it only if the doc does not exist and its `uid` is the caller's.
+- **Username login (M1):** `usernames/{name}` also stores the email and is readable with `get` only (no `list`). Trade-off: anyone who guesses a username can read that account's email. `userEmails/` is dropped.
+- **Votes and reports (M5):** the client writes the vote/report doc and updates `upvotes`/`downvotes`/`score`/`reportCount` in one transaction. Rules verify the counts against the vote change with `getAfter()`.
+- **XP (M7):** computed on the client. Rules cap how much XP and level can change per write. Cheating only affects the user's own profile.
+- **Account deletion (M6):** client-side batch delete of the user's documents.
+- **Offline (M8):** the Firestore JS SDK has no persistent cache on React Native (IndexedDB is unavailable), so offline support there means the in-memory cache plus queued local state, not full persistence.
