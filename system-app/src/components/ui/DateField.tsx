@@ -2,12 +2,12 @@ import DateTimePicker, {
   DateTimePickerAndroid,
   type DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
-import { format, subYears } from 'date-fns';
+import { format, isValid, parse, subYears } from 'date-fns';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
-import { minTouchTarget, radius, spacing, useTheme } from '@/theme';
+import { minTouchTarget, radius, spacing, typography, useTheme } from '@/theme';
 
 export interface DateFieldProps {
   label: string;
@@ -30,6 +30,7 @@ export function DateField({
 }: DateFieldProps) {
   const { colors, scheme } = useTheme();
   const [showIos, setShowIos] = useState(false);
+  const [webText, setWebText] = useState(value ? format(value, 'yyyy-MM-dd') : '');
 
   const handleChange = (event: DateTimePickerEvent, date?: Date) => {
     if (event.type === 'set' && date) onChange(date);
@@ -47,6 +48,45 @@ export function DateField({
       setShowIos((shown) => !shown);
     }
   };
+
+  if (Platform.OS === 'web') {
+    // The native picker has no web implementation, so type the date instead.
+    const onWebText = (typed: string) => {
+      setWebText(typed);
+      const parsed = parse(typed, 'yyyy-MM-dd', new Date());
+      if (/^\d{4}-\d{2}-\d{2}$/.test(typed) && isValid(parsed)) onChange(parsed);
+    };
+    return (
+      <View style={styles.wrapper}>
+        <Text variant="label" color="textSecondary">
+          {label}
+        </Text>
+        <TextInput
+          accessibilityLabel={label}
+          value={webText}
+          onChangeText={onWebText}
+          placeholder="YYYY-MM-DD"
+          placeholderTextColor={colors.textSecondary}
+          keyboardType="numbers-and-punctuation"
+          maxLength={10}
+          style={[
+            styles.field,
+            typography.body,
+            {
+              color: colors.text,
+              backgroundColor: colors.surface,
+              borderColor: error ? colors.danger : colors.border,
+            },
+          ]}
+        />
+        {error ? (
+          <Text variant="caption" color="danger" accessibilityLiveRegion="polite">
+            {error}
+          </Text>
+        ) : null}
+      </View>
+    );
+  }
 
   const text = value ? format(value, 'MMMM d, yyyy') : 'Select date';
 
