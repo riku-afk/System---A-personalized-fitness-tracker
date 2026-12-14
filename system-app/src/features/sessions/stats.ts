@@ -1,0 +1,158 @@
+import { addDays, eachDayOfInterval, format, isSameDay, startOfDay, startOfWeek } from 'date-fns';
+
+import type { WeekPlan } from '@/features/plan/anatomy';
+import type { Session } from '@/features/sessions/logic';
+import { DAY_KEYS, dayKeyFromDate, type DayKey } from '@/lib/dates';
+import { MUSCLE_IDS, type MuscleId } from '@/lib/muscles';
+
+/**
+ * Numbers for the Home dashboard, derived from saved sessions and the weekly
+ * plan. The week runs Monday to Sunday in the device's time zone, like the plan.
+ */
+
+export interface WeekRange {
+  /** Monday 00:00. */
+  start: Date;
+  /** The next Monday 00:00 (exclusive). */
+  end: Date;
+}
+
+export function weekRange(now: Date): WeekRange {
+  const start = startOfWeek(now, { weekStartsOn: 1 });
+  return { start, end: addDays(start, 7) };
+}
+
+export function sessionsInWeek(sessions: readonly Session[], now: Date): Session[] {
+  const { start, end } = weekRange(now);
+  return sessions.filter((s) => s.startedAt >= start.getTime() && s.startedAt < end.getTime());
+}
+
+/** Days the plan trains: not a rest day and at least one exercise. */
+export function plannedWorkoutDays(plan: WeekPlan): number {
+  return DAY_KEYS.filter((key) => {
+    const day = plan[key];
+    return day !== null && !day.restDay && day.exercises.length > 0;
+  }).length;
+}
+
+export interface WeekStats {
+  /** Sessions finished this week. */
+  workouts: number;
+  /** Training days in the plan. */
+  planned: number;
+  /** Kilograms lifted (reps x weight over done sets). */
+  volume: number;
+  sets: number;
+  /** Time spent training, in seconds. */
+  seconds: number;
+  /** Volume per day, Monday to Sunday, for the chart. */
+  volumeByDay: Record<DayKey, number>;
+}
+
+export function weekStats(sessions: readonly Session[], plan: WeekPlan, now: Date): WeekStats {
+  const volumeByDay = Object.fromEntries(DAY_KEYS.map((key) => [key, 0])) as Record<DayKey, number>;
+  let volume = 0;
+  let sets = 0;
+  let seconds = 0;
+
+  const thisWeek = sessionsInWeek(sessions, now);
+  for (const session of thisWeek) {
+    volume += session.totalVolume;
+    sets += session.totalSets;
+    seconds += Math.max(0, (session.endedAt - session.startedAt) / 1000);
+    volumeByDay[dayKeyFromDate(new Date(session.startedAt))] += session.totalVolume;
+  }
+
+  return {
+    workouts: thisWeek.length,
+    planned: plannedWorkoutDays(plan),
+    volume,
+    sets,
+    seconds,
+    volumeByDay,
+  };
+}
+
+/**
+ * How many days this week each muscle was trained (primary or secondary,
+ * once per day), for the mini anatomy map.
+ */
+export function trainedMuscleCounts(
+  sessions: readonly Session[],
+  now: Date,
+): Record<MuscleId, number> {
+  const counts = Object.fromEntries(MUSCLE_IDS.map((id) => [id, 0])) as Record<MuscleId, number>;
+  const musclesByDay = new Map<string, Set<MuscleId>>();
+
+  for (const session of sessionsInWeek(sessions, now)) {
+    const day = format(session.startedAt, 'yyyy-MM-dd');
+    const muscles = musclesByDay.get(day) ?? new Set<MuscleId>();
+    for (const exercise of session.exercises) {
+      for (const id of [...exercise.primaryMuscles, ...exercise.secondaryMuscles]) muscles.add(id);
+    }
+    musclesByDay.set(day, muscles);
+  }
+
+  for (const muscles of musclesByDay.values()) {
+    for (const id of muscles) counts[id] += 1;
+  }
+  return counts;
+}
+
+export interface StreakStats {
+  current: number;
+  best: number;
+}
+
+/**
+ * Consecutive training days. Rest days and days the plan leaves empty do not
+ * break a streak; skipping a planned training day does. Today never breaks it,
+ * since the day is not over. With no training days planned at all, every day counts as
+ * a training day, so the streak is simply consecutive days.
+ *
+ * Only the sessions the history subscription loads (the latest 60) are seen.
+ */
+export function streakStats(sessions: readonly Session[], plan: WeekPlan, now: Date): StreakStats {
+  if (sessions.length === 0) return { current: 0, best: 0 };
+
+  const trainedDays = new Set(sessions.map((s) => format(s.startedAt, 'yyyy-MM-dd')));
+  const anyPlanned = plannedWorkoutDays(plan) > 0;
+  const today = startOfDay(now);
+  const first = startOfDay(Math.min(...sessions.map((s) => s.startedAt)));
+  if (first > today) return { current: 0, best: 0 };
+
+  let run = 0;
+  let best = 0;
+  for (const date of eachDayOfInterval({ start: first, end: today })) {
+    if (trainedDays.has(format(date, 'yyyy-MM-dd'))) {
+      run += 1;
+      best = Math.max(best, run);
+      continue;
+    }
+    if (isSameDay(date, today)) continue;
+    const planned = plan[dayKeyFromDate(date)];
+    const isTrainingDay = !anyPlanned || (planned !== null && !planned.restDay);
+    if (isTrainingDay) run = 0;
+  }
+  return { current: run, best };
+}
+
+/** The session started today, if any (the latest one). */
+export function sessionToday(sessions: readonly Session[], now: Date): Session | undefined {
+  return sessions.find((s) => isSameDay(s.startedAt, now));
+}
+
+/** "Good morning" / "Good afternoon" / "Good evening" for the hour 0-23. */
+export function greeting(hour: number): string {
+  if (hour < 5) return 'Good evening';
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+/** 1250 -> "1.3k", 480 -> "480". Keeps chart labels short. */
+export function compactNumber(value: number): string {
+  if (value < 1000) return String(Math.round(value));
+  const k = value / 1000;
+  return `${k >= 10 ? Math.round(k) : Math.round(k * 10) / 10}k`;
+}

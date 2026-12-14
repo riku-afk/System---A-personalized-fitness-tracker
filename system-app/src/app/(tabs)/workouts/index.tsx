@@ -14,13 +14,12 @@ import {
 } from '@/features/plan/anatomy';
 import { WeekStrip } from '@/features/plan/components/WeekStrip';
 import { formatMuscles, formatPrescription } from '@/features/plan/exercises';
-import { createSession } from '@/features/sessions/logic';
+import { useStartWorkout } from '@/features/sessions/useStartWorkout';
 import { DAY_LABELS, dayKeyFromDate, type DayKey } from '@/lib/dates';
 import { MUSCLES, MUSCLE_IDS } from '@/lib/muscles';
 import { HISTORY_HREF } from '@/lib/routes';
 import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
-import { selectActiveSession, useSessionStore } from '@/store/session';
 import { spacing, useTheme } from '@/theme';
 
 type ViewMode = 'day' | 'week';
@@ -43,9 +42,7 @@ export default function WorkoutsScreen() {
   const loaded = usePlanStore((s) => s.loaded);
   const error = usePlanStore((s) => s.error);
 
-  const uid = useAuthStore((s) => s.user?.uid);
-  const active = useSessionStore(selectActiveSession(uid));
-  const startSession = useSessionStore((s) => s.start);
+  const { active, start, resume } = useStartWorkout();
 
   const today = dayKeyFromDate(new Date());
   const [selected, setSelected] = useState<DayKey>(today);
@@ -53,13 +50,6 @@ export default function WorkoutsScreen() {
   const [side, setSide] = useState<BodySide>('front');
 
   const edit = (day: DayKey) => router.push({ pathname: '/workouts/[day]', params: { day } });
-
-  /** Starts a workout from the selected day (or an empty one) and opens it. */
-  const startWorkout = (planned: boolean) => {
-    if (!uid) return;
-    startSession(createSession(uid, selected, planned ? plan[selected] : null, Date.now()));
-    router.push('/workouts/session');
-  };
 
   const day = plan[selected];
   const counts = weeklyMuscleCounts(plan);
@@ -90,7 +80,7 @@ export default function WorkoutsScreen() {
         <Card>
           <Text variant="heading">Workout in progress</Text>
           <Text color="textSecondary">{active.title}</Text>
-          <Button title="Resume workout" onPress={() => router.push('/workouts/session')} />
+          <Button title="Resume workout" onPress={resume} />
         </Card>
       ) : null}
 
@@ -121,7 +111,7 @@ export default function WorkoutsScreen() {
           primaryColor={colors.musclePrimary}
           secondaryColor={colors.muscleSecondary}
           canStart={!active}
-          onStart={startWorkout}
+          onStart={(planned) => start(selected, planned)}
           onEdit={() => edit(selected)}
         />
       ) : (
