@@ -5,6 +5,9 @@ import {
   newUserProfileSchema,
   normalizeUsername,
   passwordSchema,
+  planDayHeaderSchema,
+  planDaySchema,
+  planExerciseSchema,
   profileSetupSchema,
   registerSchema,
   usernameSchema,
@@ -138,4 +141,87 @@ it('newUserProfileSchema guards the Firestore write', () => {
   expect(newUserProfileSchema.safeParse({ ...ok, birthday: new Date(2020, 0, 1) }).success).toBe(
     false,
   );
+});
+
+describe('planExerciseSchema', () => {
+  const valid = {
+    id: 'e1',
+    name: 'Bench Press',
+    sets: 3,
+    reps: 10,
+    targetWeight: 60,
+    primaryMuscles: ['chest'],
+    secondaryMuscles: ['triceps'],
+    order: 0,
+  };
+
+  it('accepts a valid exercise, with or without a weight', () => {
+    expect(planExerciseSchema.safeParse(valid).success).toBe(true);
+    expect(planExerciseSchema.safeParse({ ...valid, targetWeight: undefined }).success).toBe(true);
+  });
+
+  it.each([
+    ['empty name', { name: '  ' }],
+    ['zero sets', { sets: 0 }],
+    ['too many sets', { sets: 21 }],
+    ['fractional reps', { reps: 8.5 }],
+    ['NaN reps', { reps: NaN }],
+    ['negative weight', { targetWeight: -5 }],
+    ['no primary muscle', { primaryMuscles: [] }],
+    ['unknown muscle', { primaryMuscles: ['pecs'] }],
+    ['muscle both primary and secondary', { secondaryMuscles: ['chest'] }],
+  ])('rejects %s', (_label, override) => {
+    expect(planExerciseSchema.safeParse({ ...valid, ...override }).success).toBe(false);
+  });
+});
+
+describe('planDaySchema', () => {
+  const exercise = {
+    id: 'e1',
+    name: 'Squat',
+    sets: 5,
+    reps: 5,
+    primaryMuscles: ['quads'],
+    secondaryMuscles: [],
+    order: 0,
+  };
+
+  it('accepts a training day and a rest day', () => {
+    expect(
+      planDaySchema.safeParse({ title: 'Legs', restDay: false, exercises: [exercise] }).success,
+    ).toBe(true);
+    expect(planDaySchema.safeParse({ title: 'Rest', restDay: true, exercises: [] }).success).toBe(
+      true,
+    );
+  });
+
+  it('needs a title', () => {
+    expect(
+      planDaySchema.safeParse({ title: ' ', restDay: false, exercises: [exercise] }).success,
+    ).toBe(false);
+  });
+
+  it('needs exercises on a training day, and none on a rest day', () => {
+    expect(planDaySchema.safeParse({ title: 'Legs', restDay: false, exercises: [] }).success).toBe(
+      false,
+    );
+    expect(
+      planDaySchema.safeParse({ title: 'Rest', restDay: true, exercises: [exercise] }).success,
+    ).toBe(false);
+  });
+
+  it('limits the number of exercises', () => {
+    const many = Array.from({ length: 31 }, () => exercise);
+    expect(
+      planDaySchema.safeParse({ title: 'Legs', restDay: false, exercises: many }).success,
+    ).toBe(false);
+  });
+});
+
+describe('planDayHeaderSchema', () => {
+  it('requires a title unless it is a rest day', () => {
+    expect(planDayHeaderSchema.safeParse({ title: '', restDay: false }).success).toBe(false);
+    expect(planDayHeaderSchema.safeParse({ title: '', restDay: true }).success).toBe(true);
+    expect(planDayHeaderSchema.safeParse({ title: 'Arms', restDay: false }).success).toBe(true);
+  });
 });

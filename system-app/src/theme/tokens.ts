@@ -51,8 +51,12 @@ export interface Palette {
   musclePrimary: string;
   /** Anatomy map: secondary muscles for the selected day. */
   muscleSecondary: string;
+  /** Text and icons drawn on top of the muscle colors (dark in both schemes). */
+  onMuscle: string;
   /** Anatomy map: muscles that are not targeted. */
   muscleIdle: string;
+  /** Anatomy map, weekly view: shades for 1, 2, 3 and 4+ sessions that week. */
+  muscleHeat: readonly [string, string, string, string];
   overlay: string;
 }
 
@@ -71,7 +75,9 @@ export const lightPalette: Palette = {
   warning: '#9A6400',
   musclePrimary: '#FF8A1F',
   muscleSecondary: '#8ECFFF',
+  onMuscle: '#0E1220',
   muscleIdle: '#C9CEDC',
+  muscleHeat: ['#FFD9B3', '#FFB366', '#FF8A1F', '#D95F00'],
   overlay: 'rgba(14, 18, 32, 0.5)',
 };
 
@@ -90,9 +96,14 @@ export const darkPalette: Palette = {
   warning: '#F2B84B',
   musclePrimary: '#FF9A3D',
   muscleSecondary: '#7CC4FF',
+  onMuscle: '#0A0D18',
   muscleIdle: '#323A57',
+  muscleHeat: ['#6B4A2A', '#A8642A', '#FF9A3D', '#FFC285'],
   overlay: 'rgba(0, 0, 0, 0.65)',
 };
+
+/** Palette entries that are a single color (excludes the heat ramp). */
+export type PaletteColor = Exclude<keyof Palette, 'muscleHeat'>;
 
 export type ColorSchemeName = 'light' | 'dark';
 

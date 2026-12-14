@@ -2,6 +2,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Toast from 'react-native-toast-message';
 
 import { Button, Screen, Text } from '@/components/ui';
@@ -35,29 +36,31 @@ export default function RootLayout() {
   };
 
   return (
-    <ThemeProvider value={navTheme}>
-      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      {status === 'loading' ? null : status === 'error' ? (
-        <ProfileLoadError />
-      ) : (
-        // Auth gate: signed out -> (auth), incomplete profile -> setup, otherwise -> (tabs).
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Protected guard={status === 'ready'}>
-            <Stack.Screen name="(tabs)" />
-          </Stack.Protected>
-          <Stack.Protected guard={status === 'signedOut'}>
-            <Stack.Screen name="(auth)/login" />
-            <Stack.Screen name="(auth)/register" />
-            <Stack.Screen name="(auth)/forgot-password" />
-          </Stack.Protected>
-          <Stack.Protected guard={status === 'needsProfile'}>
-            <Stack.Screen name="(auth)/profile-setup" />
-          </Stack.Protected>
-          <Stack.Screen name="privacy" options={{ headerShown: true, title: 'Privacy Policy' }} />
-        </Stack>
-      )}
-      <Toast />
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider value={navTheme}>
+        <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+        {status === 'loading' ? null : status === 'error' ? (
+          <ProfileLoadError />
+        ) : (
+          // Auth gate: signed out -> (auth), incomplete profile -> setup, otherwise -> (tabs).
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Protected guard={status === 'ready'}>
+              <Stack.Screen name="(tabs)" />
+            </Stack.Protected>
+            <Stack.Protected guard={status === 'signedOut'}>
+              <Stack.Screen name="(auth)/login" />
+              <Stack.Screen name="(auth)/register" />
+              <Stack.Screen name="(auth)/forgot-password" />
+            </Stack.Protected>
+            <Stack.Protected guard={status === 'needsProfile'}>
+              <Stack.Screen name="(auth)/profile-setup" />
+            </Stack.Protected>
+            <Stack.Screen name="privacy" options={{ headerShown: true, title: 'Privacy Policy' }} />
+          </Stack>
+        )}
+        <Toast />
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
 

@@ -1,8 +1,11 @@
 export { Button, type ButtonProps, type ButtonVariant } from './Button';
 export { Card } from './Card';
 export { Checkbox, type CheckboxProps } from './Checkbox';
+export { Chip, type ChipProps, type ChipTone } from './Chip';
+export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
 export { DateField, type DateFieldProps } from './DateField';
 export { Input, type InputProps } from './Input';
+export { ModalSheet, type ModalSheetProps } from './ModalSheet';
 export { Screen, type ScreenProps } from './Screen';
 export { SegmentedControl, type SegmentedControlProps } from './SegmentedControl';
 export { Text, type TextProps } from './Text';

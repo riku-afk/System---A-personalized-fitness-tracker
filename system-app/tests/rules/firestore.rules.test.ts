@@ -92,7 +92,7 @@ describe('default', () => {
   it('denies collections that have no rules', async () => {
     await assertFails(getDoc(doc(asUser(ALICE), 'splits', 'x')));
     await assertFails(setDoc(doc(asUser(ALICE), 'splits', 'x'), { name: 'x' }));
-    await assertFails(getDoc(doc(asUser(ALICE), 'users', 'alice', 'plan', 'mon')));
+    await assertFails(getDoc(doc(asUser(ALICE), 'users', 'alice', 'settings', 'x')));
   });
 });
 
@@ -278,5 +278,76 @@ describe('users', () => {
       await assertFails(deleteDoc(doc(asUser(BOB), 'users', 'alice')));
       await assertSucceeds(deleteDoc(doc(asUser(ALICE), 'users', 'alice')));
     });
+  });
+});
+
+describe('users/{uid}/plan/{day}', () => {
+  const exercise = {
+    id: 'e1',
+    name: 'Bench Press',
+    sets: 3,
+    reps: 10,
+    primaryMuscles: ['chest'],
+    secondaryMuscles: ['triceps'],
+    order: 0,
+  };
+  const trainingDay = (over: Record<string, unknown> = {}) => ({
+    title: 'Push',
+    restDay: false,
+    exercises: [exercise],
+    updatedAt: serverTimestamp(),
+    ...over,
+  });
+  const planDoc = (db: Db, uid: string, day: string) => doc(db, 'users', uid, 'plan', day);
+
+  it('lets the owner save a training day and read it back', async () => {
+    await assertSucceeds(setDoc(planDoc(asUser(ALICE), 'alice', 'mon'), trainingDay()));
+    await assertSucceeds(getDoc(planDoc(asUser(ALICE), 'alice', 'mon')));
+  });
+
+  it('lets the owner save a rest day with no exercises', async () => {
+    await assertSucceeds(
+      setDoc(
+        planDoc(asUser(ALICE), 'alice', 'sun'),
+        trainingDay({ title: 'Rest day', restDay: true, exercises: [] }),
+      ),
+    );
+  });
+
+  it('lets the owner update and delete a day', async () => {
+    await assertSucceeds(setDoc(planDoc(asUser(ALICE), 'alice', 'tue'), trainingDay()));
+    await assertSucceeds(
+      setDoc(planDoc(asUser(ALICE), 'alice', 'tue'), trainingDay({ title: 'Pull' })),
+    );
+    await assertSucceeds(deleteDoc(planDoc(asUser(ALICE), 'alice', 'tue')));
+  });
+
+  it('keeps other users and guests out', async () => {
+    await seed((db) =>
+      setDoc(planDoc(db, 'alice', 'mon'), { title: 'Push', restDay: false, exercises: [exercise] }),
+    );
+    await assertFails(getDoc(planDoc(asUser(BOB), 'alice', 'mon')));
+    await assertFails(getDoc(planDoc(asGuest(), 'alice', 'mon')));
+    await assertFails(setDoc(planDoc(asUser(BOB), 'alice', 'mon'), trainingDay()));
+    await assertFails(deleteDoc(planDoc(asUser(BOB), 'alice', 'mon')));
+  });
+
+  it('rejects days that are not mon-sun', async () => {
+    await assertFails(setDoc(planDoc(asUser(ALICE), 'alice', 'monday'), trainingDay()));
+    await assertFails(setDoc(planDoc(asUser(ALICE), 'alice', 'xyz'), trainingDay()));
+  });
+
+  it.each([
+    ['an empty title', { title: '' }],
+    ['a title over 30 characters', { title: 'x'.repeat(31) }],
+    ['a non-boolean restDay', { restDay: 'no' }],
+    ['a training day without exercises', { exercises: [] }],
+    ['a rest day with exercises', { restDay: true }],
+    ['more than 30 exercises', { exercises: Array.from({ length: 31 }, () => exercise) }],
+    ['exercises that are not a list', { exercises: 'bench' }],
+    ['a client-supplied timestamp', { updatedAt: Timestamp.fromDate(new Date('2000-01-01')) }],
+    ['unknown fields', { isPublic: true }],
+  ])('rejects %s', async (_label, over) => {
+    await assertFails(setDoc(planDoc(asUser(ALICE), 'alice', 'wed'), trainingDay(over)));
   });
 });

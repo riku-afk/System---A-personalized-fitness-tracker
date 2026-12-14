@@ -1,10 +1,10 @@
 import { Text as RNText, type TextProps as RNTextProps } from 'react-native';
 
-import { typography, useTheme, type Palette, type TypographyVariant } from '@/theme';
+import { typography, useTheme, type PaletteColor, type TypographyVariant } from '@/theme';
 
 export interface TextProps extends RNTextProps {
   variant?: TypographyVariant;
-  color?: keyof Palette;
+  color?: PaletteColor;
 }
 
 export function Text({ variant = 'body', color = 'text', style, ...rest }: TextProps) {

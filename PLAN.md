@@ -114,7 +114,7 @@ Each milestone ends with a working app, passing lint/tests, and **one commit pus
 - Firestore rules: users can read/write only their own doc; `usernames` is Function-write only
 - **Commit:** `feat(auth): email/username login, registration, Google sign-in and profile setup`
 
-### M2: Workouts tab (weekly plan + anatomy)
+### M2: Workouts tab (weekly plan + anatomy) ✅
 - Anatomy map uses the user's sex; front/back toggle
 - Week strip Mon–Sun; selecting a day highlights its muscles (orange/light blue)
 - "This week" view: all targeted muscles, shaded by frequency, and untrained muscles called out
@@ -182,7 +182,7 @@ Each milestone ends with a working app, passing lint/tests, and **one commit pus
 - Firestore rules deny by default; test them with the emulator
 
 ## 6. Open decisions
-- Final anatomy asset (library vs custom SVG) after checking license and look
+- ~~Final anatomy asset (library vs custom SVG)~~ Decided in M2: `react-native-body-highlighter` 3.2 (MIT, maintained, male and female front/back). It has no separate lats or delt-head regions, so lats and upper back share `upper-back`, and the three delt heads share `deltoids` (see `src/lib/muscles.ts`)
 - Whether usernames can be changed (and how often)
 - Monetization later (cosmetic themes, advanced stats), not in the MVP
 
@@ -197,3 +197,4 @@ Decided at project start. This section overrides the Cloud Functions wording in 
 - **Offline (M8):** the Firestore JS SDK has no persistent cache on React Native (IndexedDB is unavailable), so offline support there means the in-memory cache plus queued local state, not full persistence.
 - **Profile document (M1):** `users/{uid}` is created only when the profile is complete (register, or profile setup after Google), always with `profileComplete: true`. A signed-in user with no document is sent to profile setup. It also stores `consentAcceptedAt`. `streak.lastWorkoutDate` is a `yyyy-MM-dd` string (or null), not a Timestamp.
 - **Password reset (M1):** the reset screen is `(auth)/forgot-password` and always shows the same confirmation, whether or not the email has an account.
+- **Weekly plan (M2):** weights are in kg. A training day needs a title and at least one exercise; a rest day has none. Rules validate each day's shape, and the shared zod schema validates every exercise (rules cannot loop over a list). The weekly view counts a muscle once per day it is a primary or secondary target. Drag-to-reorder uses `react-native-reorderable-list` (the older `react-native-draggable-flatlist` predates Reanimated 4), with move-up/down screen-reader actions as the non-drag alternative. Custom exercises live inside the plan day; a reusable personal exercise library is not built yet.

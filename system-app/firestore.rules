@@ -80,6 +80,29 @@ service cloud.firestore {
         && oldEnough(request.resource.data.birthday);
 
       allow delete: if isOwner(uid);
+
+      // ---- users/{uid}/plan/{day}: the weekly plan ------------------------
+      // The app validates each exercise with the shared zod schema; rules can
+      // only check the document's shape, since they cannot loop over a list.
+      match /plan/{day} {
+        allow read: if isOwner(uid);
+
+        allow create, update: if isOwner(uid)
+          && day in ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+          && request.resource.data.keys().hasOnly(['title', 'restDay', 'exercises', 'updatedAt'])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1
+          && request.resource.data.title.size() <= 30
+          && request.resource.data.restDay is bool
+          && request.resource.data.exercises is list
+          && request.resource.data.exercises.size() <= 30
+          && (request.resource.data.restDay
+              ? request.resource.data.exercises.size() == 0
+              : request.resource.data.exercises.size() >= 1)
+          && request.resource.data.updatedAt == request.time;
+
+        allow delete: if isOwner(uid);
+      }
     }
   }
 }

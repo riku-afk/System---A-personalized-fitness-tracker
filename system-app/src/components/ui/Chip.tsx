@@ -1,0 +1,73 @@
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { Text } from '@/components/ui/Text';
+import { minTouchTarget, radius, spacing, useTheme } from '@/theme';
+
+export type ChipTone = 'neutral' | 'primary' | 'secondary' | 'accent';
+
+export interface ChipProps {
+  label: string;
+  /** Visual state. `neutral` is unselected; the others are filled. */
+  tone?: ChipTone;
+  onPress?: () => void;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+}
+
+/**
+ * Compact pill. `primary` and `secondary` use the anatomy-map muscle colors,
+ * `accent` is the app's primary color. Without `onPress` it is a static tag.
+ */
+export function Chip({
+  label,
+  tone = 'neutral',
+  onPress,
+  accessibilityLabel,
+  accessibilityHint,
+}: ChipProps) {
+  const { colors } = useTheme();
+
+  const look = {
+    neutral: { bg: colors.surface, fg: colors.text, border: colors.border },
+    primary: { bg: colors.musclePrimary, fg: colors.onMuscle, border: colors.musclePrimary },
+    secondary: { bg: colors.muscleSecondary, fg: colors.onMuscle, border: colors.muscleSecondary },
+    accent: { bg: colors.primary, fg: colors.onPrimary, border: colors.primary },
+  }[tone];
+
+  const content = (
+    <Text variant="label" style={{ color: look.fg }}>
+      {label}
+    </Text>
+  );
+  const style = [
+    styles.chip,
+    onPress && styles.touchable,
+    { backgroundColor: look.bg, borderColor: look.border },
+  ];
+
+  if (!onPress) return <View style={style}>{content}</View>;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityHint={accessibilityHint}
+      onPress={onPress}
+      style={style}
+    >
+      {content}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  chip: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  touchable: { minHeight: minTouchTarget - 8 },
+});

@@ -1,10 +1,14 @@
 import { Tabs } from 'expo-router';
 
+import { usePlanSubscription } from '@/features/plan/usePlanSubscription';
+import { useAuthStore } from '@/store/auth';
+
 import { useTheme } from '@/theme';
 
 /** Tabs grow with each milestone (Workouts M2, Splits M5). */
 export default function TabsLayout() {
   const { colors } = useTheme();
+  usePlanSubscription(useAuthStore((s) => s.user?.uid));
 
   return (
     <Tabs
@@ -16,6 +20,7 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
+      <Tabs.Screen name="workouts" options={{ title: 'Workouts' }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
     </Tabs>
   );
