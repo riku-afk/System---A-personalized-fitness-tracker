@@ -7,6 +7,7 @@ import {
   Card,
   Chip,
   ConfirmDialog,
+  LoadingList,
   Pagination,
   Screen,
   SegmentedControl,
@@ -199,7 +200,7 @@ export default function SplitsScreen() {
 
       {tab !== 'presets' ? (
         <>
-          {list.loading ? <Text color="textSecondary">Loading splits...</Text> : null}
+          {list.loading ? <LoadingList label="Loading splits" /> : null}
 
           {list.error ? (
             <Card>

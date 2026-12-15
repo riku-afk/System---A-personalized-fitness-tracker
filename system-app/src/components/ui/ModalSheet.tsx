@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
-import { minTouchTarget, radius, spacing, useTheme } from '@/theme';
+import { compactTouchTarget, radius, spacing, useTheme } from '@/theme';
 
 export interface ModalSheetProps {
   visible: boolean;
@@ -100,8 +100,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   title: { flex: 1 },
   close: {
-    width: minTouchTarget - 8,
-    height: minTouchTarget - 8,
+    width: compactTouchTarget,
+    height: compactTouchTarget,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',

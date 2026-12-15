@@ -1,4 +1,4 @@
-import { darkPalette, lightPalette, minTouchTarget, spacing } from './tokens';
+import { compactTouchTarget, darkPalette, lightPalette, minTouchTarget, spacing } from './tokens';
 
 /** WCAG relative luminance contrast ratio between two #RRGGBB colors. */
 function contrast(a: string, b: string): number {
@@ -34,10 +34,30 @@ describe.each([
       expect(contrast(color, p.surface)).toBeGreaterThanOrEqual(4.5);
     }
   });
+
+  it('keeps text readable on the tinted surfaces and the page background too', () => {
+    for (const bg of [p.background, p.surface, p.surfaceAlt]) {
+      for (const fg of [p.text, p.textSecondary, p.primary, p.danger, p.success, p.warning]) {
+        expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('has readable text on the muscle colors', () => {
+    expect(contrast(p.onMuscle, p.musclePrimary)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(p.onMuscle, p.muscleSecondary)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('draws form control outlines at 3:1 or better (WCAG 1.4.11)', () => {
+    for (const bg of [p.background, p.surface, p.surfaceAlt]) {
+      expect(contrast(p.borderStrong, bg)).toBeGreaterThanOrEqual(3);
+    }
+  });
 });
 
 it('keeps touch targets at least 44pt and spacing ascending', () => {
   expect(minTouchTarget).toBeGreaterThanOrEqual(44);
+  expect(compactTouchTarget).toBeGreaterThanOrEqual(44);
   const values = Object.values(spacing);
   expect([...values].sort((a, b) => a - b)).toEqual(values);
 });

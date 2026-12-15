@@ -23,6 +23,8 @@ export const radius = {
 
 /** Minimum touch target, per Apple HIG / Material guidelines. */
 export const minTouchTarget = 48;
+/** Smallest target for secondary controls such as chips and close buttons. */
+export const compactTouchTarget = 44;
 
 export const typography = {
   display: { fontSize: 32, lineHeight: 38, fontWeight: '800' },
@@ -40,6 +42,8 @@ export interface Palette {
   surface: string;
   surfaceAlt: string;
   border: string;
+  /** Outlines of form controls (inputs, checkboxes). At least 3:1 against every surface. */
+  borderStrong: string;
   text: string;
   textSecondary: string;
   primary: string;
@@ -66,14 +70,15 @@ export const lightPalette: Palette = {
   surface: '#FFFFFF',
   surfaceAlt: '#ECEEF5',
   border: '#D5D9E6',
+  borderStrong: '#7A829A',
   text: '#0E1220',
   textSecondary: '#555C73',
   primary: '#2455D6',
   onPrimary: '#FFFFFF',
   danger: '#C62828',
   onDanger: '#FFFFFF',
-  success: '#1B7F43',
-  warning: '#9A6400',
+  success: '#176B3A',
+  warning: '#8C5A00',
   musclePrimary: '#FF8A1F',
   muscleSecondary: '#8ECFFF',
   onMuscle: '#0E1220',
@@ -87,6 +92,7 @@ export const darkPalette: Palette = {
   surface: '#141929',
   surfaceAlt: '#1E2438',
   border: '#2C3350',
+  borderStrong: '#6B7595',
   text: '#F1F3FA',
   textSecondary: '#A3AAC2',
   primary: '#6C9CFF',

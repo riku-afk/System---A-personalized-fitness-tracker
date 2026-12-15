@@ -2,7 +2,16 @@ import { useRouter } from 'expo-router';
 import { useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, Card, Chip, Pagination, Screen, Text, type ViewHandle } from '@/components/ui';
+import {
+  Button,
+  Card,
+  Chip,
+  LoadingList,
+  Pagination,
+  Screen,
+  Text,
+  type ViewHandle,
+} from '@/components/ui';
 import {
   formatDuration,
   formatSessionDate,
@@ -33,7 +42,7 @@ export default function HistoryScreen() {
         </Text>
       ) : null}
 
-      {!loaded && !error ? <Text color="textSecondary">Loading your history...</Text> : null}
+      {!loaded && !error ? <LoadingList label="Loading your history" /> : null}
 
       {loaded && sessions.length === 0 ? (
         <Card>

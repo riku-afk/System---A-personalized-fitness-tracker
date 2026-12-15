@@ -39,7 +39,11 @@ export function SegmentedControl<T extends string>({
                 styles.option,
                 {
                   backgroundColor: selected ? colors.primary : colors.surface,
-                  borderColor: error ? colors.danger : selected ? colors.primary : colors.border,
+                  borderColor: error
+                    ? colors.danger
+                    : selected
+                      ? colors.primary
+                      : colors.borderStrong,
                 },
               ]}
             >

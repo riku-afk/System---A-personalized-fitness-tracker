@@ -25,7 +25,7 @@ export function Input({ label, error, style, ...rest }: InputProps) {
           {
             color: colors.text,
             backgroundColor: colors.surface,
-            borderColor: error ? colors.danger : colors.border,
+            borderColor: error ? colors.danger : colors.borderStrong,
           },
           style,
         ]}

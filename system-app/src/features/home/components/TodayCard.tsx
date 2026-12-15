@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, Chip, Text } from '@/components/ui';
+import { Button, Card, Chip, Skeleton, Text } from '@/components/ui';
 import type { TodayState } from '@/features/home/today';
 import { formatMuscles } from '@/features/plan/exercises';
 import { formatDuration, formatVolume } from '@/features/sessions/logic';
@@ -33,11 +33,12 @@ export function TodayCard({
   switch (state.kind) {
     case 'loading':
       return (
-        <Card>
+        <Card accessible accessibilityRole="progressbar" accessibilityLabel="Loading your plan">
           <Text variant="label" color="textSecondary">
             Today · {label}
           </Text>
-          <Text color="textSecondary">Loading your plan...</Text>
+          <Skeleton width="60%" height={24} />
+          <Skeleton />
         </Card>
       );
 

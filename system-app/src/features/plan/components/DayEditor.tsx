@@ -175,7 +175,7 @@ export function DayEditor({
                     accessibilityLabel="Rest day"
                     value={field.value}
                     onValueChange={field.onChange}
-                    trackColor={{ true: colors.primary, false: colors.border }}
+                    trackColor={{ true: colors.primary, false: colors.borderStrong }}
                   />
                 </View>
               )}

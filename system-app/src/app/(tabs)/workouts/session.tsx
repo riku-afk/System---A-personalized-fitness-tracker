@@ -2,7 +2,7 @@ import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button, Card, ConfirmDialog, Screen, Text } from '@/components/ui';
+import { Button, Card, ConfirmDialog, LoadingCard, Screen, Text } from '@/components/ui';
 import { authErrorMessage } from '@/features/auth/errors';
 import { ExerciseEditorModal } from '@/features/plan/components/ExerciseEditorModal';
 import { ExercisePickerModal } from '@/features/plan/components/ExercisePickerModal';
@@ -57,7 +57,7 @@ export default function WorkoutSessionScreen() {
   if (!hydrated) {
     return (
       <Screen>
-        <Text color="textSecondary">Loading your workout...</Text>
+        <LoadingCard label="Loading your workout" lines={4} />
       </Screen>
     );
   }

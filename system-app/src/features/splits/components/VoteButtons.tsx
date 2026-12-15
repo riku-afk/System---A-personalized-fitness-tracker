@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import { nextVote, type VoteValue } from '@/features/splits/logic';
-import { minTouchTarget, radius, spacing, useTheme } from '@/theme';
+import { compactTouchTarget, radius, spacing, useTheme } from '@/theme';
 
 export interface VoteButtonsProps {
   score: number;
@@ -66,8 +66,8 @@ const styles = StyleSheet.create({
   wrap: { alignItems: 'center', gap: spacing.xs },
   horizontal: { flexDirection: 'row', gap: spacing.sm },
   arrow: {
-    minWidth: minTouchTarget - 8,
-    minHeight: minTouchTarget - 8,
+    minWidth: compactTouchTarget,
+    minHeight: compactTouchTarget,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',

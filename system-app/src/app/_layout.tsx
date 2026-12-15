@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Toast from 'react-native-toast-message';
 
+import { ErrorFallback } from '@/components/ErrorFallback';
 import { Button, Screen, Text } from '@/components/ui';
 import { signOutUser } from '@/features/auth/api';
 import { useAuthSession } from '@/features/auth/useAuthSession';
@@ -12,6 +13,9 @@ import { useAuthStatus, useAuthStore } from '@/store/auth';
 import { useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
+
+/** Expo Router shows this when anything below the root layout crashes. */
+export { ErrorFallback as ErrorBoundary };
 
 export default function RootLayout() {
   const { scheme, colors } = useTheme();

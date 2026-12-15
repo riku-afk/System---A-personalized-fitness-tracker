@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from '@/components/ui';
 import { parseNumberInput } from '@/features/plan/exercises';
 import { MAX_REPS, MAX_WEIGHT_KG, type SessionSet } from '@/lib/schemas';
-import { minTouchTarget, radius, spacing, typography, useTheme } from '@/theme';
+import { compactTouchTarget, minTouchTarget, radius, spacing, typography, useTheme } from '@/theme';
 
 export interface SetRowProps {
   /** 0-based position in the exercise. */
@@ -75,7 +75,7 @@ function NumberBox({
       style={[
         styles.input,
         typography.body,
-        { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border },
+        { color: colors.text, backgroundColor: colors.surface, borderColor: colors.borderStrong },
         disabled && styles.dim,
       ]}
     />
@@ -135,7 +135,7 @@ export function SetRow({
           styles.done,
           {
             backgroundColor: set.done ? colors.success : colors.surface,
-            borderColor: set.done ? colors.success : colors.border,
+            borderColor: set.done ? colors.success : colors.borderStrong,
           },
           disabled && styles.dim,
         ]}
@@ -150,7 +150,6 @@ export function SetRow({
           accessibilityLabel={`Remove ${exerciseName} set ${n}`}
           disabled={disabled}
           onPress={onRemove}
-          hitSlop={spacing.sm}
           style={styles.remove}
         >
           <Text color="textSecondary">✕</Text>
@@ -182,6 +181,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginLeft: spacing.xs,
   },
-  remove: { width: 28, alignItems: 'center', justifyContent: 'center' },
+  remove: {
+    width: compactTouchTarget,
+    minHeight: compactTouchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   dim: { opacity: 0.5 },
 });

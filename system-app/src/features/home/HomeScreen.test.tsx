@@ -149,7 +149,7 @@ describe('Home: empty state for a new user', () => {
     });
     await render(<HomeScreen />);
     expect(screen.queryByText('Welcome to System')).toBeNull();
-    expect(screen.getByText('Loading your plan...')).toBeTruthy();
+    expect(screen.getByLabelText('Loading your plan')).toBeTruthy();
   });
 });
 

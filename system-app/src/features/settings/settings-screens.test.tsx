@@ -402,7 +402,7 @@ describe('EditProfileScreen', () => {
   it('waits for the profile to load', async () => {
     useAuthStore.setState({ profile: null });
     await render(<EditProfileScreen />);
-    expect(screen.getByText('Loading your profile...')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Loading your profile')).toBeOnTheScreen();
   });
 });
 

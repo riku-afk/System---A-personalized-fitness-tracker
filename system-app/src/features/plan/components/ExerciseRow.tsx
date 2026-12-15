@@ -4,7 +4,7 @@ import { useReorderableDrag } from 'react-native-reorderable-list';
 import { Button, Text } from '@/components/ui';
 import { formatMuscles, formatPrescription } from '@/features/plan/exercises';
 import type { PlanExercise } from '@/lib/schemas';
-import { minTouchTarget, radius, spacing, useTheme } from '@/theme';
+import { compactTouchTarget, minTouchTarget, radius, spacing, useTheme } from '@/theme';
 
 export interface ExerciseRowProps {
   exercise: PlanExercise;
@@ -124,8 +124,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   handleGlyph: { fontSize: 20 },
-  moveButtons: { width: 36 },
-  moveButton: { height: 40, alignItems: 'center', justifyContent: 'center' },
+  moveButtons: { width: compactTouchTarget },
+  moveButton: { height: compactTouchTarget, alignItems: 'center', justifyContent: 'center' },
   moveDisabled: { opacity: 0.3 },
   body: { flex: 1, paddingVertical: spacing.md, gap: 2 },
 });

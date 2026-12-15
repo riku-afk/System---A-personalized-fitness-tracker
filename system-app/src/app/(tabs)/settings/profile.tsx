@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
 import { useForm, type Control } from 'react-hook-form';
 
-import { Button, Screen, Text } from '@/components/ui';
+import { Button, LoadingCard, Screen, Text } from '@/components/ui';
 import { BirthdayField, SexField, UsernameField } from '@/features/auth/components/ProfileFields';
 import { AppAuthError, authErrorMessage } from '@/features/auth/errors';
 import { updateProfile } from '@/features/settings/api';
@@ -15,7 +15,7 @@ export default function EditProfileScreen() {
   if (!profile) {
     return (
       <Screen>
-        <Text color="textSecondary">Loading your profile...</Text>
+        <LoadingCard label="Loading your profile" lines={4} />
       </Screen>
     );
   }

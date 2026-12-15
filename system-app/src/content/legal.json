@@ -1,0 +1,71 @@
+{
+  "updated": "2026-12-15",
+  "privacy": {
+    "title": "Privacy Policy",
+    "intro": "System is a personal fitness tracker. This policy explains what it stores about you, why, and what you can do about it.",
+    "sections": [
+      {
+        "title": "What we collect",
+        "body": "Your email, username, sex and birthday, plus what you create in the app: your weekly plan, workouts and sets, and your progress (XP, level, streak, lifetime totals and badges). Your settings (theme and reminder time) are stored too. If you sign in with Google, we receive your email address and name from Google. We do not collect your location, contacts, photos or advertising identifiers."
+      },
+      {
+        "title": "How we use it",
+        "body": "Your birthday is used only to check the minimum age (13) and to show your age in stats. Sex selects the anatomy diagram. Your training data powers your plan, history, XP, levels, quests and badges. We do not sell your data or use it for advertising."
+      },
+      {
+        "title": "Reminders",
+        "body": "Workout reminders are scheduled on your own device. We do not send push messages and we do not store a push token for you. You can turn reminders off in Settings."
+      },
+      {
+        "title": "Who can see it",
+        "body": "Your health and fitness data is private to you. Only splits you choose to publish are public, with your username as the author. Your username is also used to look up your account when you log in."
+      },
+      {
+        "title": "Services we use",
+        "body": "Your data is stored with Google Firebase (Authentication and Firestore). Google Sign-In is optional. The app has no analytics, advertising or tracking services."
+      },
+      {
+        "title": "Your rights",
+        "body": "Under the Philippine Data Privacy Act (RA 10173) you can access, correct, export and delete your data. Deleting your account in Settings removes your profile, plan, workout history, plan backups and username, and you can choose to remove the splits you published too. Votes and reports you made on splits by other users are anonymous and may remain."
+      },
+      {
+        "title": "Age",
+        "body": "System is for people aged 13 and over. If you believe a younger child has created an account, contact us and we will delete it."
+      },
+      {
+        "title": "Changes",
+        "body": "If this policy changes in a way that matters, the app will tell you and the date above will change."
+      }
+    ]
+  },
+  "terms": {
+    "title": "Terms of Service",
+    "intro": "",
+    "sections": [
+      {
+        "title": "Using System",
+        "body": "System is a personal fitness tracker. You may use it if you are at least 13 years old. You are responsible for keeping your login details safe and for what happens under your account."
+      },
+      {
+        "title": "Not medical advice",
+        "body": "Workout plans, splits and anything else in the app, including content shared by other users, are for general information only. They are not medical advice. Talk to a doctor before starting a new training programme, and stop if something hurts. You train at your own risk."
+      },
+      {
+        "title": "Your content",
+        "body": "Plans, workouts and splits you create belong to you. When you publish a split, you allow other users to view, apply and vote on it, with your username shown as its author. You can make it private or delete it at any time."
+      },
+      {
+        "title": "Community rules",
+        "body": "Keep shared splits and descriptions friendly and safe. Do not post spam, abuse, or advice that could cause harm. Splits that several users report are hidden automatically, and accounts that keep breaking these rules may be removed."
+      },
+      {
+        "title": "Your account",
+        "body": "You can change your details, or delete your account and its data, in Settings at any time. Deleting your account cannot be undone."
+      },
+      {
+        "title": "Changes and availability",
+        "body": "We may update the app and these terms. The app is provided as it is, without promises that it will always be available or free of errors."
+      }
+    ]
+  }
+}

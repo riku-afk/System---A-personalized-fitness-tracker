@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
-import { minTouchTarget, radius, spacing, useTheme } from '@/theme';
+import { compactTouchTarget, radius, spacing, useTheme } from '@/theme';
 
 export type ChipTone = 'neutral' | 'primary' | 'secondary' | 'accent';
 
@@ -31,7 +31,7 @@ export function Chip({
   const { colors } = useTheme();
 
   const look = {
-    neutral: { bg: colors.surface, fg: colors.text, border: colors.border },
+    neutral: { bg: colors.surface, fg: colors.text, border: colors.borderStrong },
     primary: { bg: colors.musclePrimary, fg: colors.onMuscle, border: colors.musclePrimary },
     secondary: { bg: colors.muscleSecondary, fg: colors.onMuscle, border: colors.muscleSecondary },
     accent: { bg: colors.primary, fg: colors.onPrimary, border: colors.primary },
@@ -73,5 +73,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  touchable: { minHeight: minTouchTarget - 8 },
+  touchable: { minHeight: compactTouchTarget },
 });

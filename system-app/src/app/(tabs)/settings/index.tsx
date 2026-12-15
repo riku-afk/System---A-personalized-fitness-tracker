@@ -125,7 +125,7 @@ export default function SettingsScreen() {
             value={notifications}
             disabled={remindersUnavailable}
             onValueChange={(next) => void onToggleReminders(next)}
-            trackColor={{ true: colors.primary, false: colors.border }}
+            trackColor={{ true: colors.primary, false: colors.borderStrong }}
           />
         </View>
         {notifications && !remindersUnavailable ? (

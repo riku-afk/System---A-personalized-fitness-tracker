@@ -19,7 +19,7 @@ import {
 } from '@/features/plan/exerciseLibrary';
 import { formatMuscles } from '@/features/plan/exercises';
 import { MUSCLE_GROUPS } from '@/lib/muscles';
-import { minTouchTarget, radius, spacing, typography, useTheme } from '@/theme';
+import { compactTouchTarget, minTouchTarget, radius, spacing, typography, useTheme } from '@/theme';
 
 export interface ExercisePickerModalProps {
   visible: boolean;
@@ -92,7 +92,7 @@ export function ExercisePickerModal({
           styles.row,
           {
             backgroundColor: checked ? colors.surfaceAlt : colors.surface,
-            borderColor: checked ? colors.primary : colors.border,
+            borderColor: checked ? colors.primary : colors.borderStrong,
           },
           pressed && styles.pressed,
         ]}
@@ -110,7 +110,7 @@ export function ExercisePickerModal({
             styles.check,
             {
               backgroundColor: checked ? colors.primary : 'transparent',
-              borderColor: checked ? colors.primary : colors.border,
+              borderColor: checked ? colors.primary : colors.borderStrong,
             },
           ]}
         >
@@ -274,7 +274,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  custom: { minHeight: 40, paddingHorizontal: spacing.sm },
+  custom: { minHeight: compactTouchTarget, paddingHorizontal: spacing.sm },
   listArea: { flex: 1, minHeight: 120 },
   listContent: { gap: spacing.sm, paddingBottom: spacing.sm },
   sectionTitle: {

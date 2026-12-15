@@ -1,5 +1,6 @@
 import { Tabs } from 'expo-router';
 
+import { ErrorFallback } from '@/components/ErrorFallback';
 import { RewardModal } from '@/features/gamification/components/RewardModal';
 import { usePlanSubscription } from '@/features/plan/usePlanSubscription';
 import { useSessionsSubscription } from '@/features/sessions/useSessionsSubscription';
@@ -9,6 +10,9 @@ import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
 
 import { useTheme } from '@/theme';
+
+/** A crash inside a tab shows the fallback with the tab bar still working. */
+export { ErrorFallback as ErrorBoundary };
 
 /** Home, Workouts, Splits, Progress and Settings. Also keeps the theme and reminders in step with the profile. */
 export default function TabsLayout() {

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AnatomyMap } from '@/components/AnatomyMap';
-import { Button, Card, Chip, Screen, SegmentedControl, Text } from '@/components/ui';
+import { Button, Card, Chip, LoadingCard, Screen, SegmentedControl, Text } from '@/components/ui';
 import {
   dayHighlights,
   hasAnyTraining,
@@ -191,11 +191,7 @@ function DayDetails({
   const long = DAY_LABELS[dayKey].long;
 
   if (!loaded) {
-    return (
-      <Card>
-        <Text color="textSecondary">Loading your plan...</Text>
-      </Card>
-    );
+    return <LoadingCard label="Loading your plan" />;
   }
 
   if (!day) {

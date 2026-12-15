@@ -2,7 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, Chip, ConfirmDialog, Screen, Text } from '@/components/ui';
+import { Button, Card, Chip, ConfirmDialog, LoadingCard, Screen, Text } from '@/components/ui';
 import { authErrorMessage } from '@/features/auth/errors';
 import { formatMuscles } from '@/features/plan/exercises';
 import { deleteSession } from '@/features/sessions/api';
@@ -42,7 +42,7 @@ export default function SessionDetailScreen() {
             <Button title="Back to history" onPress={() => router.replace(HISTORY_HREF)} />
           </Card>
         ) : (
-          <Text color="textSecondary">Loading...</Text>
+          <LoadingCard label="Loading your workout" lines={4} />
         )}
       </Screen>
     );

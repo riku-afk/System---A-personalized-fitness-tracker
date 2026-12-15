@@ -8,6 +8,7 @@ import {
   Chip,
   ConfirmDialog,
   Input,
+  LoadingCard,
   ModalSheet,
   Screen,
   Text,
@@ -91,7 +92,7 @@ function RemoteSplit({ id }: { id: string }) {
   if (state?.id !== id) {
     return (
       <Screen>
-        <Text color="textSecondary">Loading split...</Text>
+        <LoadingCard label="Loading split" lines={4} />
       </Screen>
     );
   }

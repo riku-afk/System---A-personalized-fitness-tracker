@@ -10,6 +10,7 @@ import {
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { OfflineNotice } from '@/components/OfflineNotice';
 import { spacing, useTheme } from '@/theme';
 
 export interface ScreenProps {
@@ -54,6 +55,7 @@ export function Screen({ children, scroll = true }: ScreenProps) {
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
+        <OfflineNotice />
         {scroll ? (
           <ScreenScrollContext.Provider value={scrollToAnchor}>
             <ScrollView

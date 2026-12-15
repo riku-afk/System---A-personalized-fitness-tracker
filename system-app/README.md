@@ -65,7 +65,12 @@ Until M1 adds Google sign-in, `npm run android` with a local Android SDK also wo
 | `npm run lint` | ESLint (with Prettier rules) |
 | `npm test` | Jest + React Native Testing Library |
 | `npm run test:rules` | Firestore rules tests on the local emulator (needs Java 11+) |
+| `npm run build:legal` | Build the hosted Privacy Policy and Terms into `site/` (needs `LEGAL_CONTACT_EMAIL`) |
 | `npm run format` | Format the repo with Prettier |
+
+## Releasing
+
+See [`RELEASE.md`](RELEASE.md) for the checklist: hosting the privacy policy, EAS setup, Google sign-in SHA-1, builds and store listings.
 
 ## Testing the Firestore rules
 

@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
-import { Screen, Text } from '@/components/ui';
+import { LoadingCard, Screen, Text } from '@/components/ui';
 import { deletePlanDay, savePlanDay } from '@/features/plan/api';
 import { DayEditor } from '@/features/plan/components/DayEditor';
 import { DAY_LABELS, isDayKey } from '@/lib/dates';
@@ -25,7 +25,7 @@ export default function EditDayScreen() {
   if (!loaded) {
     return (
       <Screen>
-        <Text color="textSecondary">Loading your plan...</Text>
+        <LoadingCard label="Loading your plan" lines={4} />
       </Screen>
     );
   }

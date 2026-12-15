@@ -39,7 +39,10 @@ export function TimeField({ label, value, onChange }: TimeFieldProps) {
       accessibilityRole="button"
       accessibilityLabel={item.spoken}
       onPress={() => step(item.minutes)}
-      style={[styles.step, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
+      style={[
+        styles.step,
+        { backgroundColor: colors.surfaceAlt, borderColor: colors.borderStrong },
+      ]}
     >
       <Text variant="label">{item.short}</Text>
     </Pressable>
