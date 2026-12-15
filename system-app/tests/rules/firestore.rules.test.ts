@@ -242,14 +242,118 @@ describe('users', () => {
       await assertFails(getDoc(doc(asGuest(), 'users', 'alice')));
     });
 
-    it('lets the owner update settings and progress', async () => {
+    it('lets the owner update settings and streak', async () => {
       await assertSucceeds(
         updateDoc(doc(asUser(ALICE), 'users', 'alice'), {
           'settings.theme': 'dark',
-          xp: 40,
           streak: { current: 1, best: 1, lastWorkoutDate: '2026-12-14' },
         }),
       );
+    });
+
+    describe('XP and level', () => {
+      const workout = (over: Record<string, unknown> = {}) => ({
+        title: 'Push',
+        dayOfWeek: 'mon',
+        exercises: [
+          {
+            exerciseId: 'e1',
+            name: 'Bench Press',
+            primaryMuscles: ['chest'],
+            secondaryMuscles: [],
+            sets: [{ reps: 10, weight: 60, done: true }],
+          },
+        ],
+        totalVolume: 600,
+        totalSets: 1,
+        xpEarned: 60,
+        startedAt: Timestamp.fromDate(new Date(Date.now() - 45 * 60 * 1000)),
+        endedAt: serverTimestamp(),
+        ...over,
+      });
+      const userRef = (db: Db) => doc(db, 'users', 'alice');
+      const sessionRef = (db: Db, id: string) => doc(db, 'users', 'alice', 'sessions', id);
+
+      /** Mirrors the app: the workout and the profile update in one batch. */
+      const finishWorkout = (
+        sessionOver: Record<string, unknown>,
+        userOver: Record<string, unknown>,
+        id = 'w1',
+      ) => {
+        const db = asUser(ALICE);
+        const batch = writeBatch(db);
+        batch.set(sessionRef(db, id), workout(sessionOver));
+        batch.update(userRef(db), { lastSessionId: id, ...userOver });
+        return batch.commit();
+      };
+
+      it('rises by exactly what the saved workout earned', async () => {
+        await assertSucceeds(finishWorkout({ xpEarned: 60 }, { xp: 60 }));
+      });
+
+      it('lets a workout that earned nothing leave XP alone', async () => {
+        await assertSucceeds(finishWorkout({ xpEarned: 0 }, { xp: 0 }));
+      });
+
+      it('lets level rise with the XP that pays for it', async () => {
+        await assertSucceeds(finishWorkout({ xpEarned: 100 }, { xp: 100, level: 2 }));
+      });
+
+      it('saves the streak, lifetime totals and badges with the workout', async () => {
+        await assertSucceeds(
+          finishWorkout(
+            { xpEarned: 60 },
+            {
+              xp: 60,
+              streak: { current: 2, best: 3, lastWorkoutDate: '2026-12-15' },
+              totals: { workouts: 4, sets: 40, volume: 12000.5, seconds: 5000 },
+              achievements: { 'first-workout': '2026-12-15' },
+            },
+          ),
+        );
+      });
+
+      it('rejects XP raised with no workout', async () => {
+        await assertFails(updateDoc(userRef(asUser(ALICE)), { xp: 40 }));
+        await assertFails(updateDoc(userRef(asUser(ALICE)), { xp: 40, lastSessionId: 'ghost' }));
+      });
+
+      it('rejects XP that does not match the workout', async () => {
+        await assertFails(finishWorkout({ xpEarned: 60 }, { xp: 90 }));
+        await assertFails(finishWorkout({ xpEarned: 60 }, { xp: 30 }));
+      });
+
+      it('rejects reusing a workout that was already saved', async () => {
+        await seed((db) => setDoc(sessionRef(db, 'old'), workout({ endedAt: Timestamp.now() })));
+        await assertFails(updateDoc(userRef(asUser(ALICE)), { xp: 60, lastSessionId: 'old' }));
+      });
+
+      it('rejects XP going down', async () => {
+        await seed((db) => updateDoc(userRef(db), { xp: 200, level: 2 }));
+        await assertFails(finishWorkout({ xpEarned: 0 }, { xp: 100, level: 1 }));
+      });
+
+      it('rejects a level the XP cannot pay for', async () => {
+        await assertFails(updateDoc(userRef(asUser(ALICE)), { level: 50 }));
+        await assertFails(finishWorkout({ xpEarned: 60 }, { xp: 60, level: 3 }));
+      });
+
+      it('rejects a level below 1 and fractional XP', async () => {
+        await assertFails(updateDoc(userRef(asUser(ALICE)), { level: 0 }));
+        await assertFails(finishWorkout({ xpEarned: 60 }, { xp: 60.5 }));
+      });
+
+      it.each([
+        ['a best streak below the current one', { streak: { current: 5, best: 2, lastWorkoutDate: null } }],
+        ['a negative streak', { streak: { current: -1, best: 0, lastWorkoutDate: null } }],
+        ['streak that is not a map', { streak: 7 }],
+        ['totals with an unknown field', { totals: { workouts: 1, sets: 1, volume: 1, seconds: 1, gems: 9 } }],
+        ['negative totals', { totals: { workouts: -1, sets: 0, volume: 0, seconds: 0 } }],
+        ['fractional workout counts', { totals: { workouts: 1.5, sets: 0, volume: 0, seconds: 0 } }],
+        ['achievements that are not a map', { achievements: ['first-workout'] }],
+      ])('rejects %s', async (_label, over) => {
+        await assertFails(updateDoc(userRef(asUser(ALICE)), over));
+      });
     });
 
     it('keeps email and createdAt immutable', async () => {
@@ -419,6 +523,19 @@ describe('users/{uid}/sessions/{id}', () => {
     await assertSucceeds(deleteDoc(sessionDoc(db, 'alice', 's1')));
   });
 
+  it('allows XP up to the cap: 10 a set, 75 of bonuses, +50% streak', async () => {
+    const db = asUser(ALICE);
+    // One set: (10 + 75) * 1.5 = 127.5, so 127 is the most.
+    await assertSucceeds(setDoc(sessionDoc(db, 'alice', 'cap1'), session({ xpEarned: 127 })));
+    // Ten sets: (100 + 75) * 1.5 = 262.5.
+    await assertSucceeds(
+      setDoc(sessionDoc(db, 'alice', 'cap10'), session({ totalSets: 10, xpEarned: 262 })),
+    );
+    await assertFails(
+      setDoc(sessionDoc(db, 'alice', 'over10'), session({ totalSets: 10, xpEarned: 263 })),
+    );
+  });
+
   it('keeps history immutable: a saved workout cannot be edited', async () => {
     await seed((db) =>
       setDoc(sessionDoc(db, 'alice', 's2'), {
@@ -457,7 +574,9 @@ describe('users/{uid}/sessions/{id}', () => {
     ['volume that is not a number', { totalVolume: '600' }],
     ['zero sets', { totalSets: 0 }],
     ['fractional sets', { totalSets: 1.5 }],
-    ['self-awarded XP', { xpEarned: 500 }],
+    ['self-awarded XP beyond the cap for one set', { xpEarned: 128 }],
+    ['negative XP', { xpEarned: -1 }],
+    ['fractional XP', { xpEarned: 10.5 }],
     ['a client-supplied end time', { endedAt: Timestamp.fromDate(new Date('2000-01-01')) }],
     ['a start time in the future', { startedAt: Timestamp.fromDate(new Date(Date.now() + 3_600_000)) }],
     ['a start time that is not a timestamp', { startedAt: 'now' }],

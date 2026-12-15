@@ -9,6 +9,7 @@ import type { PlanDay } from '@/lib/schemas';
 import { WORKOUTS_HREF } from '@/lib/routes';
 import { showError } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
+import { useRewardStore } from '@/store/reward';
 import { useSessionStore } from '@/store/session';
 import { useSessionsStore } from '@/store/sessions';
 
@@ -93,6 +94,7 @@ beforeEach(() => {
   useAuthStore.setState({ user: { uid: 'u1' } as never });
   useSessionStore.setState({ session: null });
   useSessionsStore.getState().reset();
+  useRewardStore.setState({ reward: null });
 });
 
 describe('workout session screen', () => {
@@ -195,6 +197,31 @@ describe('workout session screen', () => {
     expect(useSessionsStore.getState().sessions[0].id).toBe('abc123');
   });
 
+  it('works out the XP reward, saves it with the workout and shows it', async () => {
+    mockSave.mockResolvedValue(savedSession);
+    useAuthStore.setState({
+      profile: {
+        xp: 0,
+        streak: { current: 0, best: 0, lastWorkoutDate: null },
+        totals: { workouts: 0, sets: 0, volume: 0, seconds: 0 },
+        achievements: {},
+      } as never,
+    });
+    startWorkout();
+    await render(<WorkoutSessionScreen />);
+
+    await fireEvent.press(await screen.findByRole('checkbox', { name: 'Bench Press set 1 done' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Finish workout' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Finish and save' }));
+
+    await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
+    const reward = mockSave.mock.calls[0][2];
+    // One set (10) plus the finish bonus (50); the plan was not completed.
+    expect(reward?.breakdown.total).toBe(60);
+    expect(reward?.patch.xp).toBe(60);
+    await waitFor(() => expect(useRewardStore.getState().reward).toBe(reward));
+  });
+
   it('keeps the workout and shows an error when saving fails', async () => {
     mockSave.mockRejectedValue({ code: 'timeout' });
     startWorkout();
@@ -207,6 +234,7 @@ describe('workout session screen', () => {
     await waitFor(() => expect(showError).toHaveBeenCalled());
     expect(mockReplace).not.toHaveBeenCalled();
     expect(useSessionStore.getState().session).not.toBeNull();
+    expect(useRewardStore.getState().reward).toBeNull();
   });
 
   it('discards after confirmation', async () => {

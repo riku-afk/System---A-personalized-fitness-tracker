@@ -48,12 +48,51 @@ service cloud.firestore {
           && birthday <= request.time - duration.value(4745, 'd');
       }
 
+      // XP only ever rises, and only by what a workout saved in the same write
+      // earned: the profile names that workout in `lastSessionId`, it must not
+      // exist yet, and its `xpEarned` must equal the XP gained. The session rule
+      // caps `xpEarned` by the number of sets.
+      function sessionPath(id) {
+        return /databases/$(database)/documents/users/$(uid)/sessions/$(id);
+      }
+
+      function xpChangeOk() {
+        return request.resource.data.xp is int
+          && (request.resource.data.xp == resource.data.xp
+            || (request.resource.data.keys().hasAny(['lastSessionId'])
+              && request.resource.data.lastSessionId is string
+              && request.resource.data.lastSessionId.matches('^[A-Za-z0-9]{1,40}$')
+              && !exists(sessionPath(request.resource.data.lastSessionId))
+              && existsAfter(sessionPath(request.resource.data.lastSessionId))
+              && request.resource.data.xp - resource.data.xp
+                == getAfter(sessionPath(request.resource.data.lastSessionId)).data.xpEarned));
+      }
+
+      // Shape checks for the counters a workout updates. The values themselves are
+      // the user's own to misreport; only XP is guarded above.
+      function progressShapeOk(d) {
+        return (!('streak' in d)
+            || (d.streak is map
+              && d.streak.current is int && d.streak.current >= 0
+              && d.streak.best is int && d.streak.best >= d.streak.current
+              && (d.streak.lastWorkoutDate == null || d.streak.lastWorkoutDate is string)))
+          && (!('totals' in d)
+            || (d.totals is map
+              && d.totals.keys().hasOnly(['workouts', 'sets', 'volume', 'seconds'])
+              && d.totals.workouts is int && d.totals.workouts >= 0
+              && d.totals.sets is int && d.totals.sets >= 0
+              && d.totals.volume is number && d.totals.volume >= 0
+              && d.totals.seconds is int && d.totals.seconds >= 0))
+          && (!('achievements' in d)
+            || (d.achievements is map && d.achievements.size() <= 60));
+      }
+
       allow read: if isOwner(uid);
 
       allow create: if isOwner(uid)
         && request.resource.data.keys().hasOnly([
           'username', 'email', 'sex', 'birthday', 'profileComplete', 'createdAt',
-          'consentAcceptedAt', 'xp', 'level', 'streak', 'settings'
+          'consentAcceptedAt', 'xp', 'level', 'streak', 'totals', 'achievements', 'settings'
         ])
         && request.resource.data.username is string
         && request.resource.data.username.matches('^[a-z0-9_]{3,20}$')
@@ -66,18 +105,27 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.consentAcceptedAt == request.time
         && request.resource.data.xp == 0
-        && request.resource.data.level == 1;
+        && request.resource.data.level == 1
+        && progressShapeOk(request.resource.data);
 
       // Immutable: email, createdAt, consentAcceptedAt. A changed username must
-      // be claimed in the same write. XP/level caps arrive with M7.
+      // be claimed in the same write. XP changes only with a saved workout (above).
       allow update: if isOwner(uid)
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['username', 'sex', 'birthday', 'profileComplete', 'xp', 'level', 'streak', 'settings'])
+          .hasOnly([
+            'username', 'sex', 'birthday', 'profileComplete', 'xp', 'level', 'streak',
+            'totals', 'achievements', 'lastSessionId', 'settings'
+          ])
         && request.resource.data.username.matches('^[a-z0-9_]{3,20}$')
         && (request.resource.data.username == resource.data.username
             || ownsUsername(request.resource.data.username))
         && request.resource.data.sex in ['male', 'female']
         && oldEnough(request.resource.data.birthday)
+        && xpChangeOk()
+        && request.resource.data.level is int
+        && request.resource.data.level >= 1
+        && request.resource.data.level <= 1 + request.resource.data.xp / 100
+        && progressShapeOk(request.resource.data)
         && request.resource.data.settings is map
         && request.resource.data.settings.theme in ['system', 'light', 'dark']
         && request.resource.data.settings.notifications is bool
@@ -112,8 +160,8 @@ service cloud.firestore {
       // ---- users/{uid}/sessions/{id}: finished workouts --------------------
       // Immutable history: created once, never edited. Exercises are validated
       // by the app (zod); rules check the shape and that the end time is the
-      // server's, so a client cannot backdate when it finished. XP is always 0
-      // until M7 adds capped awards.
+      // server's, so a client cannot backdate when it finished. XP is capped by the
+      // number of sets (10 each, +75 of bonuses, +50% streak bonus at most).
       match /sessions/{id} {
         allow read: if isOwner(uid);
 
@@ -138,7 +186,9 @@ service cloud.firestore {
           && request.resource.data.totalVolume >= 0
           && request.resource.data.totalSets is int
           && request.resource.data.totalSets >= 1
-          && request.resource.data.xpEarned == 0
+          && request.resource.data.xpEarned is int
+          && request.resource.data.xpEarned >= 0
+          && request.resource.data.xpEarned <= (request.resource.data.totalSets * 10 + 75) * 3 / 2
           && request.resource.data.startedAt is timestamp
           && request.resource.data.startedAt <= request.time
           && request.resource.data.endedAt == request.time;

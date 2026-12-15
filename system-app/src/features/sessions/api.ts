@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   limit,
   onSnapshot,
   orderBy,
@@ -9,8 +10,10 @@ import {
   serverTimestamp,
   setDoc,
   Timestamp,
+  writeBatch,
 } from 'firebase/firestore';
 
+import type { Reward } from '@/features/gamification/award';
 import { buildSessionContent, type ActiveSession, type Session } from '@/features/sessions/logic';
 import { db } from '@/lib/firebase';
 import { sessionContentSchema } from '@/lib/schemas';
@@ -34,6 +37,7 @@ export class SessionSaveError extends Error {
 
 const sessionsCollection = (uid: string) => collection(db, 'users', uid, 'sessions');
 const sessionDocRef = (uid: string, id: string) => doc(db, 'users', uid, 'sessions', id);
+const userDocRef = (uid: string) => doc(db, 'users', uid);
 
 /** Parses a stored session. Returns null for anything that no longer matches the schema. */
 export function parseSession(id: string, data: unknown): Session | null {
@@ -70,16 +74,33 @@ export function subscribeToSessions(
 /**
  * Saves a finished workout and returns it as it will appear in history.
  * Uses the workout's own ID, so retrying a failed save never duplicates it.
+ *
+ * With a `reward`, the workout and the profile update (XP, level, streak,
+ * lifetime totals, badges) are written together in one batch: the rules only
+ * let XP rise alongside the workout that earned it.
  */
-export async function saveSession(uid: string, active: ActiveSession): Promise<Session> {
-  const content = buildSessionContent(active);
+export async function saveSession(
+  uid: string,
+  active: ActiveSession,
+  reward?: Reward,
+): Promise<Session> {
+  const content = buildSessionContent(active, reward?.breakdown.total ?? 0);
   if (!content) throw new SessionSaveError('nothing-logged');
 
-  const write = setDoc(sessionDocRef(uid, active.id), {
+  const sessionData = {
     ...content,
     startedAt: Timestamp.fromMillis(active.startedAt),
     endedAt: serverTimestamp(),
-  });
+  };
+  let write: Promise<void>;
+  if (reward) {
+    const batch = writeBatch(db);
+    batch.set(sessionDocRef(uid, active.id), sessionData);
+    batch.update(userDocRef(uid), { ...reward.patch, lastSessionId: active.id });
+    write = batch.commit();
+  } else {
+    write = setDoc(sessionDocRef(uid, active.id), sessionData);
+  }
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -87,11 +108,25 @@ export async function saveSession(uid: string, active: ActiveSession): Promise<S
   });
   try {
     await Promise.race([write, timeout]);
+  } catch (error) {
+    // A retry after a save that went through but was not acknowledged in time is refused
+    // (saved workouts cannot be rewritten). If the workout is there, the save worked.
+    if (!(await alreadySaved(uid, active.id, error))) throw error;
   } finally {
     clearTimeout(timer);
   }
 
   return { ...content, id: active.id, startedAt: active.startedAt, endedAt: Date.now() };
+}
+
+async function alreadySaved(uid: string, id: string, error: unknown): Promise<boolean> {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (code !== 'permission-denied') return false;
+  try {
+    return (await getDoc(sessionDocRef(uid, id))).exists();
+  } catch {
+    return false;
+  }
 }
 
 export async function deleteSession(uid: string, id: string): Promise<void> {

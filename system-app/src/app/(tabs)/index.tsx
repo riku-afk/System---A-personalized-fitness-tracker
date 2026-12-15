@@ -2,8 +2,10 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, Screen, Text } from '@/components/ui';
+import { QuestsCard } from '@/features/gamification/components/QuestsCard';
 import { XpBar } from '@/features/gamification/components/XpBar';
 import { levelProgress } from '@/features/gamification/levels';
+import { dailyQuest, weeklyQuests } from '@/features/gamification/quests';
 import { MuscleCoverageCard } from '@/features/home/components/MuscleCoverageCard';
 import { TodayCard } from '@/features/home/components/TodayCard';
 import { WeeklyVolumeChart } from '@/features/home/components/WeeklyVolumeChart';
@@ -20,7 +22,7 @@ import {
 } from '@/features/sessions/stats';
 import { useStartWorkout } from '@/features/sessions/useStartWorkout';
 import { dayKeyFromDate } from '@/lib/dates';
-import { WORKOUTS_HREF } from '@/lib/routes';
+import { PROGRESS_HREF, WORKOUTS_HREF } from '@/lib/routes';
 import { useNow } from '@/lib/useNow';
 import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
@@ -92,6 +94,14 @@ export default function HomeScreen() {
           onViewSession={(id) =>
             router.push({ pathname: '/workouts/history/[id]', params: { id } })
           }
+        />
+      )}
+
+      {isNewUser ? null : (
+        <QuestsCard
+          daily={dailyQuest(plan, sessions, now)}
+          weekly={weeklyQuests(plan, sessions, now)}
+          onOpen={() => router.push(PROGRESS_HREF)}
         />
       )}
 

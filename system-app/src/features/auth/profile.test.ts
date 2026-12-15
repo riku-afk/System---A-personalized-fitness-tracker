@@ -28,7 +28,19 @@ describe('profileFromData', () => {
       level: 2,
       streak: { current: 3, best: 5, lastWorkoutDate: '2026-12-13' },
       settings: { theme: 'dark', notifications: true, reminderTime: '07:30' },
+      totals: { workouts: 0, sets: 0, volume: 0, seconds: 0 },
+      achievements: {},
     });
+  });
+
+  it('reads lifetime totals and earned badges', () => {
+    const profile = profileFromData('uid1', {
+      ...complete,
+      totals: { workouts: 4, sets: 40, volume: 5000.5, seconds: 3600 },
+      achievements: { 'first-workout': '2026-12-01', bad: 5 },
+    });
+    expect(profile?.totals).toEqual({ workouts: 4, sets: 40, volume: 5000.5, seconds: 3600 });
+    expect(profile?.achievements).toEqual({ 'first-workout': '2026-12-01' });
   });
 
   it('fills defaults for missing optional fields', () => {
@@ -43,6 +55,8 @@ describe('profileFromData', () => {
       xp: 0,
       level: 1,
       streak: { current: 0, best: 0, lastWorkoutDate: null },
+      totals: { workouts: 0, sets: 0, volume: 0, seconds: 0 },
+      achievements: {},
       settings: { theme: 'system', notifications: false, reminderTime: '18:00' },
     });
   });

@@ -19,6 +19,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 const THEMES: ThemePreference[] = ['system', 'light', 'dark'];
 
+function count(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0;
+}
+
+/** Badge ids mapped to the day they were earned. Anything malformed is dropped. */
+function parseAchievements(value: unknown): Record<string, string> {
+  if (!isRecord(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    ),
+  );
+}
+
 /**
  * Maps raw Firestore data to a `UserProfile`. Returns null when the document
  * is missing the fields a complete profile needs, so the auth gate sends the
@@ -39,6 +53,7 @@ export function profileFromData(uid: string, data: unknown): UserProfile | null 
 
   const streak = isRecord(data.streak) ? data.streak : {};
   const settings = isRecord(data.settings) ? data.settings : {};
+  const totals = isRecord(data.totals) ? data.totals : {};
   const theme = THEMES.find((t) => t === settings.theme) ?? 'system';
 
   return {
@@ -55,6 +70,13 @@ export function profileFromData(uid: string, data: unknown): UserProfile | null 
       best: typeof streak.best === 'number' ? streak.best : 0,
       lastWorkoutDate: typeof streak.lastWorkoutDate === 'string' ? streak.lastWorkoutDate : null,
     },
+    totals: {
+      workouts: count(totals.workouts),
+      sets: count(totals.sets),
+      volume: count(totals.volume),
+      seconds: count(totals.seconds),
+    },
+    achievements: parseAchievements(data.achievements),
     settings: {
       theme,
       notifications: settings.notifications === true,

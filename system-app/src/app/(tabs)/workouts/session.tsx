@@ -7,6 +7,7 @@ import { authErrorMessage } from '@/features/auth/errors';
 import { ExerciseEditorModal } from '@/features/plan/components/ExerciseEditorModal';
 import { ExercisePickerModal } from '@/features/plan/components/ExercisePickerModal';
 import { blankExercise, exerciseFromLibrary } from '@/features/plan/exercises';
+import { buildReward } from '@/features/gamification/award';
 import { saveSession } from '@/features/sessions/api';
 import { ExerciseCard } from '@/features/sessions/components/ExerciseCard';
 import { RestTimerBar } from '@/features/sessions/components/RestTimerBar';
@@ -15,6 +16,7 @@ import {
   addExercises,
   addSet,
   adjustRest,
+  buildSessionContent,
   formatClock,
   formatVolume,
   liveTotals,
@@ -30,6 +32,8 @@ import { MAX_SESSION_EXERCISES } from '@/lib/schemas';
 import { useNow } from '@/lib/useNow';
 import { showError } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
+import { usePlanStore } from '@/store/plan';
+import { useRewardStore } from '@/store/reward';
 import { selectActiveSession, useSessionHydrated, useSessionStore } from '@/store/session';
 import { useSessionsStore } from '@/store/sessions';
 import { spacing } from '@/theme';
@@ -79,8 +83,28 @@ export default function WorkoutSessionScreen() {
   const finish = async () => {
     setSaving(true);
     try {
-      const saved = await saveSession(uid, session);
+      // Worked out fresh on every attempt, so a retry never uses stale XP.
+      const profile = useAuthStore.getState().profile;
+      const content = buildSessionContent(session);
+      const reward =
+        profile && content
+          ? buildReward({
+              active: session,
+              content,
+              profile: {
+                xp: profile.xp,
+                streak: profile.streak,
+                totals: profile.totals,
+                achievements: profile.achievements,
+              },
+              plan: usePlanStore.getState().plan,
+              sessions: useSessionsStore.getState().sessions,
+              now: Date.now(),
+            })
+          : undefined;
+      const saved = await saveSession(uid, session, reward);
       useSessionsStore.getState().upsert(saved);
+      if (reward) useRewardStore.getState().show(reward);
       // Leave first, so this screen never flashes its empty state.
       router.replace({
         pathname: '/workouts/history/[id]',

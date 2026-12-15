@@ -30,6 +30,8 @@ jest.mock('firebase/firestore', () => {
     query: jest.fn(),
     serverTimestamp: jest.fn(() => 'SERVER_TS'),
     setDoc: jest.fn(),
+    getDoc: jest.fn(),
+    writeBatch: jest.fn(),
   };
 });
 
@@ -176,5 +178,70 @@ describe('deleteSession', () => {
     mockDeleteDoc.mockResolvedValue(undefined);
     await deleteSession('u1', 's1');
     expect(mockDeleteDoc).toHaveBeenCalledWith({ path: 'users/u1/sessions/s1' });
+  });
+});
+
+describe('saveSession with a reward', () => {
+  const { writeBatch, getDoc } = jest.requireMock('firebase/firestore') as {
+    writeBatch: jest.Mock;
+    getDoc: jest.Mock;
+  };
+
+  const reward = {
+    breakdown: { total: 60 },
+    patch: {
+      xp: 60,
+      level: 1,
+      streak: { current: 1, best: 1, lastWorkoutDate: '2026-12-16' },
+      totals: { workouts: 1, sets: 1, volume: 400, seconds: 60 },
+      achievements: { 'first-workout': '2026-12-16' },
+    },
+  } as unknown as Parameters<typeof saveSession>[2];
+
+  const batch = { set: jest.fn(), update: jest.fn(), commit: jest.fn() };
+  beforeEach(() => {
+    batch.set.mockReset();
+    batch.update.mockReset();
+    batch.commit.mockReset().mockResolvedValue(undefined);
+    writeBatch.mockReset().mockReturnValue(batch);
+    getDoc.mockReset();
+  });
+
+  it('writes the workout and the profile update together, tied by lastSessionId', async () => {
+    const active = withOneSetDone();
+    await saveSession('u1', active, reward);
+
+    expect(mockSetDoc).not.toHaveBeenCalled();
+    expect(batch.commit).toHaveBeenCalledTimes(1);
+    const [sessionRef, sessionData] = batch.set.mock.calls[0];
+    expect(sessionRef.path).toBe(`users/u1/sessions/${active.id}`);
+    expect(sessionData).toMatchObject({ xpEarned: 60, endedAt: 'SERVER_TS' });
+    const [userRef, patch] = batch.update.mock.calls[0];
+    expect(userRef.path).toBe('users/u1');
+    expect(patch).toEqual({ ...reward!.patch, lastSessionId: active.id });
+  });
+
+  it('counts a retry as saved when the workout already exists', async () => {
+    batch.commit.mockRejectedValue({ code: 'permission-denied' });
+    getDoc.mockResolvedValue({ exists: () => true });
+    await expect(saveSession('u1', withOneSetDone(), reward)).resolves.toMatchObject({
+      totalSets: 1,
+    });
+  });
+
+  it('still fails with permission-denied when the workout is not there', async () => {
+    batch.commit.mockRejectedValue({ code: 'permission-denied' });
+    getDoc.mockResolvedValue({ exists: () => false });
+    await expect(saveSession('u1', withOneSetDone(), reward)).rejects.toEqual({
+      code: 'permission-denied',
+    });
+  });
+
+  it('does not look the workout up for other errors', async () => {
+    batch.commit.mockRejectedValue({ code: 'unavailable' });
+    await expect(saveSession('u1', withOneSetDone(), reward)).rejects.toEqual({
+      code: 'unavailable',
+    });
+    expect(getDoc).not.toHaveBeenCalled();
   });
 });

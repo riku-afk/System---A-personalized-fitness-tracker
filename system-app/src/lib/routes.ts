@@ -21,3 +21,6 @@ export const splitEditDayHref = (day: string) => `/splits/edit-day?day=${day}` a
 export const SETTINGS_PROFILE_HREF = '/settings/profile' as Href;
 export const SETTINGS_PASSWORD_HREF = '/settings/password' as Href;
 export const TERMS_HREF = '/terms' as Href;
+
+/** Progress tab. */
+export const PROGRESS_HREF = '/progress' as Href;

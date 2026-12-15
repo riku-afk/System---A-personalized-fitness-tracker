@@ -36,6 +36,8 @@ export interface LiveExercise {
   targetSets: number;
   targetReps: number;
   targetWeight?: number;
+  /** Came from the plan day this workout started from, rather than being added on the fly. */
+  fromPlan?: boolean;
   skipped: boolean;
   sets: SessionSet[];
 }
@@ -60,7 +62,7 @@ export interface Session extends SessionContent {
   endedAt: number;
 }
 
-export function liveExerciseFromPlan(exercise: PlanExercise): LiveExercise {
+export function liveExerciseFromPlan(exercise: PlanExercise, fromPlan = false): LiveExercise {
   const weight = exercise.targetWeight ?? 0;
   return {
     key: newId(),
@@ -71,6 +73,7 @@ export function liveExerciseFromPlan(exercise: PlanExercise): LiveExercise {
     targetSets: exercise.sets,
     targetReps: exercise.reps,
     targetWeight: exercise.targetWeight,
+    fromPlan,
     skipped: false,
     sets: Array.from({ length: exercise.sets }, () => ({
       reps: exercise.reps,
@@ -94,7 +97,7 @@ export function createSession(
     dayOfWeek,
     title: planned ? day.title : FREEFORM_TITLE,
     startedAt: now,
-    exercises: planned ? day.exercises.map(liveExerciseFromPlan) : [],
+    exercises: planned ? day.exercises.map((e) => liveExerciseFromPlan(e, true)) : [],
     restEndsAt: null,
   };
 }
@@ -251,7 +254,7 @@ export function liveTotals(session: ActiveSession): Totals {
  * The document to save. Skipped exercises and exercises with no done set are
  * left out. Returns null when nothing was logged or the data is invalid.
  */
-export function buildSessionContent(session: ActiveSession): SessionContent | null {
+export function buildSessionContent(session: ActiveSession, xpEarned = 0): SessionContent | null {
   const exercises: SessionExercise[] = countedExercises(session).map((e) => ({
     exerciseId: e.exerciseId,
     name: e.name,
@@ -268,7 +271,7 @@ export function buildSessionContent(session: ActiveSession): SessionContent | nu
     exercises,
     totalVolume,
     totalSets,
-    xpEarned: 0, // Awarded in M7.
+    xpEarned,
   });
   return result.success ? result.data : null;
 }
