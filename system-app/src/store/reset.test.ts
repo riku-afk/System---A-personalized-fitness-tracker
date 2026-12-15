@@ -1,6 +1,9 @@
 import { createSession, type ActiveSession } from '@/features/sessions/logic';
 import type { PlanDay } from '@/lib/schemas';
 
+import { useOutboxStore } from '@/features/sync/outbox';
+import { finishedWorkout } from '@/features/sync/testUtils';
+
 import { usePlanStore } from './plan';
 import { clearActiveSessionFor, resetUserStores } from './reset';
 import { useSessionStore } from './session';
@@ -62,5 +65,25 @@ describe('clearActiveSessionFor', () => {
     useSessionStore.setState({ session: active('other') });
     clearActiveSessionFor('u1');
     expect(useSessionStore.getState().session?.uid).toBe('other');
+  });
+
+  it('drops the deleted account’s unsynced workouts, and only theirs', () => {
+    const mine = finishedWorkout('u1');
+    const theirs = finishedWorkout('other');
+    useOutboxStore.setState({ jobs: [] });
+    useOutboxStore.getState().enqueue({ id: mine.id, uid: 'u1', session: mine, finishedAt: 5 });
+    useOutboxStore
+      .getState()
+      .enqueue({ id: theirs.id, uid: 'other', session: theirs, finishedAt: 5 });
+    clearActiveSessionFor('u1');
+    expect(useOutboxStore.getState().jobs.map((j) => j.uid)).toEqual(['other']);
+  });
+
+  it('keeps unsynced workouts when logging out', () => {
+    const mine = finishedWorkout('u1');
+    useOutboxStore.setState({ jobs: [] });
+    useOutboxStore.getState().enqueue({ id: mine.id, uid: 'u1', session: mine, finishedAt: 5 });
+    resetUserStores();
+    expect(useOutboxStore.getState().jobs).toHaveLength(1);
   });
 });

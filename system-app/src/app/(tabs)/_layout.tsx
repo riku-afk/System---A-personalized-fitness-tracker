@@ -6,6 +6,7 @@ import { RewardModal } from '@/features/gamification/components/RewardModal';
 import { usePlanSubscription } from '@/features/plan/usePlanSubscription';
 import { useSessionsSubscription } from '@/features/sessions/useSessionsSubscription';
 import { useReminderSync } from '@/features/settings/useReminderSync';
+import { useWorkoutSync } from '@/features/sync/useWorkoutSync';
 import { useThemeSync } from '@/features/settings/useThemeSync';
 import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
@@ -21,6 +22,7 @@ export default function TabsLayout() {
   const uid = useAuthStore((s) => s.user?.uid);
   usePlanSubscription(uid);
   useSessionsSubscription(uid);
+  useWorkoutSync(uid);
 
   const settings = useAuthStore((s) => s.profile?.settings);
   const plan = usePlanStore((s) => s.plan);

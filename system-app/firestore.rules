@@ -160,7 +160,7 @@ service cloud.firestore {
       // ---- users/{uid}/sessions/{id}: finished workouts --------------------
       // Immutable history: created once, never edited. Exercises are validated
       // by the app (zod); rules check the shape and that the end time is the
-      // server's, so a client cannot backdate when it finished. XP is capped by the
+      // server's, or a recent past time for a workout that was synced late. XP is capped by the
       // number of sets (10 each, +75 of bonuses, +50% streak bonus at most).
       match /sessions/{id} {
         allow read: if isOwner(uid);
@@ -191,7 +191,14 @@ service cloud.firestore {
           && request.resource.data.xpEarned <= (request.resource.data.totalSets * 10 + 75) * 3 / 2
           && request.resource.data.startedAt is timestamp
           && request.resource.data.startedAt <= request.time
-          && request.resource.data.endedAt == request.time;
+          // Normally the server's clock. A workout that was finished offline and synced later
+          // keeps the time it really ended, but never before it started, in the future or
+          // more than 90 days back.
+          && (request.resource.data.endedAt == request.time
+            || (request.resource.data.endedAt is timestamp
+              && request.resource.data.endedAt >= request.resource.data.startedAt
+              && request.resource.data.endedAt <= request.time
+              && request.resource.data.endedAt >= request.time - duration.value(90, 'd')));
 
         allow update: if false;
         allow delete: if isOwner(uid);

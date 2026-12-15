@@ -72,5 +72,6 @@ Change `version` in `app.json` for user-visible releases.
 
 ## Known limits
 
-- Offline: the Firestore JS SDK has no persistent cache on React Native. Stored locally: the workout in progress and the theme choice. Everything else needs a connection; the app shows an offline bar and keeps an unsaved workout on the device so you can retry.
+- Offline: the Firestore JS SDK has no persistent cache on React Native. Stored locally: the workout in progress, the theme choice and the outbox of finished workouts that Firestore has not confirmed yet (`features/sync`). The outbox keeps a workout until the server has it and writes it by itself when there is a connection (at launch, when the connection returns, when the app is foregrounded, and on a timer with backoff). Everything else (plan, splits, profile, settings) needs a connection; the app shows an offline bar.
+- Workouts synced late keep the time they really ended. This needs the current `firestore.rules` (the end time may be in the past, within 90 days): deploy the rules before shipping this version. Without them, only workouts older than two minutes at sync time are refused; they stay queued on the device and sync once the rules are deployed.
 - XP is calculated on the device; the security rules cap it and tie each award to a saved workout, so cheating only affects your own profile.

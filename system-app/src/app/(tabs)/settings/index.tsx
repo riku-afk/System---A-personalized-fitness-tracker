@@ -12,6 +12,7 @@ import { TimeField } from '@/features/settings/components/TimeField';
 import { updateSettings } from '@/features/settings/api';
 import { requestReminderPermission, syncReminders } from '@/features/settings/notifications';
 import { DEFAULT_REMINDER_TIME } from '@/features/settings/reminders';
+import { SyncGroup } from '@/features/sync/components/SyncGroup';
 import { SETTINGS_PASSWORD_HREF, SETTINGS_PROFILE_HREF, TERMS_HREF } from '@/lib/routes';
 import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
@@ -85,6 +86,8 @@ export default function SettingsScreen() {
   return (
     <Screen>
       <ScreenHeader eyebrow="Preferences" title="Settings" />
+
+      <SyncGroup />
 
       <SettingsGroup title="Account">
         <SettingsLink

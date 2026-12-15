@@ -14,8 +14,8 @@ import {
 import { ExerciseEditorModal } from '@/features/plan/components/ExerciseEditorModal';
 import { ExercisePickerModal } from '@/features/plan/components/ExercisePickerModal';
 import { blankExercise, exerciseFromLibrary } from '@/features/plan/exercises';
-import { buildReward } from '@/features/gamification/award';
-import { saveSession } from '@/features/sessions/api';
+import { pendingSession, useOutboxStore } from '@/features/sync/outbox';
+import { syncPendingWorkouts } from '@/features/sync/syncWorkouts';
 import { ExerciseCard } from '@/features/sessions/components/ExerciseCard';
 import { RestTimerBar } from '@/features/sessions/components/RestTimerBar';
 import {
@@ -36,9 +36,8 @@ import {
 import { WORKOUTS_HREF } from '@/lib/routes';
 import { MAX_SESSION_EXERCISES } from '@/lib/schemas';
 import { useNow } from '@/lib/useNow';
-import { showError } from '@/lib/toast';
+import { showError, showInfo } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
-import { usePlanStore } from '@/store/plan';
 import { useRewardStore } from '@/store/reward';
 import { selectActiveSession, useSessionHydrated, useSessionStore } from '@/store/session';
 import { useSessionsStore } from '@/store/sessions';
@@ -90,33 +89,40 @@ export default function WorkoutSessionScreen() {
   const finish = async () => {
     setSaving(true);
     try {
-      // Worked out fresh on every attempt, so a retry never uses stale XP.
-      const profile = useAuthStore.getState().profile;
-      const content = buildSessionContent(session);
-      const reward =
-        profile && content
-          ? buildReward({
-              active: session,
-              content,
-              profile: {
-                xp: profile.xp,
-                streak: profile.streak,
-                totals: profile.totals,
-                achievements: profile.achievements,
-              },
-              plan: usePlanStore.getState().plan,
-              sessions: useSessionsStore.getState().sessions,
-              now: Date.now(),
-            })
-          : undefined;
-      const saved = await saveSession(uid, session, reward);
-      useSessionsStore.getState().upsert(saved);
-      if (reward) useRewardStore.getState().show(reward);
-      AccessibilityInfo.announceForAccessibility('Workout saved');
+      if (!buildSessionContent(session)) {
+        setDialog(null);
+        showError('Nothing to save', 'Tick off at least one set first.');
+        return;
+      }
+      // The workout goes into the outbox first. From here it stays on this device until
+      // Firestore has confirmed it, whatever happens to the connection or the app.
+      const job = {
+        id: session.id,
+        uid,
+        session,
+        finishedAt: Date.now(),
+      };
+      useOutboxStore.getState().enqueue(job);
+      const waiting = pendingSession({ ...job, attempts: 0, lastError: null, nextAttemptAt: 0 });
+      if (waiting) useSessionsStore.getState().addPending(waiting);
+
+      // Try right away: with a connection this takes a moment and the reward shows as before.
+      // Without one, the workout stays queued and syncs by itself later.
+      const { synced } = await syncPendingWorkouts(uid, { force: true });
+      const done = synced.find((s) => s.job.id === session.id);
+      if (done) {
+        useRewardStore.getState().show(done.reward);
+        AccessibilityInfo.announceForAccessibility('Workout saved');
+      } else {
+        showInfo('Workout saved on this device', 'It will sync when you are back online.');
+        AccessibilityInfo.announceForAccessibility(
+          'Workout saved on this device. It will sync later.',
+        );
+      }
       // Leave first, so this screen never flashes its empty state.
       router.replace({
         pathname: '/workouts/history/[id]',
-        params: { id: saved.id, finished: '1' },
+        params: { id: session.id, finished: '1' },
       });
       clear();
     } catch {

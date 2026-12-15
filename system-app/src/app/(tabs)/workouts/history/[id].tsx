@@ -16,6 +16,7 @@ import {
 import { authErrorMessage } from '@/features/auth/errors';
 import { formatMuscles } from '@/features/plan/exercises';
 import { deleteSession } from '@/features/sessions/api';
+import { useOutboxStore } from '@/features/sync/outbox';
 import { StatTile } from '@/features/sessions/components/StatTile';
 import {
   formatDuration,
@@ -37,6 +38,8 @@ export default function SessionDetailScreen() {
   const uid = useAuthStore((s) => s.user?.uid);
   const loaded = useSessionsStore((s) => s.loaded);
   const session = useSessionsStore((s) => s.sessions.find((x) => x.id === id));
+  // On this device but not in Firestore yet.
+  const waiting = useSessionsStore((s) => Boolean(id && s.pending[id]));
 
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -67,7 +70,13 @@ export default function SessionDetailScreen() {
     if (!uid) return;
     setDeleting(true);
     try {
-      await deleteSession(uid, session.id);
+      if (waiting) {
+        // Never reached Firestore: take it out of the queue so it does not sync later.
+        useOutboxStore.getState().remove(session.id);
+        useSessionsStore.getState().dropPending(session.id);
+      } else {
+        await deleteSession(uid, session.id);
+      }
       showSuccess('Workout deleted');
       router.replace(HISTORY_HREF);
     } catch (error) {
@@ -87,22 +96,33 @@ export default function SessionDetailScreen() {
           <View style={styles.celebrate}>
             <View style={styles.celebrateText}>
               <Text variant="eyebrow" style={{ color: featurePanel.textSecondary }}>
-                Workout saved
+                {waiting ? 'Saved on this device' : 'Workout saved'}
               </Text>
               <Text variant="title" style={{ color: featurePanel.text }} accessibilityRole="header">
                 Workout complete
               </Text>
-              {session.xpEarned > 0 ? (
+              {!waiting && session.xpEarned > 0 ? (
                 <Text variant="display" style={{ color: featurePanel.text }}>
                   +{session.xpEarned} XP
                 </Text>
               ) : null}
               <Text style={{ color: featurePanel.textSecondary }}>
-                Nice work. Your session is saved.
+                {waiting
+                  ? 'It will sync when you are back online, and your XP is added then.'
+                  : 'Nice work. Your session is saved.'}
               </Text>
             </View>
             <Pip pose="celebrate" height={120} />
           </View>
+        </Card>
+      ) : null}
+
+      {waiting && !finished ? (
+        <Card accessibilityLiveRegion="polite">
+          <Text variant="label">Waiting to sync</Text>
+          <Text color="textSecondary">
+            This workout is saved on this device. It will sync when you are back online.
+          </Text>
         </Card>
       ) : null}
 
@@ -151,7 +171,11 @@ export default function SessionDetailScreen() {
       <ConfirmDialog
         visible={confirming}
         title="Delete this workout?"
-        message="It will be removed from your history. This cannot be undone."
+        message={
+          waiting
+            ? 'It has not synced yet and will be removed from this device. This cannot be undone.'
+            : 'It will be removed from your history. This cannot be undone.'
+        }
         confirmLabel="Delete"
         destructive
         loading={deleting}

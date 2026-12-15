@@ -3,11 +3,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import HistoryDetailScreen from '@/app/(tabs)/workouts/history/[id]';
 import HistoryScreen from '@/app/(tabs)/workouts/history/index';
 import WorkoutSessionScreen from '@/app/(tabs)/workouts/session';
-import { saveSession } from '@/features/sessions/api';
+import { deleteSession, saveSession } from '@/features/sessions/api';
 import { createSession, type Session } from '@/features/sessions/logic';
 import type { PlanDay } from '@/lib/schemas';
 import { WORKOUTS_HREF } from '@/lib/routes';
-import { showError } from '@/lib/toast';
+import { showError, showInfo } from '@/lib/toast';
+import { useOutboxStore } from '@/features/sync/outbox';
 import { useAuthStore } from '@/store/auth';
 import { useRewardStore } from '@/store/reward';
 import { useSessionStore } from '@/store/session';
@@ -26,7 +27,11 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 jest.mock('@/lib/firebase', () => ({ auth: {}, db: {} }));
-jest.mock('@/lib/toast', () => ({ showSuccess: jest.fn(), showError: jest.fn() }));
+jest.mock('@/lib/toast', () => ({
+  showSuccess: jest.fn(),
+  showError: jest.fn(),
+  showInfo: jest.fn(),
+}));
 jest.mock('@/features/sessions/api', () => ({
   saveSession: jest.fn(),
   deleteSession: jest.fn(),
@@ -84,6 +89,17 @@ const savedSession: Session = {
   ],
 };
 
+const freshProfile = () => ({
+  xp: 0,
+  streak: { current: 0, best: 0, lastWorkoutDate: null },
+  totals: { workouts: 0, sets: 0, volume: 0, seconds: 0 },
+  achievements: {},
+});
+
+/** A save that succeeds and answers with the workout under the id it was saved with. */
+const saveOk = () =>
+  mockSave.mockImplementation(async (_uid, active) => ({ ...savedSession, id: active.id }));
+
 function startWorkout() {
   useSessionStore.getState().start(createSession('u1', 'mon', day, Date.now()));
 }
@@ -91,8 +107,9 @@ function startWorkout() {
 beforeEach(() => {
   jest.clearAllMocks();
   mockParams = {};
-  useAuthStore.setState({ user: { uid: 'u1' } as never });
+  useAuthStore.setState({ user: { uid: 'u1' } as never, profile: freshProfile() as never });
   useSessionStore.setState({ session: null });
+  useOutboxStore.setState({ jobs: [] });
   useSessionsStore.getState().reset();
   useRewardStore.setState({ reward: null });
 });
@@ -177,7 +194,7 @@ describe('workout session screen', () => {
   });
 
   it('finishes: saves the workout, opens its summary and clears the in-progress workout', async () => {
-    mockSave.mockResolvedValue(savedSession);
+    saveOk();
     startWorkout();
     await render(<WorkoutSessionScreen />);
 
@@ -187,26 +204,22 @@ describe('workout session screen', () => {
 
     await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
     expect(mockSave.mock.calls[0][0]).toBe('u1');
+    const id = mockSave.mock.calls[0][1].id;
     await waitFor(() =>
       expect(mockReplace).toHaveBeenCalledWith({
         pathname: '/workouts/history/[id]',
-        params: { id: 'abc123', finished: '1' },
+        params: { id, finished: '1' },
       }),
     );
     expect(useSessionStore.getState().session).toBeNull();
-    expect(useSessionsStore.getState().sessions[0].id).toBe('abc123');
+    expect(useSessionsStore.getState().sessions[0].id).toBe(id);
+    // Firestore has it, so it no longer has to stay on the device.
+    expect(useOutboxStore.getState().jobs).toEqual([]);
+    expect(useSessionsStore.getState().pending).toEqual({});
   });
 
   it('works out the XP reward, saves it with the workout and shows it', async () => {
-    mockSave.mockResolvedValue(savedSession);
-    useAuthStore.setState({
-      profile: {
-        xp: 0,
-        streak: { current: 0, best: 0, lastWorkoutDate: null },
-        totals: { workouts: 0, sets: 0, volume: 0, seconds: 0 },
-        achievements: {},
-      } as never,
-    });
+    saveOk();
     startWorkout();
     await render(<WorkoutSessionScreen />);
 
@@ -222,7 +235,7 @@ describe('workout session screen', () => {
     await waitFor(() => expect(useRewardStore.getState().reward).toBe(reward));
   });
 
-  it('keeps the workout and shows an error when saving fails', async () => {
+  it('keeps the workout on the device and syncs it later when saving fails', async () => {
     mockSave.mockRejectedValue({ code: 'timeout' });
     startWorkout();
     await render(<WorkoutSessionScreen />);
@@ -231,10 +244,27 @@ describe('workout session screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Finish workout' }));
     await fireEvent.press(await screen.findByRole('button', { name: 'Finish and save' }));
 
-    await waitFor(() => expect(showError).toHaveBeenCalled());
-    expect(mockReplace).not.toHaveBeenCalled();
-    expect(useSessionStore.getState().session).not.toBeNull();
+    await waitFor(() =>
+      expect(showInfo).toHaveBeenCalledWith(
+        expect.stringMatching(/on this device/),
+        expect.anything(),
+      ),
+    );
+    // Queued, not lost: persisted in the outbox and visible in history as waiting.
+    const [job] = useOutboxStore.getState().jobs;
+    expect(job).toMatchObject({ uid: 'u1', attempts: 1, lastError: 'timeout' });
+    expect(job.session.exercises[0].sets[0].done).toBe(true);
+    expect(useSessionsStore.getState().pending[job.id]).toBeDefined();
+    expect(useSessionsStore.getState().sessions[0].id).toBe(job.id);
+    expect(showError).not.toHaveBeenCalled();
+    // No XP popup until the server has the workout.
     expect(useRewardStore.getState().reward).toBeNull();
+    // The summary opens, saying the workout is only on this device.
+    expect(mockReplace).toHaveBeenCalledWith({
+      pathname: '/workouts/history/[id]',
+      params: { id: job.id, finished: '1' },
+    });
+    expect(useSessionStore.getState().session).toBeNull();
   });
 
   it('discards after confirmation', async () => {
@@ -302,6 +332,43 @@ describe('history', () => {
     });
     expect(screen.getByText('45 min')).toBeTruthy();
     expect(screen.getByText('400 kg')).toBeTruthy();
+  });
+
+  it('marks a workout that has not synced yet, in the list and in its summary', async () => {
+    useSessionsStore.getState().addPending(savedSession);
+    await render(<HistoryScreen />);
+    expect(await screen.findByText(/waiting to sync/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /waiting to sync$/ })).toBeTruthy();
+    await screen.unmount();
+
+    mockParams = { id: 'abc123' };
+    await render(<HistoryDetailScreen />);
+    expect(await screen.findByText('Waiting to sync')).toBeTruthy();
+  });
+
+  it('says on the summary after finishing that the workout is only on this device', async () => {
+    useSessionsStore.getState().addPending({ ...savedSession, xpEarned: 0 });
+    mockParams = { id: 'abc123', finished: '1' };
+    await render(<HistoryDetailScreen />);
+    expect(await screen.findByText('Saved on this device')).toBeTruthy();
+    expect(screen.getByText(/XP is added then/)).toBeTruthy();
+  });
+
+  it('deleting a workout that never synced removes it from the queue, not from Firestore', async () => {
+    useAuthStore.setState({ user: { uid: 'u1' } as never });
+    const queued = createSession('u1', 'mon', day, Date.now());
+    useOutboxStore.getState().enqueue({ id: 'abc123', uid: 'u1', session: queued, finishedAt: 1 });
+    useSessionsStore.getState().addPending(savedSession);
+    mockParams = { id: 'abc123' };
+    await render(<HistoryDetailScreen />);
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Delete workout' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => expect(useOutboxStore.getState().jobs).toEqual([]));
+    expect(useSessionsStore.getState().sessions).toEqual([]);
+    expect(mockReplace).toHaveBeenCalled();
+    expect(deleteSession).not.toHaveBeenCalled();
   });
 
   it('shows the summary of a workout, including sets that were not done', async () => {

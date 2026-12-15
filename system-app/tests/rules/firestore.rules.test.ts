@@ -577,12 +577,35 @@ describe('users/{uid}/sessions/{id}', () => {
     ['self-awarded XP beyond the cap for one set', { xpEarned: 128 }],
     ['negative XP', { xpEarned: -1 }],
     ['fractional XP', { xpEarned: 10.5 }],
-    ['a client-supplied end time', { endedAt: Timestamp.fromDate(new Date('2000-01-01')) }],
+    ['an end time long in the past', { endedAt: Timestamp.fromDate(new Date('2000-01-01')) }],
+    ['an end time in the future', { endedAt: Timestamp.fromDate(new Date(Date.now() + 3_600_000)) }],
+    ['an end time before the start', { endedAt: Timestamp.fromDate(new Date(Date.now() - 3 * 3_600_000)) }],
+    ['an end time that is not a timestamp', { endedAt: 'later' }],
     ['a start time in the future', { startedAt: Timestamp.fromDate(new Date(Date.now() + 3_600_000)) }],
     ['a start time that is not a timestamp', { startedAt: 'now' }],
     ['unknown fields', { isPublic: true }],
   ])('rejects %s', async (_label, over) => {
     await assertFails(setDoc(sessionDoc(asUser(ALICE), 'alice', 's9'), session(over)));
+  });
+
+  it('keeps the real end time of a workout that was finished offline and synced later', async () => {
+    const hours = (n: number) => Timestamp.fromDate(new Date(Date.now() - n * 3_600_000));
+    const late = session({ startedAt: hours(5), endedAt: hours(4) });
+    await assertSucceeds(setDoc(sessionDoc(asUser(ALICE), 'alice', 'late1'), late));
+    // A few days offline is fine; more than 90 days is not.
+    const days = (n: number) => Timestamp.fromDate(new Date(Date.now() - n * 86_400_000));
+    await assertSucceeds(
+      setDoc(
+        sessionDoc(asUser(ALICE), 'alice', 'late2'),
+        session({ startedAt: days(3), endedAt: days(3) }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        sessionDoc(asUser(ALICE), 'alice', 'late3'),
+        session({ startedAt: days(91), endedAt: days(91) }),
+      ),
+    );
   });
 
   it('rejects a workout with a missing field', async () => {

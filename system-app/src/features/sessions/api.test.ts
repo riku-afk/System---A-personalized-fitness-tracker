@@ -63,6 +63,35 @@ const withOneSetDone = (): ActiveSession => {
 beforeEach(() => jest.clearAllMocks());
 
 describe('saveSession', () => {
+  it('stamps a workout finished moments ago with the server clock', async () => {
+    mockSetDoc.mockResolvedValue(undefined);
+    const saved = await saveSession('u1', withOneSetDone(), undefined, Date.now() - 5_000);
+    const [, data] = mockSetDoc.mock.calls[0] as unknown as [unknown, Record<string, unknown>];
+    expect(data.endedAt).toBe('SERVER_TS');
+    expect(Math.abs(saved.endedAt - Date.now())).toBeLessThan(1_000);
+  });
+
+  it('keeps the real end time of a workout that is synced much later', async () => {
+    mockSetDoc.mockResolvedValue(undefined);
+    const finishedAt = Date.now() - 3 * 3_600_000;
+    const active = { ...withOneSetDone(), startedAt: finishedAt - 45 * 60_000 };
+    const saved = await saveSession('u1', active, undefined, finishedAt);
+    const [, data] = mockSetDoc.mock.calls[0] as unknown as [
+      unknown,
+      { endedAt: { toMillis: () => number } },
+    ];
+    expect(data.endedAt.toMillis()).toBe(finishedAt);
+    expect(saved.endedAt).toBe(finishedAt);
+    expect(saved.endedAt - saved.startedAt).toBe(45 * 60_000);
+  });
+
+  it('never ends a late workout before it started', async () => {
+    mockSetDoc.mockResolvedValue(undefined);
+    const active = { ...withOneSetDone(), startedAt: Date.now() - 2 * 3_600_000 };
+    const saved = await saveSession('u1', active, undefined, Date.now() - 4 * 3_600_000);
+    expect(saved.endedAt).toBe(active.startedAt);
+  });
+
   it('writes the workout under the user with its own id and a server end time', async () => {
     mockSetDoc.mockResolvedValue(undefined);
     const active = withOneSetDone();

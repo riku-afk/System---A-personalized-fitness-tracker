@@ -83,11 +83,12 @@ export default function HistoryScreen() {
 function SessionRow({ session, onPress }: { session: Session; onPress: () => void }) {
   const { colors } = useTheme();
   const duration = formatDuration((session.endedAt - session.startedAt) / 1000);
+  const waiting = useSessionsStore((s) => session.id in s.pending);
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${session.title}, ${formatSessionDate(session.startedAt)}, ${duration}, ${session.totalSets} sets`}
+      accessibilityLabel={`${session.title}, ${formatSessionDate(session.startedAt)}, ${duration}, ${session.totalSets} sets${waiting ? ', waiting to sync' : ''}`}
       onPress={onPress}
       style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
     >
@@ -95,6 +96,11 @@ function SessionRow({ session, onPress }: { session: Session; onPress: () => voi
       <Text variant="caption" color="textSecondary">
         {formatSessionDate(session.startedAt)}
       </Text>
+      {waiting ? (
+        <Text variant="caption" color="warning">
+          Saved on this device · waiting to sync
+        </Text>
+      ) : null}
       <View style={styles.chips}>
         <Chip label={duration} />
         <Chip label={`${session.totalSets} ${session.totalSets === 1 ? 'set' : 'sets'}`} />

@@ -24,6 +24,12 @@ import { sessionContentSchema } from '@/lib/schemas';
 export const HISTORY_LIMIT = 60;
 /** How long a save may take before we tell the user it is not going through. */
 const SAVE_TIMEOUT_MS = 10_000;
+/**
+ * A workout finished this recently is stamped with the server's clock. Older ones
+ * (synced after being offline) keep the time the user actually finished, so the
+ * duration in history stays right. The rules accept both.
+ */
+const SERVER_CLOCK_WINDOW_MS = 120_000;
 
 export class SessionSaveError extends Error {
   readonly code: 'nothing-logged' | 'timeout';
@@ -78,19 +84,25 @@ export function subscribeToSessions(
  * With a `reward`, the workout and the profile update (XP, level, streak,
  * lifetime totals, badges) are written together in one batch: the rules only
  * let XP rise alongside the workout that earned it.
+ *
+ * `finishedAt` is when the user finished; pass it when the save may happen later.
  */
 export async function saveSession(
   uid: string,
   active: ActiveSession,
   reward?: Reward,
+  finishedAt?: number,
 ): Promise<Session> {
   const content = buildSessionContent(active, reward?.breakdown.total ?? 0);
   if (!content) throw new SessionSaveError('nothing-logged');
 
+  const delayed = finishedAt !== undefined && Date.now() - finishedAt > SERVER_CLOCK_WINDOW_MS;
+  const endedAtMs =
+    finishedAt !== undefined && delayed ? Math.max(finishedAt, active.startedAt) : Date.now();
   const sessionData = {
     ...content,
     startedAt: Timestamp.fromMillis(active.startedAt),
-    endedAt: serverTimestamp(),
+    endedAt: delayed ? Timestamp.fromMillis(endedAtMs) : serverTimestamp(),
   };
   let write: Promise<void>;
   if (reward) {
@@ -116,7 +128,7 @@ export async function saveSession(
     clearTimeout(timer);
   }
 
-  return { ...content, id: active.id, startedAt: active.startedAt, endedAt: Date.now() };
+  return { ...content, id: active.id, startedAt: active.startedAt, endedAt: endedAtMs };
 }
 
 async function alreadySaved(uid: string, id: string, error: unknown): Promise<boolean> {
