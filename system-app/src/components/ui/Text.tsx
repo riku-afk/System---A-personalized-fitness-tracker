@@ -9,5 +9,10 @@ export interface TextProps extends RNTextProps {
 
 export function Text({ variant = 'body', color = 'text', style, ...rest }: TextProps) {
   const { colors } = useTheme();
-  return <RNText style={[typography[variant], { color: colors[color] }, style]} {...rest} />;
+  return (
+    <RNText
+      style={[typography[variant], { color: colors[color], fontVariant: ['tabular-nums'] }, style]}
+      {...rest}
+    />
+  );
 }

@@ -18,16 +18,26 @@ export function StatTile({
     <View
       accessible
       accessibilityLabel={`${label}: ${value}`}
-      style={[styles.tile, { backgroundColor: colors.surfaceAlt }, style]}
+      style={[styles.tile, { backgroundColor: colors.surface, borderColor: colors.border }, style]}
     >
-      <Text variant="caption" color="textSecondary">
+      <Text variant="eyebrow" color="textSecondary">
         {label}
       </Text>
-      <Text variant="heading">{value}</Text>
+      <Text variant="title" style={styles.value}>
+        {value}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  tile: { flexGrow: 1, flexBasis: '45%', padding: spacing.md, borderRadius: radius.md, gap: 2 },
+  tile: {
+    flexGrow: 1,
+    flexBasis: '45%',
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    gap: 2,
+  },
+  value: { fontSize: 23, lineHeight: 28, fontWeight: '800' },
 });

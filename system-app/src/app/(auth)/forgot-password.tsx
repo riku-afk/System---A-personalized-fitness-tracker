@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 import { View } from 'react-native';
 
+import { AuthHero } from '@/components/AuthHero';
 import { Button, Input, Screen, Text } from '@/components/ui';
 import { sendPasswordReset } from '@/features/auth/api';
 import { authErrorMessage } from '@/features/auth/errors';
@@ -34,6 +35,7 @@ export default function ForgotPasswordScreen() {
 
   return (
     <Screen>
+      <AuthHero compact />
       <View style={{ gap: spacing.xs }}>
         <Text variant="title" accessibilityRole="header">
           Reset your password

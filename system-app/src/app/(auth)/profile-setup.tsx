@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { View } from 'react-native';
 
+import { AuthHero } from '@/components/AuthHero';
 import { Button, Screen, Text } from '@/components/ui';
 import { createProfile, getCurrentUser, signOutUser } from '@/features/auth/api';
 import {
@@ -46,6 +47,7 @@ export default function ProfileSetupScreen() {
 
   return (
     <Screen>
+      <AuthHero compact />
       <View style={{ gap: spacing.xs }}>
         <Text variant="title" accessibilityRole="header">
           Finish your profile

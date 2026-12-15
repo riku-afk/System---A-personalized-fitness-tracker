@@ -63,7 +63,7 @@ Change `version` in `app.json` for user-visible releases.
 - Category: Health & Fitness. Content rating: everyone (user-generated splits: answer the UGC questions honestly; reports and hiding exist).
 - Data safety (Play) / privacy labels (Apple): email, name (Google sign-in), fitness data, user IDs. Linked to the user, used for app functionality, not shared, not used for tracking. Users can delete everything in Settings.
 - Screenshots: capture 4 to 6 phone screens (Home, Today's workout, a live workout, Splits, Progress, the level-up popup) from a build on a device or emulator, in dark mode. Play wants 2 to 8, 16:9 or 9:16, 320 to 3840 px.
-- Icon source: `assets/brand/mark.svg`. Rendered PNGs are in `assets/images/`.
+- Icon and splash: the Pip assets in `assets/system/` (`app-icon.png`, `android-foreground.png`, `android-monochrome.png` for the adaptive and notification icons, `splash-mark.png`, `favicon.png`). Adaptive icon and splash background: `#DFEBC6`.
 
 ## 7. After release
 

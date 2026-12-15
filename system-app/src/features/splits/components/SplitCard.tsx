@@ -47,6 +47,11 @@ export function SplitCard({
         onPress={onPress}
         style={styles.main}
       >
+        {tags && tags.length > 0 ? (
+          <Text variant="eyebrow" color="textSecondary">
+            {tags.join(' · ')}
+          </Text>
+        ) : null}
         <Text variant="heading" numberOfLines={2}>
           {name}
         </Text>
@@ -62,9 +67,6 @@ export function SplitCard({
         ) : null}
         <Text variant="label">{formatSummary(summary)}</Text>
         <View style={styles.chips}>
-          {tags?.map((tag) => (
-            <Chip key={tag} label={tag} tone="accent" />
-          ))}
           {summary.groups.map((group) => (
             <Chip key={group} label={GROUP_LABEL[group] ?? group} />
           ))}

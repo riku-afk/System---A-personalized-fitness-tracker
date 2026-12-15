@@ -51,7 +51,7 @@ beforeEach(() => useRewardStore.setState({ reward: null }));
 describe('RewardModal', () => {
   it('renders nothing without a reward', async () => {
     await render(<RewardModal />);
-    expect(screen.queryByText('Workout complete')).toBeNull();
+    expect(screen.queryByText('Workout saved')).toBeNull();
   });
 
   it('shows the XP earned with its breakdown and dismisses with Done', async () => {
@@ -82,7 +82,7 @@ describe('RewardModal', () => {
       }),
     });
     await render(<RewardModal />);
-    await screen.findByText('Workout complete');
+    await screen.findByText('Workout saved');
     expect(screen.queryByText('Every planned exercise done')).toBeNull();
     expect(screen.queryByText(/streak/)).toBeNull();
   });
@@ -130,11 +130,11 @@ describe('Progress screen', () => {
     useAuthStore.setState({ profile: profile() });
     await render(<ProgressScreen />);
 
-    expect(await screen.findByText('Level 2')).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'Level 2' })).toBeTruthy();
     expect(screen.getByText('150 XP in total')).toBeTruthy();
-    expect(screen.getByLabelText('STR: 20')).toBeTruthy();
-    expect(screen.getByLabelText(/^END: /)).toBeTruthy();
-    expect(screen.getByLabelText(/^CON: /)).toBeTruthy();
+    expect(screen.getByLabelText('Strength: 20')).toBeTruthy();
+    expect(screen.getByLabelText(/^Endurance: /)).toBeTruthy();
+    expect(screen.getByLabelText(/^Consistency: /)).toBeTruthy();
 
     expect(screen.getByText('Log a workout today')).toBeTruthy();
     expect(screen.getByText('Train every muscle group')).toBeTruthy();
@@ -163,8 +163,8 @@ describe('Progress screen', () => {
       }),
     });
     await render(<ProgressScreen />);
-    expect(await screen.findByText('Level 1')).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'Level 1' })).toBeTruthy();
     expect(screen.getByText(`Badges · 0/${ACHIEVEMENTS.length}`)).toBeTruthy();
-    expect(screen.getByLabelText('STR: 0')).toBeTruthy();
+    expect(screen.getByLabelText('Strength: 0')).toBeTruthy();
   });
 });

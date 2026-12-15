@@ -38,6 +38,6 @@ export function XpBar({ progress }: XpBarProps) {
 const styles = StyleSheet.create({
   wrap: { gap: spacing.sm },
   labels: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  track: { height: 10, borderRadius: radius.pill, overflow: 'hidden' },
+  track: { height: 8, borderRadius: radius.pill, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.pill },
 });

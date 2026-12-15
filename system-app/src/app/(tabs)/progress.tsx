@@ -1,7 +1,9 @@
 import { useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Card, Pagination, Screen, Text, type ViewHandle } from '@/components/ui';
+import { Pip } from '@/components/Pip';
+import { Card, Pagination, Screen, ScreenHeader, Text, type ViewHandle } from '@/components/ui';
+import { AchievementGlyph } from '@/features/gamification/components/AchievementGlyph';
 import { ACHIEVEMENTS, achievementProgress } from '@/features/gamification/achievements';
 import { ProgressBar } from '@/features/gamification/components/ProgressBar';
 import { QuestRow } from '@/features/gamification/components/QuestRow';
@@ -15,7 +17,7 @@ import { usePagination } from '@/lib/usePagination';
 import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
 import { useSessionsStore } from '@/store/sessions';
-import { spacing } from '@/theme';
+import { featurePanel, spacing } from '@/theme';
 
 const BADGES_PER_PAGE = 6;
 
@@ -49,9 +51,24 @@ export default function ProgressScreen() {
 
   return (
     <Screen>
-      <Text variant="display" accessibilityRole="header">
-        Progress
-      </Text>
+      <ScreenHeader eyebrow="Training record" title="Progress" />
+
+      <Card feature>
+        <View style={styles.hero}>
+          <View style={styles.heroText}>
+            <Text variant="eyebrow" style={{ color: featurePanel.textSecondary }}>
+              Current level
+            </Text>
+            <Text variant="display" style={{ color: featurePanel.text }} accessibilityRole="header">
+              Level {progress.level}
+            </Text>
+            <Text style={{ color: featurePanel.textSecondary }}>
+              {progress.xpForNext - progress.xpIntoLevel} XP to Level {progress.level + 1}
+            </Text>
+          </View>
+          <Pip pose="celebrate" height={112} />
+        </View>
+      </Card>
 
       <Card>
         <XpBar progress={progress} />
@@ -61,20 +78,20 @@ export default function ProgressScreen() {
       </Card>
 
       <View style={styles.grid}>
-        <StatTile label="STR" value={String(stats.str)} style={styles.stat} />
-        <StatTile label="END" value={String(stats.end)} style={styles.stat} />
-        <StatTile label="CON" value={String(stats.con)} style={styles.stat} />
+        <StatTile label="Strength" value={String(stats.str)} style={styles.stat} />
+        <StatTile label="Endurance" value={String(stats.end)} style={styles.stat} />
+        <StatTile label="Consistency" value={String(stats.con)} style={styles.stat} />
       </View>
       <Text variant="caption" color="textSecondary">
-        STR grows with the weight you lift, END with sets and time trained, CON with your streak and
-        how often you show up.
+        Strength (STR) grows with the weight you lift, endurance (END) with sets and time trained,
+        consistency (CON) with your streak and how often you show up.
       </Text>
 
       <Text variant="heading" accessibilityRole="header">
         Quests
       </Text>
       <Card>
-        <Text variant="label" color="textSecondary">
+        <Text variant="eyebrow" color="textSecondary">
           Today
         </Text>
         {daily ? (
@@ -84,7 +101,7 @@ export default function ProgressScreen() {
         )}
       </Card>
       <Card>
-        <Text variant="label" color="textSecondary">
+        <Text variant="eyebrow" color="textSecondary">
           This week
         </Text>
         {weekly.map((quest) => (
@@ -113,28 +130,34 @@ export default function ProgressScreen() {
                 }`}
                 style={styles.badge}
               >
-                <View style={styles.badgeTop}>
-                  <Text variant="label" color={date !== undefined ? 'text' : 'textSecondary'}>
-                    {def.name}
+                <AchievementGlyph id={def.id} earned={date !== undefined} />
+                <View style={styles.badgeBody}>
+                  <View style={styles.badgeTop}>
+                    <Text variant="label" color={date !== undefined ? 'text' : 'textSecondary'}>
+                      {def.name}
+                    </Text>
+                    <Text
+                      variant="caption"
+                      color={date !== undefined ? 'success' : 'textSecondary'}
+                    >
+                      {date !== undefined
+                        ? earnedOn(date)
+                        : bar
+                          ? `${bar.value}/${bar.goal}`
+                          : 'Locked'}
+                    </Text>
+                  </View>
+                  <Text variant="caption" color="textSecondary">
+                    {def.description}
                   </Text>
-                  <Text variant="caption" color={date !== undefined ? 'success' : 'textSecondary'}>
-                    {date !== undefined
-                      ? earnedOn(date)
-                      : bar
-                        ? `${bar.value}/${bar.goal}`
-                        : 'Locked'}
-                  </Text>
+                  {bar ? (
+                    <ProgressBar
+                      value={bar.value}
+                      goal={bar.goal}
+                      accessibilityLabel={`${def.name} progress`}
+                    />
+                  ) : null}
                 </View>
-                <Text variant="caption" color="textSecondary">
-                  {def.description}
-                </Text>
-                {bar ? (
-                  <ProgressBar
-                    value={bar.value}
-                    goal={bar.goal}
-                    accessibilityLabel={`${def.name} progress`}
-                  />
-                ) : null}
               </View>
             );
           })}
@@ -152,8 +175,11 @@ export default function ProgressScreen() {
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', gap: spacing.sm },
-  stat: { flex: 1 },
-  badge: { gap: spacing.xs },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  stat: { flex: 1, flexBasis: 96, minWidth: 96 },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  heroText: { flex: 1, gap: spacing.xs },
+  badge: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  badgeBody: { flex: 1, minWidth: 0, gap: spacing.xs },
   badgeTop: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
 });

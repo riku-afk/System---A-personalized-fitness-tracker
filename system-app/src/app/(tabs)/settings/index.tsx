@@ -2,11 +2,12 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Platform, StyleSheet, Switch, View } from 'react-native';
 
-import { Button, Card, Screen, SegmentedControl, Text } from '@/components/ui';
+import { Button, Card, Screen, ScreenHeader, SegmentedControl, Text } from '@/components/ui';
 import { getCurrentUser, hasPasswordLogin, signOutUser } from '@/features/auth/api';
 import { authErrorMessage } from '@/features/auth/errors';
 import type { ThemePreference } from '@/features/auth/types';
 import { DeleteAccountSheet } from '@/features/settings/components/DeleteAccountSheet';
+import { SettingsGroup, SettingsLink } from '@/features/settings/components/SettingsGroup';
 import { TimeField } from '@/features/settings/components/TimeField';
 import { updateSettings } from '@/features/settings/api';
 import { requestReminderPermission, syncReminders } from '@/features/settings/notifications';
@@ -83,38 +84,31 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
-      <Text variant="title" accessibilityRole="header">
-        Settings
-      </Text>
+      <ScreenHeader eyebrow="Preferences" title="Settings" />
 
-      <Card>
-        <Text variant="heading">Account</Text>
-        <Text color="textSecondary">
-          {profile?.username} · {profile?.email}
-        </Text>
-        <Button
+      <SettingsGroup title="Account">
+        <SettingsLink
           title="Edit profile"
-          variant="secondary"
+          detail={`${profile?.username ?? ''} · ${profile?.email ?? ''}`}
           onPress={() => router.push(SETTINGS_PROFILE_HREF)}
         />
         {canChangePassword ? (
-          <Button
+          <SettingsLink
             title="Change password"
-            variant="secondary"
             onPress={() => router.push(SETTINGS_PASSWORD_HREF)}
           />
         ) : null}
-      </Card>
+      </SettingsGroup>
 
-      <Card>
+      <SettingsGroup title="Appearance">
         <SegmentedControl label="Theme" options={THEME_OPTIONS} value={mode} onChange={onTheme} />
-      </Card>
+      </SettingsGroup>
 
-      <Card>
+      <SettingsGroup title="Reminders">
         <View style={styles.switchRow}>
           <View style={styles.switchText}>
-            <Text variant="heading">Workout reminders</Text>
-            <Text color="textSecondary">
+            <Text variant="label">Workout reminders</Text>
+            <Text variant="caption" color="textSecondary">
               {remindersUnavailable
                 ? 'Reminders work in the mobile app.'
                 : 'A daily reminder on the days your plan has a workout.'}
@@ -135,23 +129,34 @@ export default function SettingsScreen() {
             onChange={(next) => void save({ reminderTime: next }, 'Could not save reminder time')}
           />
         ) : null}
-      </Card>
+      </SettingsGroup>
 
-      <Card>
-        <Text variant="heading">About</Text>
-        <Button title="Privacy Policy" variant="ghost" onPress={() => router.push('/privacy')} />
-        <Button title="Terms of Service" variant="ghost" onPress={() => router.push(TERMS_HREF)} />
-      </Card>
+      <SettingsGroup title="Privacy and support">
+        <SettingsLink
+          title="Privacy Policy"
+          detail="Account and training data"
+          onPress={() => router.push('/privacy')}
+        />
+        <SettingsLink
+          title="Terms of Service"
+          detail="Using System"
+          onPress={() => router.push(TERMS_HREF)}
+        />
+      </SettingsGroup>
 
       <Button title="Log out" variant="secondary" onPress={() => void onLogout()} />
 
-      <Card>
-        <Text variant="heading">Danger zone</Text>
-        <Text color="textSecondary">
-          Delete your account and everything stored with it. This cannot be undone.
+      <View style={styles.danger}>
+        <Text variant="eyebrow" color="danger" accessibilityRole="header">
+          Danger zone
         </Text>
-        <Button title="Delete account" variant="danger" onPress={() => setDeleting(true)} />
-      </Card>
+        <Card style={{ borderColor: colors.danger }}>
+          <Text color="textSecondary">
+            Delete your account and everything stored with it. This cannot be undone.
+          </Text>
+          <Button title="Delete account" variant="danger" onPress={() => setDeleting(true)} />
+        </Card>
+      </View>
 
       <DeleteAccountSheet visible={deleting} onClose={() => setDeleting(false)} />
     </Screen>
@@ -161,4 +166,5 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   switchText: { flex: 1, gap: spacing.xs },
+  danger: { gap: spacing.sm },
 });

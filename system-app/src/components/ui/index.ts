@@ -7,6 +7,7 @@ export { DateField, type DateFieldProps } from './DateField';
 export { Input, type InputProps } from './Input';
 export { ModalSheet, type ModalSheetProps } from './ModalSheet';
 export { Pagination, type PaginationProps } from './Pagination';
+export { ScreenHeader, type ScreenHeaderProps } from './ScreenHeader';
 export { Screen, useScreenScroll, type ScreenProps, type ViewHandle } from './Screen';
 export { SegmentedControl, type SegmentedControlProps } from './SegmentedControl';
 export { LoadingCard, LoadingList, Skeleton } from './Skeleton';

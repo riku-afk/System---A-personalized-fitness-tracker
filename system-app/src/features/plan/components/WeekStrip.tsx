@@ -23,7 +23,10 @@ export function WeekStrip({ plan, selected, today, onSelect }: WeekStripProps) {
   const { colors } = useTheme();
 
   return (
-    <View accessibilityRole="tablist" style={styles.row}>
+    <View
+      accessibilityRole="tablist"
+      style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
+    >
       {DAY_KEYS.map((key) => {
         const day = plan[key];
         const isSelected = key === selected;
@@ -37,12 +40,9 @@ export function WeekStrip({ plan, selected, today, onSelect }: WeekStripProps) {
             style={[
               styles.pill,
               {
-                backgroundColor: isSelected ? colors.primary : colors.surface,
-                borderColor: isSelected
-                  ? colors.primary
-                  : key === today
-                    ? colors.primary
-                    : colors.border,
+                backgroundColor: isSelected ? colors.primary : 'transparent',
+                // Today keeps a ring even when another day is selected.
+                borderColor: isSelected || key === today ? colors.primary : 'transparent',
               },
             ]}
           >
@@ -73,11 +73,17 @@ export function WeekStrip({ plan, selected, today, onSelect }: WeekStripProps) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: spacing.xs },
+  row: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+    padding: spacing.xs,
+    borderWidth: 1,
+    borderRadius: radius.md,
+  },
   pill: {
     flex: 1,
-    minHeight: minTouchTarget + 8,
-    borderRadius: radius.md,
+    minHeight: minTouchTarget,
+    borderRadius: radius.sm,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

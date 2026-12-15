@@ -1,9 +1,10 @@
 import { ActivityIndicator, Pressable, StyleSheet, type PressableProps } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
-import { minTouchTarget, radius, spacing, useTheme } from '@/theme';
+import { featurePanel, minTouchTarget, radius, spacing, useTheme } from '@/theme';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
+/** `inverse` is the dark button on the lime feature panel. */
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'inverse';
 
 export interface ButtonProps extends Omit<PressableProps, 'children'> {
   title: string;
@@ -28,6 +29,7 @@ export function Button({
     secondary: { bg: colors.surfaceAlt, fg: colors.text, border: colors.border },
     danger: { bg: colors.danger, fg: colors.onDanger, border: colors.danger },
     ghost: { bg: 'transparent', fg: colors.primary, border: 'transparent' },
+    inverse: { bg: featurePanel.action, fg: featurePanel.onAction, border: featurePanel.action },
   }[variant];
 
   return (

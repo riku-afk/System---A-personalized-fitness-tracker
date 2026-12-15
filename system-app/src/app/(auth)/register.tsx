@@ -3,6 +3,7 @@ import { Link } from 'expo-router';
 import { Controller, useForm, type Control } from 'react-hook-form';
 import { View } from 'react-native';
 
+import { AuthHero } from '@/components/AuthHero';
 import { Button, Input, Screen, Text } from '@/components/ui';
 import { registerWithEmail } from '@/features/auth/api';
 import {
@@ -56,6 +57,7 @@ export default function RegisterScreen() {
 
   return (
     <Screen>
+      <AuthHero compact />
       <View style={{ gap: spacing.xs }}>
         <Text variant="title" accessibilityRole="header">
           Create your account

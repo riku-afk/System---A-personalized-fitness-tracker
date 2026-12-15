@@ -1,9 +1,16 @@
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button, Card, ConfirmDialog, LoadingCard, Screen, Text } from '@/components/ui';
-import { authErrorMessage } from '@/features/auth/errors';
+import {
+  Button,
+  Card,
+  ConfirmDialog,
+  LoadingCard,
+  Screen,
+  ScreenHeader,
+  Text,
+} from '@/components/ui';
 import { ExerciseEditorModal } from '@/features/plan/components/ExerciseEditorModal';
 import { ExercisePickerModal } from '@/features/plan/components/ExercisePickerModal';
 import { blankExercise, exerciseFromLibrary } from '@/features/plan/exercises';
@@ -11,7 +18,6 @@ import { buildReward } from '@/features/gamification/award';
 import { saveSession } from '@/features/sessions/api';
 import { ExerciseCard } from '@/features/sessions/components/ExerciseCard';
 import { RestTimerBar } from '@/features/sessions/components/RestTimerBar';
-import { StatTile } from '@/features/sessions/components/StatTile';
 import {
   addExercises,
   addSet,
@@ -36,7 +42,7 @@ import { usePlanStore } from '@/store/plan';
 import { useRewardStore } from '@/store/reward';
 import { selectActiveSession, useSessionHydrated, useSessionStore } from '@/store/session';
 import { useSessionsStore } from '@/store/sessions';
-import { spacing } from '@/theme';
+import { radius, spacing, useTheme } from '@/theme';
 
 type Dialog = 'finish' | 'discard' | null;
 
@@ -48,6 +54,7 @@ export default function WorkoutSessionScreen() {
   const update = useSessionStore((s) => s.update);
   const clear = useSessionStore((s) => s.clear);
   const now = useNow();
+  const { colors } = useTheme();
 
   const [dialog, setDialog] = useState<Dialog>(null);
   const [saving, setSaving] = useState(false);
@@ -105,15 +112,16 @@ export default function WorkoutSessionScreen() {
       const saved = await saveSession(uid, session, reward);
       useSessionsStore.getState().upsert(saved);
       if (reward) useRewardStore.getState().show(reward);
+      AccessibilityInfo.announceForAccessibility('Workout saved');
       // Leave first, so this screen never flashes its empty state.
       router.replace({
         pathname: '/workouts/history/[id]',
         params: { id: saved.id, finished: '1' },
       });
       clear();
-    } catch (error) {
+    } catch {
       setDialog(null);
-      showError(authErrorMessage(error));
+      showError('Workout not saved', 'Your workout is still on this device. Try saving again.');
     } finally {
       setSaving(false);
     }
@@ -129,9 +137,23 @@ export default function WorkoutSessionScreen() {
       <Stack.Screen options={{ title: session.title }} />
 
       <View style={styles.header}>
-        <StatTile label="Time" value={formatClock(elapsed)} style={styles.stat} />
-        <StatTile label="Sets" value={String(totals.totalSets)} style={styles.stat} />
-        <StatTile label="Volume" value={formatVolume(totals.totalVolume)} style={styles.stat} />
+        <ScreenHeader eyebrow="Workout in progress" title={session.title} />
+        <View style={styles.metaRow}>
+          <View
+            accessible
+            accessibilityLabel={`${formatClock(elapsed)} elapsed`}
+            style={[styles.pill, { backgroundColor: colors.surfaceAlt }]}
+          >
+            <Text variant="label">{formatClock(elapsed)} elapsed</Text>
+          </View>
+          <Text
+            color="textSecondary"
+            accessibilityLabel={`${totals.totalSets} sets, ${formatVolume(totals.totalVolume)}`}
+          >
+            {totals.totalSets} {totals.totalSets === 1 ? 'set' : 'sets'} {'·'}{' '}
+            {formatVolume(totals.totalVolume)}
+          </Text>
+        </View>
       </View>
 
       <ScrollView
@@ -146,10 +168,12 @@ export default function WorkoutSessionScreen() {
           </Card>
         ) : null}
 
-        {session.exercises.map((exercise) => (
+        {session.exercises.map((exercise, position) => (
           <ExerciseCard
             key={exercise.key}
             exercise={exercise}
+            position={position + 1}
+            count={session.exercises.length}
             onChangeSet={(index, patch) => update((s) => updateSet(s, exercise.key, index, patch))}
             onToggleSet={(index) =>
               update((s) => toggleSetDone(s, exercise.key, index, Date.now()))
@@ -232,7 +256,8 @@ export default function WorkoutSessionScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  header: { flexDirection: 'row', gap: spacing.sm },
-  stat: { flexBasis: 0, flexGrow: 1, minWidth: 0 },
+  header: { gap: spacing.sm },
+  metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.md },
+  pill: { borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
   list: { gap: spacing.md, paddingBottom: spacing.md },
 });

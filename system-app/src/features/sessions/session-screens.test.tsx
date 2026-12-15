@@ -110,7 +110,7 @@ describe('workout session screen', () => {
     expect(await screen.findByText('Bench Press')).toBeTruthy();
     expect(screen.getByText('Dips')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Finish workout' })).toBeDisabled();
-    expect(screen.queryByText('Rest')).toBeNull();
+    expect(screen.queryByText('Rest timer')).toBeNull();
   });
 
   it('ticking a set updates the totals and starts the rest timer', async () => {
@@ -120,12 +120,12 @@ describe('workout session screen', () => {
     await fireEvent.press(await screen.findByRole('checkbox', { name: 'Bench Press set 1 done' }));
 
     // 50 kg x 8 reps
-    expect(screen.getByText('400 kg')).toBeTruthy();
-    expect(screen.getByText('Rest')).toBeTruthy();
+    expect(screen.getByText(/1 set · 400 kg/)).toBeTruthy();
+    expect(screen.getByText('Rest timer')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Finish workout' })).not.toBeDisabled();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
-    expect(screen.queryByText('Rest')).toBeNull();
+    expect(screen.queryByText('Rest timer')).toBeNull();
   });
 
   it('edits weight and reps, ignoring input that is not a valid number', async () => {

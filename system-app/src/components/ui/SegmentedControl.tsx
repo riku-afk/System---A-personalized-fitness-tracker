@@ -25,7 +25,17 @@ export function SegmentedControl<T extends string>({
       <Text variant="label" color="textSecondary">
         {label}
       </Text>
-      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.row}>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel={label}
+        style={[
+          styles.row,
+          {
+            backgroundColor: colors.surface,
+            borderColor: error ? colors.danger : colors.border,
+          },
+        ]}
+      >
         {options.map((option) => {
           const selected = option.value === value;
           return (
@@ -37,17 +47,16 @@ export function SegmentedControl<T extends string>({
               onPress={() => onChange(option.value)}
               style={[
                 styles.option,
-                {
-                  backgroundColor: selected ? colors.primary : colors.surface,
-                  borderColor: error
-                    ? colors.danger
-                    : selected
-                      ? colors.primary
-                      : colors.borderStrong,
-                },
+                { backgroundColor: selected ? colors.primary : 'transparent' },
               ]}
             >
-              <Text variant="label" style={{ color: selected ? colors.onPrimary : colors.text }}>
+              <Text
+                variant="label"
+                style={{
+                  color: selected ? colors.onPrimary : colors.textSecondary,
+                  fontWeight: selected ? '800' : '600',
+                }}
+              >
                 {option.label}
               </Text>
             </Pressable>
@@ -65,12 +74,19 @@ export function SegmentedControl<T extends string>({
 
 const styles = StyleSheet.create({
   wrapper: { gap: spacing.xs },
-  row: { flexDirection: 'row', gap: spacing.sm },
-  option: {
-    flex: 1,
-    minHeight: minTouchTarget,
+  row: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    padding: spacing.xs,
     borderWidth: 1,
     borderRadius: radius.md,
+  },
+  option: {
+    flex: 1,
+    flexBasis: 88,
+    minHeight: minTouchTarget - spacing.sm,
+    borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },

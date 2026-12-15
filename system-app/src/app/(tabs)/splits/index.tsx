@@ -10,6 +10,7 @@ import {
   LoadingList,
   Pagination,
   Screen,
+  ScreenHeader,
   SegmentedControl,
   Text,
   type ViewHandle,
@@ -134,9 +135,7 @@ export default function SplitsScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <Text variant="title" accessibilityRole="header">
-          Splits
-        </Text>
+        <ScreenHeader eyebrow="Training library" title="Splits" />
         <Text color="textSecondary">
           Ready-made weekly plans. Apply one to replace your plan, or build and share your own.
         </Text>

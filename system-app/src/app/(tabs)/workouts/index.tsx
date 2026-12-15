@@ -1,9 +1,19 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { AnatomyMap } from '@/components/AnatomyMap';
-import { Button, Card, Chip, LoadingCard, Screen, SegmentedControl, Text } from '@/components/ui';
+import { Pip } from '@/components/Pip';
+import {
+  Button,
+  Card,
+  Chip,
+  LoadingCard,
+  Screen,
+  ScreenHeader,
+  SegmentedControl,
+  Text,
+} from '@/components/ui';
 import {
   dayHighlights,
   hasAnyTraining,
@@ -16,11 +26,11 @@ import { WeekStrip } from '@/features/plan/components/WeekStrip';
 import { formatMuscles, formatPrescription } from '@/features/plan/exercises';
 import { useStartWorkout } from '@/features/sessions/useStartWorkout';
 import { DAY_LABELS, dayKeyFromDate, type DayKey } from '@/lib/dates';
-import { MUSCLES, MUSCLE_IDS } from '@/lib/muscles';
+import { MUSCLES, MUSCLE_IDS, type MuscleId } from '@/lib/muscles';
 import { HISTORY_HREF } from '@/lib/routes';
 import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
-import { spacing, useTheme } from '@/theme';
+import { featurePanel, spacing, useTheme } from '@/theme';
 
 type ViewMode = 'day' | 'week';
 
@@ -37,6 +47,7 @@ const SIDE_OPTIONS = [
 export default function WorkoutsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
   const sex = useAuthStore((s) => s.profile?.sex ?? 'male');
   const plan = usePlanStore((s) => s.plan);
   const loaded = usePlanStore((s) => s.loaded);
@@ -67,20 +78,37 @@ export default function WorkoutsScreen() {
         : `${side} view. No muscles targeted on ${DAY_LABELS[selected].long}.`
       : `${side} view. Muscles shaded by how often they are trained this week.`;
 
+  const dayName = DAY_LABELS[selected].long;
+  const targeted = day && !day.restDay ? day : null;
+  const primary = [...new Set(targeted?.exercises.flatMap((e) => e.primaryMuscles) ?? [])];
+  const secondary = [
+    ...new Set(targeted?.exercises.flatMap((e) => e.secondaryMuscles) ?? []),
+  ].filter((id) => !primary.includes(id));
+
   return (
     <Screen>
       <View style={styles.titleRow}>
-        <Text variant="title" accessibilityRole="header" style={styles.titleText}>
-          Workouts
-        </Text>
+        <View style={styles.titleText}>
+          <ScreenHeader eyebrow="Training plan" title="Workouts" />
+        </View>
         <Button title="History" variant="secondary" onPress={() => router.push(HISTORY_HREF)} />
       </View>
 
       {active ? (
-        <Card>
-          <Text variant="heading">Workout in progress</Text>
-          <Text color="textSecondary">{active.title}</Text>
-          <Button title="Resume workout" onPress={resume} />
+        <Card feature style={styles.activeCard}>
+          <View style={styles.activeRow}>
+            <View style={styles.activeText}>
+              <Text variant="eyebrow" style={{ color: featurePanel.textSecondary }}>
+                In progress
+              </Text>
+              <Text variant="title" style={{ color: featurePanel.text }} accessibilityRole="header">
+                Workout in progress
+              </Text>
+              <Text style={{ color: featurePanel.textSecondary }}>{active.title}</Text>
+            </View>
+            <Pip pose="ready" height={96} />
+          </View>
+          <Button title="Resume workout" variant="inverse" onPress={resume} />
         </Card>
       ) : null}
 
@@ -94,50 +122,91 @@ export default function WorkoutsScreen() {
         </Text>
       ) : null}
 
-      <AnatomyMap
-        sex={sex}
-        side={side}
-        data={mapData}
-        colors={mapColors}
-        accessibilityLabel={mapLabel}
-      />
-      <SegmentedControl label="Body side" options={SIDE_OPTIONS} value={side} onChange={setSide} />
+      <Card>
+        <Text variant="eyebrow" color="textSecondary">
+          {mode === 'day' ? `${dayName} · Muscle focus` : 'Weekly frequency'}
+        </Text>
+        <Text variant="title" accessibilityRole="header">
+          {mode === 'day' ? (targeted?.title ?? dayName) : 'Weekly coverage'}
+        </Text>
+        <View style={styles.diagram}>
+          <AnatomyMap
+            sex={sex}
+            side={side}
+            data={mapData}
+            colors={mapColors}
+            scale={width < 360 ? 0.68 : 0.8}
+            accessibilityLabel={mapLabel}
+          />
+          <View style={styles.key}>
+            {mode === 'day' ? (
+              targeted ? (
+                <>
+                  <MapKey color={colors.musclePrimary} label="Primary" muscles={primary} />
+                  {secondary.length > 0 ? (
+                    <MapKey color={colors.muscleSecondary} label="Secondary" muscles={secondary} />
+                  ) : null}
+                </>
+              ) : (
+                <Text color="textSecondary">No muscles targeted.</Text>
+              )
+            ) : (
+              <>
+                <Text variant="eyebrow" color="textSecondary">
+                  Training days
+                </Text>
+                <View
+                  style={styles.legend}
+                  accessibilityLabel="Shade legend: darker means trained on more days"
+                >
+                  <Text variant="caption" color="textSecondary">
+                    1
+                  </Text>
+                  {colors.muscleHeat.map((shade) => (
+                    <View key={shade} style={[styles.swatch, { backgroundColor: shade }]} />
+                  ))}
+                  <Text variant="caption" color="textSecondary">
+                    4+
+                  </Text>
+                </View>
+                <Text variant="caption" color="textSecondary">
+                  Darker means trained on more days.
+                </Text>
+              </>
+            )}
+          </View>
+        </View>
+        <SegmentedControl
+          label="Body side"
+          options={SIDE_OPTIONS}
+          value={side}
+          onChange={setSide}
+        />
+      </Card>
 
       {mode === 'day' ? (
         <DayDetails
           loaded={loaded}
           dayKey={selected}
           day={day}
-          primaryColor={colors.musclePrimary}
-          secondaryColor={colors.muscleSecondary}
           canStart={!active}
           onStart={(planned) => start(selected, planned)}
           onEdit={() => edit(selected)}
         />
       ) : (
-        <Card>
-          <Text variant="heading">Weekly coverage</Text>
+        <View style={styles.section}>
+          <Text variant="heading" accessibilityRole="header">
+            Coverage
+          </Text>
           {!anyTraining ? (
-            <Text color="textSecondary">
-              Plan a few training days to see which muscles you hit this week.
-            </Text>
+            <Card>
+              <Text color="textSecondary">
+                Plan a few training days to see which muscles you hit this week.
+              </Text>
+            </Card>
           ) : (
-            <>
-              <View
-                style={styles.legend}
-                accessibilityLabel="Shade legend: darker means trained more often"
-              >
-                <Text variant="caption" color="textSecondary">
-                  1x
-                </Text>
-                {colors.muscleHeat.map((shade) => (
-                  <View key={shade} style={[styles.swatch, { backgroundColor: shade }]} />
-                ))}
-                <Text variant="caption" color="textSecondary">
-                  4x+
-                </Text>
-              </View>
-              <Text variant="label" color="textSecondary">
+            <Card>
+              <Text variant="eyebrow" color="textSecondary">
                 Trained
               </Text>
               <View style={styles.chips}>
@@ -145,7 +214,7 @@ export default function WorkoutsScreen() {
                   <Chip key={id} label={`${MUSCLES[id].label} ×${counts[id]}`} tone="primary" />
                 ))}
               </View>
-              <Text variant="label" color="textSecondary">
+              <Text variant="eyebrow" color="textSecondary">
                 Not trained this week
               </Text>
               {untrained.length === 0 ? (
@@ -157,11 +226,26 @@ export default function WorkoutsScreen() {
                   ))}
                 </View>
               )}
-            </>
+            </Card>
           )}
-        </Card>
+        </View>
       )}
     </Screen>
+  );
+}
+
+/** A colour swatch with its name, then the muscles in words (colour is never the only cue). */
+function MapKey({ color, label, muscles }: { color: string; label: string; muscles: MuscleId[] }) {
+  return (
+    <View style={styles.keyEntry}>
+      <View style={styles.legend}>
+        <View style={[styles.swatch, { backgroundColor: color }]} />
+        <Text variant="caption" color="textSecondary">
+          {label}
+        </Text>
+      </View>
+      <Text variant="label">{muscles.map((id) => MUSCLES[id].label).join(', ')}</Text>
+    </View>
   );
 }
 
@@ -169,8 +253,6 @@ interface DayDetailsProps {
   loaded: boolean;
   dayKey: DayKey;
   day: ReturnType<typeof usePlanStore.getState>['plan'][DayKey];
-  primaryColor: string;
-  secondaryColor: string;
   /** False while another workout is in progress. */
   canStart: boolean;
   /** `planned` starts from the day's exercises; otherwise an empty workout. */
@@ -178,16 +260,7 @@ interface DayDetailsProps {
   onEdit: () => void;
 }
 
-function DayDetails({
-  loaded,
-  dayKey,
-  day,
-  primaryColor,
-  secondaryColor,
-  canStart,
-  onStart,
-  onEdit,
-}: DayDetailsProps) {
+function DayDetails({ loaded, dayKey, day, canStart, onStart, onEdit }: DayDetailsProps) {
   const long = DAY_LABELS[dayKey].long;
 
   if (!loaded) {
@@ -210,8 +283,13 @@ function DayDetails({
   if (day.restDay) {
     return (
       <Card>
-        <Text variant="heading">{long}: Rest day</Text>
-        <Text color="textSecondary">Recovery is part of the plan.</Text>
+        <View style={styles.activeRow}>
+          <View style={styles.activeText}>
+            <Text variant="heading">{long}: Rest day</Text>
+            <Text color="textSecondary">Recovery is part of the plan.</Text>
+          </View>
+          <Pip pose="rest" height={88} />
+        </View>
         <Button title="Edit day" variant="secondary" onPress={onEdit} />
         {canStart ? (
           <Button title="Start empty workout" variant="secondary" onPress={() => onStart(false)} />
@@ -221,44 +299,65 @@ function DayDetails({
   }
 
   return (
-    <Card>
-      <Text variant="heading">
-        {long}: {day.title}
+    <View style={styles.section}>
+      <Text variant="heading" accessibilityRole="header">
+        Exercises
       </Text>
-      <View style={styles.legend}>
-        <View style={[styles.swatch, { backgroundColor: primaryColor }]} />
-        <Text variant="caption" color="textSecondary">
-          Primary
-        </Text>
-        <View style={[styles.swatch, { backgroundColor: secondaryColor }]} />
-        <Text variant="caption" color="textSecondary">
-          Secondary
-        </Text>
+      <View>
+        {day.exercises.map((exercise, index) => (
+          <ExerciseLine
+            key={exercise.id}
+            title={exercise.name}
+            detail={`${formatPrescription(exercise)} · ${formatMuscles(exercise.primaryMuscles)}`}
+            last={index === day.exercises.length - 1}
+          />
+        ))}
       </View>
-      {day.exercises.map((exercise) => (
-        <View key={exercise.id} style={styles.exercise}>
-          <Text variant="label">{exercise.name}</Text>
-          <Text variant="caption" color="textSecondary">
-            {formatPrescription(exercise)} {'·'} {formatMuscles(exercise.primaryMuscles)}
-          </Text>
-        </View>
-      ))}
       {canStart ? <Button title="Start workout" onPress={() => onStart(true)} /> : null}
       <Button title="Edit day" variant="secondary" onPress={onEdit} />
-    </Card>
+    </View>
+  );
+}
+
+function ExerciseLine({ title, detail, last }: { title: string; detail: string; last: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${title}. ${detail}`}
+      style={[styles.line, !last && { borderBottomColor: colors.border, borderBottomWidth: 1 }]}
+    >
+      <Text variant="label">{title}</Text>
+      <Text variant="caption" color="textSecondary">
+        {detail}
+      </Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     justifyContent: 'space-between',
     gap: spacing.md,
   },
   titleText: { flex: 1 },
+  activeCard: { gap: spacing.md },
+  activeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  activeText: { flex: 1, gap: spacing.xs },
+  diagram: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    gap: spacing.md,
+  },
+  key: { flexShrink: 1, flexGrow: 1, flexBasis: 110, gap: spacing.md },
+  keyEntry: { gap: spacing.xs },
   legend: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  swatch: { width: 20, height: 20, borderRadius: 4 },
+  swatch: { width: 14, height: 14, borderRadius: 4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  exercise: { gap: 2 },
+  section: { gap: spacing.md },
+  line: { paddingVertical: spacing.md, gap: 2 },
 });

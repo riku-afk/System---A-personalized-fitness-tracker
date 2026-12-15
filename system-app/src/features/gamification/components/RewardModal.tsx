@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Pip } from '@/components/Pip';
 import { Button, Text } from '@/components/ui';
 import type { Reward } from '@/features/gamification/award';
+import { AchievementGlyph } from '@/features/gamification/components/AchievementGlyph';
 import { XpBar } from '@/features/gamification/components/XpBar';
 import { levelProgress } from '@/features/gamification/levels';
 import { XP_PER_SET, XP_PLAN_BONUS, XP_SESSION_BONUS } from '@/features/gamification/xp';
@@ -45,16 +47,21 @@ function RewardDialog({ reward, onDone }: { reward: Reward; onDone: () => void }
         >
           {step === 'summary' ? (
             <ScrollView contentContainerStyle={styles.body}>
-              <Text variant="label" color="textSecondary" accessibilityRole="header">
-                Workout complete
-              </Text>
-              <Text
-                variant="display"
-                color="success"
-                accessibilityLabel={`${breakdown.total} experience points earned`}
-              >
-                +{breakdown.total} XP
-              </Text>
+              <View style={styles.top}>
+                <View style={styles.topText}>
+                  <Text variant="eyebrow" color="textSecondary" accessibilityRole="header">
+                    Workout saved
+                  </Text>
+                  <Text
+                    variant="display"
+                    color="primary"
+                    accessibilityLabel={`${breakdown.total} experience points earned`}
+                  >
+                    +{breakdown.total} XP
+                  </Text>
+                </View>
+                <Pip pose="celebrate" height={96} />
+              </View>
 
               <View style={styles.lines}>
                 <Line
@@ -85,11 +92,15 @@ function RewardDialog({ reward, onDone }: { reward: Reward; onDone: () => void }
                       key={badge.id}
                       accessible
                       accessibilityLabel={`${badge.name}. ${badge.description}`}
+                      style={styles.badge}
                     >
-                      <Text variant="label">{badge.name}</Text>
-                      <Text variant="caption" color="textSecondary">
-                        {badge.description}
-                      </Text>
+                      <AchievementGlyph id={badge.id} earned />
+                      <View style={styles.badgeText}>
+                        <Text variant="label">{badge.name}</Text>
+                        <Text variant="caption" color="textSecondary">
+                          {badge.description}
+                        </Text>
+                      </View>
                     </View>
                   ))}
                 </View>
@@ -102,7 +113,7 @@ function RewardDialog({ reward, onDone }: { reward: Reward; onDone: () => void }
             </ScrollView>
           ) : (
             <View style={styles.body}>
-              <Text variant="label" color="textSecondary" accessibilityRole="header">
+              <Text variant="eyebrow" color="textSecondary" accessibilityRole="header">
                 Level up
               </Text>
               <Text variant="display" accessibilityLiveRegion="polite">
@@ -138,5 +149,9 @@ const styles = StyleSheet.create({
   lines: { gap: spacing.xs },
   line: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
   lineLabel: { flex: 1 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  topText: { flex: 1, gap: spacing.xs },
   badges: { gap: spacing.sm },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  badgeText: { flex: 1, gap: 2 },
 });

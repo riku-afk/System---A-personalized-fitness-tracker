@@ -7,10 +7,18 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { OfflineNotice } from '@/components/OfflineNotice';
+import { useTabBarStore } from '@/store/tabBar';
 import { spacing, useTheme } from '@/theme';
 
 export interface ScreenProps {
@@ -32,6 +40,15 @@ export const useScreenScroll = () => useContext(ScreenScrollContext);
 /** Base screen: safe area, themed background, padding and keyboard handling. */
 export function Screen({ children, scroll = true }: ScreenProps) {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const tabBarHeight = useTabBarStore((s) => s.height);
+  // 16 dp gutters on small phones, 20 dp from 360 dp wide. Leave room for the floating tab bar.
+  const gutter = width >= 360 ? spacing.screen : spacing.lg;
+  const contentStyle = {
+    padding: gutter,
+    gap: spacing.xl,
+    paddingBottom: tabBarHeight > 0 ? tabBarHeight + 18 : gutter,
+  };
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   const scrollToAnchor = useCallback<ScrollToAnchor>((anchor) => {
@@ -60,14 +77,14 @@ export function Screen({ children, scroll = true }: ScreenProps) {
           <ScreenScrollContext.Provider value={scrollToAnchor}>
             <ScrollView
               ref={scrollRef}
-              contentContainerStyle={styles.content}
+              contentContainerStyle={contentStyle}
               keyboardShouldPersistTaps="handled"
             >
               {children}
             </ScrollView>
           </ScreenScrollContext.Provider>
         ) : (
-          <View style={[styles.flex, styles.content]}>{children}</View>
+          <View style={[styles.flex, contentStyle]}>{children}</View>
         )}
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -76,5 +93,4 @@ export function Screen({ children, scroll = true }: ScreenProps) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.lg },
 });

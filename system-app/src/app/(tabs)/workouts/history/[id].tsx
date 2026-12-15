@@ -2,7 +2,17 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, Chip, ConfirmDialog, LoadingCard, Screen, Text } from '@/components/ui';
+import { Pip } from '@/components/Pip';
+import {
+  Button,
+  Card,
+  Chip,
+  ConfirmDialog,
+  LoadingCard,
+  Screen,
+  ScreenHeader,
+  Text,
+} from '@/components/ui';
 import { authErrorMessage } from '@/features/auth/errors';
 import { formatMuscles } from '@/features/plan/exercises';
 import { deleteSession } from '@/features/sessions/api';
@@ -19,7 +29,7 @@ import { HISTORY_HREF, WORKOUTS_HREF } from '@/lib/routes';
 import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
 import { useSessionsStore } from '@/store/sessions';
-import { spacing } from '@/theme';
+import { featurePanel, spacing } from '@/theme';
 
 export default function SessionDetailScreen() {
   const { id, finished } = useLocalSearchParams<{ id: string; finished?: string }>();
@@ -73,20 +83,30 @@ export default function SessionDetailScreen() {
       <Stack.Screen options={{ title: session.title }} />
 
       {finished ? (
-        <Card accessibilityLiveRegion="polite">
-          <Text variant="title" color="success">
-            Workout complete
-          </Text>
-          <Text color="textSecondary">Nice work. Your session is saved.</Text>
+        <Card feature accessibilityLiveRegion="polite">
+          <View style={styles.celebrate}>
+            <View style={styles.celebrateText}>
+              <Text variant="eyebrow" style={{ color: featurePanel.textSecondary }}>
+                Workout saved
+              </Text>
+              <Text variant="title" style={{ color: featurePanel.text }} accessibilityRole="header">
+                Workout complete
+              </Text>
+              {session.xpEarned > 0 ? (
+                <Text variant="display" style={{ color: featurePanel.text }}>
+                  +{session.xpEarned} XP
+                </Text>
+              ) : null}
+              <Text style={{ color: featurePanel.textSecondary }}>
+                Nice work. Your session is saved.
+              </Text>
+            </View>
+            <Pip pose="celebrate" height={120} />
+          </View>
         </Card>
       ) : null}
 
-      <View>
-        <Text variant="title" accessibilityRole="header">
-          {session.title}
-        </Text>
-        <Text color="textSecondary">{formatSessionDate(session.startedAt)}</Text>
-      </View>
+      <ScreenHeader eyebrow={formatSessionDate(session.startedAt)} title={session.title} />
 
       <View style={styles.grid}>
         <StatTile label="Duration" value={formatDuration(seconds)} />
@@ -96,7 +116,7 @@ export default function SessionDetailScreen() {
       </View>
 
       <Card>
-        <Text variant="label" color="textSecondary">
+        <Text variant="eyebrow" color="textSecondary">
           Muscles trained
         </Text>
         <View style={styles.chips}>
@@ -143,6 +163,8 @@ export default function SessionDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  celebrate: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  celebrateText: { flex: 1, gap: spacing.xs },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   setRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },

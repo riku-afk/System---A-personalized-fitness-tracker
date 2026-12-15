@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { View } from 'react-native';
 
+import { AuthHero } from '@/components/AuthHero';
 import { Button, Input, Screen, Text } from '@/components/ui';
 import { signInWithGoogle, signInWithIdentifier } from '@/features/auth/api';
 import { authErrorMessage } from '@/features/auth/errors';
@@ -46,11 +47,15 @@ export default function LoginScreen() {
 
   return (
     <Screen>
+      <AuthHero pose="ready" />
       <View style={{ gap: spacing.xs }}>
-        <Text variant="display" accessibilityRole="header">
+        <Text variant="eyebrow" color="textSecondary">
           System
         </Text>
-        <Text color="textSecondary">Log in to continue your training.</Text>
+        <Text variant="display" accessibilityRole="header">
+          Log in
+        </Text>
+        <Text color="textSecondary">Continue your training with Pip.</Text>
       </View>
 
       <Controller

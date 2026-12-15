@@ -1,4 +1,4 @@
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useReorderableDrag } from 'react-native-reorderable-list';
 
 import { Button, Text } from '@/components/ui';
@@ -17,7 +17,7 @@ export interface ExerciseRowProps {
 }
 
 /**
- * One exercise in the day editor. Drag the handle, use the screen-reader move actions, or (on web)
+ * One exercise in the day editor. Drag the handle, use the screen-reader move actions, or
  * the up/down buttons.
  */
 export function ExerciseRow({
@@ -73,31 +73,29 @@ export function ExerciseRow({
         </Text>
       </Pressable>
 
-      {Platform.OS === 'web' ? (
-        // Touch screens in a browser cannot drag-and-scroll at once, so offer plain buttons too.
-        <View style={styles.moveButtons}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Move ${exercise.name} up`}
-            accessibilityState={{ disabled: index === 0 }}
-            disabled={index === 0}
-            onPress={() => onMove(index - 1)}
-            style={[styles.moveButton, index === 0 && styles.moveDisabled]}
-          >
-            <Text color="textSecondary">▲</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Move ${exercise.name} down`}
-            accessibilityState={{ disabled: index >= count - 1 }}
-            disabled={index >= count - 1}
-            onPress={() => onMove(index + 1)}
-            style={[styles.moveButton, index >= count - 1 && styles.moveDisabled]}
-          >
-            <Text color="textSecondary">▼</Text>
-          </Pressable>
-        </View>
-      ) : null}
+      {/* Plain buttons beside the drag handle: dragging is awkward while scrolling, and switch/keyboard users cannot drag. */}
+      <View style={styles.moveButtons}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Move ${exercise.name} up`}
+          accessibilityState={{ disabled: index === 0 }}
+          disabled={index === 0}
+          onPress={() => onMove(index - 1)}
+          style={[styles.moveButton, index === 0 && styles.moveDisabled]}
+        >
+          <Text color="textSecondary">▲</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Move ${exercise.name} down`}
+          accessibilityState={{ disabled: index >= count - 1 }}
+          disabled={index >= count - 1}
+          onPress={() => onMove(index + 1)}
+          style={[styles.moveButton, index >= count - 1 && styles.moveDisabled]}
+        >
+          <Text color="textSecondary">▼</Text>
+        </Pressable>
+      </View>
 
       <Button
         title="Remove"

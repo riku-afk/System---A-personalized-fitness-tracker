@@ -109,9 +109,6 @@ export function SetRow({
           onChange={(weight) => onChange({ weight })}
         />
       </View>
-      <Text variant="caption" color="textSecondary">
-        kg
-      </Text>
       <View style={styles.field}>
         <NumberBox
           value={set.reps}
@@ -122,9 +119,6 @@ export function SetRow({
           onChange={(reps) => onChange({ reps })}
         />
       </View>
-      <Text variant="caption" color="textSecondary">
-        reps
-      </Text>
       <Pressable
         accessibilityRole="checkbox"
         accessibilityLabel={`${exerciseName} set ${n} done`}
@@ -134,14 +128,14 @@ export function SetRow({
         style={[
           styles.done,
           {
-            backgroundColor: set.done ? colors.success : colors.surface,
-            borderColor: set.done ? colors.success : colors.borderStrong,
+            backgroundColor: set.done ? colors.primary : colors.surfaceAlt,
+            borderColor: set.done ? colors.primary : colors.surfaceAlt,
           },
           disabled && styles.dim,
         ]}
       >
         <Text variant="label" style={{ color: set.done ? colors.onPrimary : colors.textSecondary }}>
-          ✓
+          {set.done ? '✓' : '○'}
         </Text>
       </Pressable>
       {onRemove ? (
@@ -163,7 +157,7 @@ export function SetRow({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  number: { width: 20, textAlign: 'center' },
+  number: { width: 28, textAlign: 'center' },
   field: { flex: 1 },
   input: {
     minHeight: minTouchTarget,

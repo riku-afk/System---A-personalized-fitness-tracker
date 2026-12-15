@@ -1,12 +1,13 @@
 import { StyleSheet, View } from 'react-native';
 
+import { Pip } from '@/components/Pip';
 import { Button, Card, Chip, Skeleton, Text } from '@/components/ui';
 import type { TodayState } from '@/features/home/today';
 import { formatMuscles } from '@/features/plan/exercises';
 import { formatDuration, formatVolume } from '@/features/sessions/logic';
 import { DAY_LABELS, type DayKey } from '@/lib/dates';
 import type { MuscleId } from '@/lib/muscles';
-import { spacing } from '@/theme';
+import { featurePanel, spacing } from '@/theme';
 
 export interface TodayCardProps {
   state: TodayState;
@@ -18,7 +19,31 @@ export interface TodayCardProps {
   onViewSession: (id: string) => void;
 }
 
-/** Today's plan with a Start button, or the rest-day / already-trained message. */
+/** Text on the lime panel. */
+function OnFeature({
+  children,
+  variant = 'body',
+  secondary = false,
+}: {
+  children: React.ReactNode;
+  variant?: 'display' | 'title' | 'body' | 'eyebrow';
+  secondary?: boolean;
+}) {
+  return (
+    <Text
+      variant={variant}
+      style={{ color: secondary ? featurePanel.textSecondary : featurePanel.text }}
+      accessibilityRole={variant === 'display' || variant === 'title' ? 'header' : undefined}
+    >
+      {children}
+    </Text>
+  );
+}
+
+/**
+ * Today: the one card that tells you what to do next. A workout to do or resume
+ * is the lime feature panel with Pip; everything else is a quiet card.
+ */
 export function TodayCard({
   state,
   today,
@@ -29,13 +54,14 @@ export function TodayCard({
   onViewSession,
 }: TodayCardProps) {
   const label = DAY_LABELS[today].long;
+  const eyebrow = `Today · ${label}`;
 
   switch (state.kind) {
     case 'loading':
       return (
         <Card accessible accessibilityRole="progressbar" accessibilityLabel="Loading your plan">
-          <Text variant="label" color="textSecondary">
-            Today · {label}
+          <Text variant="eyebrow" color="textSecondary">
+            {eyebrow}
           </Text>
           <Skeleton width="60%" height={24} />
           <Skeleton />
@@ -44,13 +70,18 @@ export function TodayCard({
 
     case 'active':
       return (
-        <Card>
-          <Text variant="label" color="textSecondary">
-            Today · {label}
-          </Text>
-          <Text variant="title">Workout in progress</Text>
-          <Text color="textSecondary">{state.title}</Text>
-          <Button title="Resume workout" onPress={onResume} />
+        <Card feature style={styles.feature}>
+          <View style={styles.hero}>
+            <View style={styles.heroText}>
+              <OnFeature variant="eyebrow" secondary>
+                {eyebrow}
+              </OnFeature>
+              <OnFeature variant="title">Workout in progress</OnFeature>
+              <OnFeature secondary>{state.title}</OnFeature>
+            </View>
+            <Pip pose="ready" height={112} />
+          </View>
+          <Button title="Resume workout" variant="inverse" onPress={onResume} />
         </Card>
       );
 
@@ -58,10 +89,10 @@ export function TodayCard({
       const { session } = state;
       return (
         <Card>
-          <Text variant="label" color="textSecondary">
-            Today · {label}
+          <Text variant="eyebrow" color="textSecondary">
+            {eyebrow}
           </Text>
-          <Text variant="title" color="success">
+          <Text variant="title" color="success" accessibilityRole="header">
             Done for today
           </Text>
           <Text color="textSecondary">
@@ -83,22 +114,27 @@ export function TodayCard({
       const sets = day.exercises.reduce((sum, e) => sum + e.sets, 0);
       const muscles = [...new Set(day.exercises.flatMap((e) => e.primaryMuscles))] as MuscleId[];
       return (
-        <Card>
-          <Text variant="label" color="textSecondary">
-            Today · {label}
-          </Text>
-          <Text variant="title">{day.title}</Text>
-          <Text color="textSecondary">
-            {day.exercises.length} {day.exercises.length === 1 ? 'exercise' : 'exercises'} {'·'}{' '}
-            {sets} {sets === 1 ? 'set' : 'sets'}
-          </Text>
+        <Card feature style={styles.feature}>
+          <View style={styles.hero}>
+            <View style={styles.heroText}>
+              <OnFeature variant="eyebrow" secondary>
+                {eyebrow}
+              </OnFeature>
+              <OnFeature variant="title">{day.title}</OnFeature>
+              <OnFeature secondary>
+                {day.exercises.length} {day.exercises.length === 1 ? 'exercise' : 'exercises'} {'·'}{' '}
+                {sets} {sets === 1 ? 'set' : 'sets'}
+              </OnFeature>
+            </View>
+            <Pip pose="ready" height={122} />
+          </View>
           <View style={styles.chips}>
             {muscles.slice(0, 4).map((id) => (
               <Chip key={id} label={formatMuscles([id])} tone="primary" />
             ))}
             {muscles.length > 4 ? <Chip label={`+${muscles.length - 4}`} /> : null}
           </View>
-          <Button title="Start workout" onPress={onStart} />
+          <Button title="Start workout" variant="inverse" onPress={onStart} />
         </Card>
       );
     }
@@ -106,11 +142,18 @@ export function TodayCard({
     case 'rest':
       return (
         <Card>
-          <Text variant="label" color="textSecondary">
-            Today · {label}
-          </Text>
-          <Text variant="title">Rest day</Text>
-          <Text color="textSecondary">Recovery is part of the plan. See you tomorrow.</Text>
+          <View style={styles.hero}>
+            <View style={styles.heroText}>
+              <Text variant="eyebrow" color="textSecondary">
+                {eyebrow}
+              </Text>
+              <Text variant="title" accessibilityRole="header">
+                Rest day
+              </Text>
+              <Text color="textSecondary">Recovery is part of the plan. See you tomorrow.</Text>
+            </View>
+            <Pip pose="rest" height={104} />
+          </View>
           <Button title="Start a workout anyway" variant="secondary" onPress={onStartEmpty} />
         </Card>
       );
@@ -118,10 +161,12 @@ export function TodayCard({
     case 'unplanned':
       return (
         <Card>
-          <Text variant="label" color="textSecondary">
-            Today · {label}
+          <Text variant="eyebrow" color="textSecondary">
+            {eyebrow}
           </Text>
-          <Text variant="title">Nothing planned</Text>
+          <Text variant="title" accessibilityRole="header">
+            Nothing planned
+          </Text>
           <Text color="textSecondary">Plan {label} or just start logging.</Text>
           <Button title={`Plan ${label}`} onPress={onPlan} />
           <Button title="Start empty workout" variant="secondary" onPress={onStartEmpty} />
@@ -131,5 +176,8 @@ export function TodayCard({
 }
 
 const styles = StyleSheet.create({
+  feature: { gap: spacing.md },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  heroText: { flex: 1, gap: spacing.xs },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

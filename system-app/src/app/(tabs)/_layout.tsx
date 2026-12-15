@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 
 import { ErrorFallback } from '@/components/ErrorFallback';
+import { FloatingTabBar } from '@/components/nav/FloatingTabBar';
 import { RewardModal } from '@/features/gamification/components/RewardModal';
 import { usePlanSubscription } from '@/features/plan/usePlanSubscription';
 import { useSessionsSubscription } from '@/features/sessions/useSessionsSubscription';
@@ -35,11 +36,10 @@ export default function TabsLayout() {
   return (
     <>
       <Tabs
+        tabBar={(props) => <FloatingTabBar {...props} />}
         screenOptions={{
           headerShown: false,
-          tabBarActiveTintColor: colors.primary,
-          tabBarInactiveTintColor: colors.textSecondary,
-          tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
+          sceneStyle: { backgroundColor: colors.background },
         }}
       >
         <Tabs.Screen name="index" options={{ title: 'Home' }} />

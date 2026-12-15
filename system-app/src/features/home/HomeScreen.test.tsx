@@ -102,8 +102,7 @@ describe('Home: greeting and level', () => {
   it('greets the user by time of day with their name', async () => {
     seed();
     await render(<HomeScreen />);
-    expect(screen.getByText('Good morning')).toBeTruthy();
-    expect(screen.getByText('jane_doe')).toBeTruthy();
+    expect(screen.getByText('Morning, jane_doe.')).toBeTruthy();
   });
 
   it('shows level 1 with an empty XP bar for a new account', async () => {

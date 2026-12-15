@@ -1,11 +1,11 @@
-import { StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { Button, Card, Text } from '@/components/ui';
 import { formatMuscles } from '@/features/plan/exercises';
 import { SetRow } from '@/features/sessions/components/SetRow';
 import type { LiveExercise } from '@/features/sessions/logic';
 import { MAX_SETS, type SessionSet } from '@/lib/schemas';
-import { spacing } from '@/theme';
+import { compactTouchTarget, minTouchTarget, spacing } from '@/theme';
 
 export interface ExerciseCardProps {
   exercise: LiveExercise;
@@ -14,6 +14,9 @@ export interface ExerciseCardProps {
   onAddSet: () => void;
   onRemoveSet: (index: number) => void;
   onToggleSkip: () => void;
+  /** 1-based place in the workout, for "Exercise 1 of 3". */
+  position?: number;
+  count?: number;
 }
 
 export function ExerciseCard({
@@ -23,6 +26,8 @@ export function ExerciseCard({
   onAddSet,
   onRemoveSet,
   onToggleSkip,
+  position,
+  count,
 }: ExerciseCardProps) {
   const { name, skipped, sets } = exercise;
   const doneCount = sets.filter((s) => s.done).length;
@@ -34,6 +39,11 @@ export function ExerciseCard({
     <Card accessibilityLabel={`${name}${skipped ? ', skipped' : ''}`}>
       <View style={styles.header}>
         <View style={styles.title}>
+          {position && count ? (
+            <Text variant="eyebrow" color="textSecondary">
+              Exercise {position} of {count}
+            </Text>
+          ) : null}
           <Text variant="heading">{name}</Text>
           <Text variant="caption" color="textSecondary">
             {skipped ? 'Skipped' : `Plan ${target}`} {'·'} {formatMuscles(exercise.primaryMuscles)}
@@ -46,6 +56,28 @@ export function ExerciseCard({
         ) : null}
       </View>
 
+      {!skipped ? (
+        <View
+          style={styles.columns}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Text variant="eyebrow" color="textSecondary" style={styles.colSet}>
+            Set
+          </Text>
+          <Text variant="eyebrow" color="textSecondary" style={styles.colField}>
+            kg
+          </Text>
+          <Text variant="eyebrow" color="textSecondary" style={styles.colField}>
+            Reps
+          </Text>
+          <Text variant="eyebrow" color="textSecondary" style={styles.colDone}>
+            Done
+          </Text>
+          <View style={styles.colRemove} />
+        </View>
+      ) : null}
+
       {sets.map((set, index) => (
         <SetRow
           // Sets have no identity of their own; the index is their identity.
@@ -55,7 +87,12 @@ export function ExerciseCard({
           set={set}
           disabled={skipped}
           onChange={(patch) => onChangeSet(index, patch)}
-          onToggleDone={() => onToggleSet(index)}
+          onToggleDone={() => {
+            AccessibilityInfo.announceForAccessibility(
+              `${name} set ${index + 1} ${set.done ? 'not done' : 'done'}`,
+            );
+            onToggleSet(index);
+          }}
           onRemove={sets.length > 1 ? () => onRemoveSet(index) : undefined}
         />
       ))}
@@ -87,6 +124,11 @@ export function ExerciseCard({
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   title: { flex: 1, gap: 2 },
+  columns: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  colSet: { width: 28, textAlign: 'center' },
+  colField: { flex: 1, textAlign: 'center' },
+  colDone: { width: minTouchTarget + spacing.xs, textAlign: 'center' },
+  colRemove: { width: compactTouchTarget },
   actions: { flexDirection: 'row', gap: spacing.sm },
   action: { flex: 1 },
 });
