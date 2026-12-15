@@ -10,6 +10,7 @@ import {
   createSplit,
   parseSplit,
   reportSplit,
+  renameAuthorOnSplits,
   restoreLatestBackup,
   updateSplit,
 } from './api';
@@ -348,5 +349,25 @@ describe('restoreLatestBackup', () => {
   it('throws when there is no backup', async () => {
     mockGetDocs.mockResolvedValue({ docs: [] } as unknown as Awaited<ReturnType<typeof getDocs>>);
     await expect(restoreLatestBackup('u1')).rejects.toBeInstanceOf(SplitError);
+  });
+});
+
+describe('renameAuthorOnSplits', () => {
+  it('shows the new username on every split the user owns', async () => {
+    const batch = fakeBatch();
+    mockGetDocs.mockResolvedValue({
+      docs: [{ ref: { path: 'splits/a' } }, { ref: { path: 'splits/b' } }],
+    } as unknown as Awaited<ReturnType<typeof getDocs>>);
+    (batch as unknown as { update: jest.Mock }).update = jest.fn();
+
+    await renameAuthorOnSplits('u1', 'jane_new');
+
+    const update = (batch as unknown as { update: jest.Mock }).update;
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(update).toHaveBeenCalledWith(
+      { path: 'splits/a' },
+      { authorUsername: 'jane_new', updatedAt: 'SERVER_TS' },
+    );
+    expect(batch.commit).toHaveBeenCalledTimes(1);
   });
 });

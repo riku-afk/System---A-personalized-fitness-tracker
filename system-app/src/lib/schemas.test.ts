@@ -1,5 +1,6 @@
 import {
   birthdaySchema,
+  changePasswordSchema,
   forgotPasswordSchema,
   loginSchema,
   newUserProfileSchema,
@@ -8,8 +9,11 @@ import {
   planDayHeaderSchema,
   planDaySchema,
   planExerciseSchema,
+  profileEditSchema,
   profileSetupSchema,
   registerSchema,
+  reminderTimeSchema,
+  settingsPatchSchema,
   usernameSchema,
 } from './schemas';
 
@@ -223,5 +227,87 @@ describe('planDayHeaderSchema', () => {
     expect(planDayHeaderSchema.safeParse({ title: '', restDay: false }).success).toBe(false);
     expect(planDayHeaderSchema.safeParse({ title: '', restDay: true }).success).toBe(true);
     expect(planDayHeaderSchema.safeParse({ title: 'Arms', restDay: false }).success).toBe(true);
+  });
+});
+
+describe('profileEditSchema', () => {
+  const valid = { username: 'jane_1', sex: 'female', birthday: new Date(1995, 5, 15) };
+
+  it('needs no consent checkbox', () => {
+    expect(profileEditSchema.safeParse(valid).success).toBe(true);
+  });
+
+  it('still enforces the username, sex and age rules', () => {
+    expect(profileEditSchema.safeParse({ ...valid, username: 'Jane!' }).success).toBe(false);
+    expect(profileEditSchema.safeParse({ ...valid, sex: 'other' }).success).toBe(false);
+    expect(profileEditSchema.safeParse({ ...valid, birthday: new Date(2020, 0, 1) }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('reminderTimeSchema', () => {
+  it.each(['00:00', '06:30', '18:00', '23:59'])('accepts %s', (v) => {
+    expect(reminderTimeSchema.safeParse(v).success).toBe(true);
+  });
+
+  it.each(['24:00', '12:60', '6:30', '1830', '', 'noon'])('rejects "%s"', (v) => {
+    expect(reminderTimeSchema.safeParse(v).success).toBe(false);
+  });
+});
+
+describe('settingsPatchSchema', () => {
+  it('accepts any subset of settings', () => {
+    expect(settingsPatchSchema.safeParse({}).success).toBe(true);
+    expect(settingsPatchSchema.safeParse({ theme: 'dark' }).success).toBe(true);
+    expect(
+      settingsPatchSchema.safeParse({ notifications: true, reminderTime: '07:00' }).success,
+    ).toBe(true);
+  });
+
+  it('rejects invalid values', () => {
+    expect(settingsPatchSchema.safeParse({ theme: 'neon' }).success).toBe(false);
+    expect(settingsPatchSchema.safeParse({ notifications: 'yes' }).success).toBe(false);
+  });
+});
+
+describe('changePasswordSchema', () => {
+  const valid = {
+    currentPassword: 'old-pass1',
+    newPassword: 'new-pass2',
+    confirmPassword: 'new-pass2',
+  };
+
+  it('accepts a strong, confirmed, different password', () => {
+    expect(changePasswordSchema.safeParse(valid).success).toBe(true);
+  });
+
+  it('needs the current password', () => {
+    expect(changePasswordSchema.safeParse({ ...valid, currentPassword: '' }).success).toBe(false);
+  });
+
+  it('applies the same strength rules as registration', () => {
+    const result = changePasswordSchema.safeParse({
+      ...valid,
+      newPassword: 'short1',
+      confirmPassword: 'short1',
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('reports a mismatch on the confirmation field', () => {
+    const result = changePasswordSchema.safeParse({ ...valid, confirmPassword: 'different1' });
+    expect(result.success).toBe(false);
+    expect(!result.success && result.error.issues[0].path).toEqual(['confirmPassword']);
+  });
+
+  it('rejects reusing the current password', () => {
+    const result = changePasswordSchema.safeParse({
+      currentPassword: 'same-pass1',
+      newPassword: 'same-pass1',
+      confirmPassword: 'same-pass1',
+    });
+    expect(result.success).toBe(false);
+    expect(!result.success && result.error.issues[0].path).toEqual(['newPassword']);
   });
 });

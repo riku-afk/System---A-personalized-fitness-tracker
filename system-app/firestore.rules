@@ -77,7 +77,12 @@ service cloud.firestore {
         && (request.resource.data.username == resource.data.username
             || ownsUsername(request.resource.data.username))
         && request.resource.data.sex in ['male', 'female']
-        && oldEnough(request.resource.data.birthday);
+        && oldEnough(request.resource.data.birthday)
+        && request.resource.data.settings is map
+        && request.resource.data.settings.theme in ['system', 'light', 'dark']
+        && request.resource.data.settings.notifications is bool
+        && request.resource.data.settings.reminderTime is string
+        && request.resource.data.settings.reminderTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 
       allow delete: if isOwner(uid);
 
@@ -236,11 +241,15 @@ service cloud.firestore {
 
       allow update: if signedIn() && (
         // The author edits their own split. Counters, moderation and
-        // authorship are untouched.
+        // authorship (apart from showing their current username) are untouched.
         (resource.data.authorUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['name', 'description', 'visibility', 'days', 'updatedAt'])
+            .hasOnly(['name', 'description', 'visibility', 'days', 'authorUsername', 'updatedAt'])
           && validContent(request.resource.data)
+          // A renamed author may refresh the name shown on their splits, to their current one.
+          && (request.resource.data.authorUsername == resource.data.authorUsername
+              || request.resource.data.authorUsername
+                == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username)
           && request.resource.data.updatedAt == request.time)
 
         // Anyone else votes: the counters move by exactly the change in their vote doc.

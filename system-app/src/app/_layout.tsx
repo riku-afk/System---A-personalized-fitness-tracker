@@ -56,6 +56,7 @@ export default function RootLayout() {
               <Stack.Screen name="(auth)/profile-setup" />
             </Stack.Protected>
             <Stack.Screen name="privacy" options={{ headerShown: true, title: 'Privacy Policy' }} />
+            <Stack.Screen name="terms" options={{ headerShown: true, title: 'Terms of Service' }} />
           </Stack>
         )}
         <Toast />

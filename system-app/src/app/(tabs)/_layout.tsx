@@ -2,16 +2,30 @@ import { Tabs } from 'expo-router';
 
 import { usePlanSubscription } from '@/features/plan/usePlanSubscription';
 import { useSessionsSubscription } from '@/features/sessions/useSessionsSubscription';
+import { useReminderSync } from '@/features/settings/useReminderSync';
+import { useThemeSync } from '@/features/settings/useThemeSync';
 import { useAuthStore } from '@/store/auth';
+import { usePlanStore } from '@/store/plan';
 
 import { useTheme } from '@/theme';
 
-/** Tabs grow with each milestone (Workouts M2, Splits M5). */
+/** Home, Workouts, Splits and Settings. Also keeps the theme and reminders in step with the profile. */
 export default function TabsLayout() {
   const { colors } = useTheme();
   const uid = useAuthStore((s) => s.user?.uid);
   usePlanSubscription(uid);
   useSessionsSubscription(uid);
+
+  const settings = useAuthStore((s) => s.profile?.settings);
+  const plan = usePlanStore((s) => s.plan);
+  const planLoaded = usePlanStore((s) => s.loaded);
+  useThemeSync(settings?.theme);
+  useReminderSync({
+    enabled: settings?.notifications,
+    time: settings?.reminderTime,
+    plan,
+    planLoaded,
+  });
 
   return (
     <Tabs

@@ -68,4 +68,18 @@ describe('deriveAuthStatus (auth gate)', () => {
   it('reports profile load errors', () => {
     expect(deriveAuthStatus({ ...base, user, error: 'offline' })).toBe('error');
   });
+
+  it('stays in the app while the account is being deleted, even though the profile is gone', () => {
+    const deleting = { ...base, user, profile: null, profileLoaded: true, deletingAccount: true };
+    expect(deriveAuthStatus(deleting)).toBe('ready');
+  });
+
+  it('goes back to normal once deletion is over', () => {
+    const done = { ...base, user, profile: null, profileLoaded: true, deletingAccount: false };
+    expect(deriveAuthStatus(done)).toBe('needsProfile');
+  });
+
+  it('signs out when the account itself is gone, deletion flag or not', () => {
+    expect(deriveAuthStatus({ ...base, user: null, deletingAccount: true })).toBe('signedOut');
+  });
 });

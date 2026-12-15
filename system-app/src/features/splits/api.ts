@@ -30,6 +30,7 @@ import {
   type VoteValue,
 } from '@/features/splits/logic';
 import { DAY_KEYS, type DayKey } from '@/lib/dates';
+import { deleteAllDocs } from '@/lib/deleteAll';
 import { db } from '@/lib/firebase';
 import { newId } from '@/lib/ids';
 import {
@@ -328,5 +329,24 @@ function writeWeek(
     const day = week[key];
     if (day) batch.set(planDocRef(uid, key), { ...planDayData(day), updatedAt: serverTimestamp() });
     else batch.delete(planDocRef(uid, key));
+  }
+}
+
+// ---- Account changes -------------------------------------------------------------
+
+/** Removes every split the user published or kept private. Votes and reports on them are left behind. */
+export async function deleteMySplits(uid: string): Promise<void> {
+  await deleteAllDocs(query(splitsCollection(), where('authorUid', '==', uid)));
+}
+
+/** After a rename: shows the new username on the user's splits. */
+export async function renameAuthorOnSplits(uid: string, username: string): Promise<void> {
+  const mine = await getDocs(query(splitsCollection(), where('authorUid', '==', uid)));
+  for (let i = 0; i < mine.docs.length; i += 400) {
+    const batch = writeBatch(db);
+    for (const document of mine.docs.slice(i, i + 400)) {
+      batch.update(document.ref, { authorUsername: username, updatedAt: serverTimestamp() });
+    }
+    await batch.commit();
   }
 }

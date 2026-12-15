@@ -1,11 +1,15 @@
 import {
   createUserWithEmailAndPassword,
+  deleteUser,
+  EmailAuthProvider,
   GoogleAuthProvider,
   onAuthStateChanged,
+  reauthenticateWithCredential,
   sendPasswordResetEmail,
   signInWithCredential,
   signInWithEmailAndPassword,
   signOut,
+  updatePassword,
   type User,
 } from '@firebase/auth';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
@@ -176,4 +180,51 @@ export async function signOutUser(): Promise<void> {
 
 export function getCurrentUser(): User | null {
   return auth.currentUser;
+}
+
+/** Whether the account signs in with an email and password (as opposed to Google only). */
+export function hasPasswordLogin(user: User | null): boolean {
+  return !!user?.providerData.some((p) => p.providerId === 'password');
+}
+
+const WRONG_PASSWORD_CODES = ['auth/wrong-password', 'auth/invalid-credential'];
+
+function isWrongPassword(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && WRONG_PASSWORD_CODES.includes(code);
+}
+
+/** Proves the current user knows their password. Required before sensitive changes. */
+export async function reauthenticateWithPassword(user: User, password: string): Promise<void> {
+  if (!user.email) throw new AppAuthError('missing-email');
+  try {
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+  } catch (error) {
+    throw isWrongPassword(error) ? new AppAuthError('wrong-password') : error;
+  }
+}
+
+/** Same, for accounts that signed in with Google: asks Google again. */
+export async function reauthenticateWithGoogle(user: User): Promise<void> {
+  if (!googleClientIds.web) throw new AppAuthError('google-not-configured');
+  GoogleSignin.configure({ webClientId: googleClientIds.web });
+  await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+  const response = await GoogleSignin.signIn();
+  if (response.type !== 'success') throw new AppAuthError('google-cancelled');
+  const idToken = response.data.idToken;
+  if (!idToken) throw new AppAuthError('google-no-token');
+  await reauthenticateWithCredential(user, GoogleAuthProvider.credential(idToken));
+}
+
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !hasPasswordLogin(user)) throw new AppAuthError('no-password-login');
+  await reauthenticateWithPassword(user, currentPassword);
+  await updatePassword(user, newPassword);
+}
+
+/** Deletes the Auth account. The caller must have removed the user's data and re-authenticated. */
+export async function deleteAuthAccount(): Promise<void> {
+  const user = auth.currentUser;
+  if (user) await deleteUser(user);
 }

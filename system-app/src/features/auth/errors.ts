@@ -3,7 +3,10 @@ export type AppAuthErrorCode =
   | 'invalid-credentials'
   | 'google-not-configured'
   | 'google-no-token'
-  | 'missing-email';
+  | 'missing-email'
+  | 'wrong-password'
+  | 'google-cancelled'
+  | 'no-password-login';
 
 /** Errors the auth API raises itself (as opposed to Firebase's own). */
 export class AppAuthError extends Error {
@@ -23,6 +26,9 @@ const MESSAGES: Record<string, string> = {
   'google-not-configured': 'Google sign-in is not configured for this build.',
   'google-no-token': 'Google did not return a sign-in token. Please try again.',
   'missing-email': 'Your account has no email address, so it cannot be used here.',
+  'wrong-password': 'Your current password is incorrect.',
+  'google-cancelled': 'Google sign-in was cancelled.',
+  'no-password-login': 'This account signs in with Google, so it has no password to change.',
   // Firebase Auth
   'auth/invalid-credential': 'Incorrect username/email or password.',
   'auth/wrong-password': 'Incorrect username/email or password.',

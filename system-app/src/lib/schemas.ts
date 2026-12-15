@@ -274,3 +274,39 @@ export const planBackupContentSchema = z.object({
   }),
 });
 export type PlanBackupContent = z.infer<typeof planBackupContentSchema>;
+
+// ---- Settings (users/{uid}.settings, profile edit, password) ------------------
+
+/** Profile fields the user can change later (everything except the consent). */
+export const profileEditSchema = profileSetupSchema.omit({ acceptedTerms: true });
+export type ProfileEditValues = z.infer<typeof profileEditSchema>;
+
+export const themePreferenceSchema = z.enum(['system', 'light', 'dark']);
+
+/** `HH:mm`, 24-hour. The Firestore rules check the same pattern. */
+export const reminderTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:mm');
+
+export const settingsPatchSchema = z
+  .object({
+    theme: themePreferenceSchema,
+    notifications: z.boolean(),
+    reminderTime: reminderTimeSchema,
+  })
+  .partial();
+export type SettingsPatch = z.infer<typeof settingsPatchSchema>;
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Enter your current password'),
+    newPassword: passwordSchema,
+    confirmPassword: z.string().min(1, 'Confirm your new password'),
+  })
+  .refine((v) => v.newPassword === v.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Passwords do not match',
+  })
+  .refine((v) => v.newPassword !== v.currentPassword, {
+    path: ['newPassword'],
+    message: 'Choose a password you have not used just now',
+  });
+export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;

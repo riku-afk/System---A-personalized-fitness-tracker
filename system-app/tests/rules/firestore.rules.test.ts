@@ -277,6 +277,41 @@ describe('users', () => {
       await assertSucceeds(batch.commit());
     });
 
+    it('lets the owner rename, releasing the old username in the same batch', async () => {
+      const db = asUser(ALICE);
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'usernames', 'alice2'), { uid: ALICE.uid, email: ALICE.email });
+      batch.delete(doc(db, 'usernames', 'alice'));
+      batch.update(doc(db, 'users', 'alice'), { username: 'alice2', sex: 'male' });
+      await assertSucceeds(batch.commit());
+      // The old name is free for someone else now.
+      await assertSucceeds(
+        setDoc(doc(asUser(BOB), 'usernames', 'alice'), { uid: BOB.uid, email: BOB.email }),
+      );
+    });
+
+    it('does not let anyone release a username they do not own', async () => {
+      await assertFails(deleteDoc(doc(asUser(BOB), 'usernames', 'alice')));
+    });
+
+    it('lets the owner change theme, reminder and notifications', async () => {
+      const ref = doc(asUser(ALICE), 'users', 'alice');
+      await assertSucceeds(updateDoc(ref, { 'settings.theme': 'light' }));
+      await assertSucceeds(updateDoc(ref, { 'settings.notifications': true }));
+      await assertSucceeds(updateDoc(ref, { 'settings.reminderTime': '06:30' }));
+    });
+
+    it.each([
+      ['an unknown theme', { 'settings.theme': 'neon' }],
+      ['notifications that are not a boolean', { 'settings.notifications': 'yes' }],
+      ['a reminder time that is not HH:mm', { 'settings.reminderTime': '6pm' }],
+      ['a reminder hour of 24', { 'settings.reminderTime': '24:00' }],
+      ['a reminder minute of 60', { 'settings.reminderTime': '10:60' }],
+      ['settings that are not a map', { settings: 'dark' }],
+    ])('rejects %s', async (_label, over) => {
+      await assertFails(updateDoc(doc(asUser(ALICE), 'users', 'alice'), over));
+    });
+
     it('can be deleted only by its owner', async () => {
       await assertFails(deleteDoc(doc(asUser(BOB), 'users', 'alice')));
       await assertSucceeds(deleteDoc(doc(asUser(ALICE), 'users', 'alice')));
@@ -620,6 +655,25 @@ describe('splits', () => {
     ])('does not let the author %s', async (_label, over) => {
       await assertFails(
         updateDoc(splitRef(asUser(ALICE), 's1'), { ...over, updatedAt: serverTimestamp() }),
+      );
+    });
+
+    it('lets a renamed author refresh the name on their split to their current one', async () => {
+      await seed((db) => updateDoc(doc(db, 'users', 'alice'), { username: 'alice_new' }));
+      await assertSucceeds(
+        updateDoc(splitRef(asUser(ALICE), 's1'), {
+          authorUsername: 'alice_new',
+          updatedAt: serverTimestamp(),
+        }),
+      );
+    });
+
+    it('does not let the author show a username that is not theirs', async () => {
+      await assertFails(
+        updateDoc(splitRef(asUser(ALICE), 's1'), {
+          authorUsername: 'bob_b',
+          updatedAt: serverTimestamp(),
+        }),
       );
     });
 

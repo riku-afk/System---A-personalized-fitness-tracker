@@ -19,7 +19,7 @@ const SECTIONS: { title: string; body: string }[] = [
   },
   {
     title: 'Your rights',
-    body: 'Under the Philippine Data Privacy Act (RA 10173) you can access, correct, export and delete your data. Account deletion removes your profile and its data.',
+    body: 'Under the Philippine Data Privacy Act (RA 10173) you can access, correct, export and delete your data. Deleting your account in Settings removes your profile, plan, workout history, plan backups and username, and you can choose to remove the splits you published too. Votes and reports you made on splits by other users are anonymous and may remain.',
   },
   {
     title: 'Where it is stored',

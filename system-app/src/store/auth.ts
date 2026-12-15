@@ -12,6 +12,8 @@ interface AuthState {
   profileLoaded: boolean;
   /** Email registration is in flight (account created, profile not yet written). */
   registering: boolean;
+  /** Account deletion is in flight: the profile vanishes mid-way, which must not bounce the user to setup. */
+  deletingAccount: boolean;
   /** Set when the profile could not be loaded. */
   error: string | null;
   /** Bumped to re-run the auth/profile subscriptions after a load error. */
@@ -19,6 +21,7 @@ interface AuthState {
   setUser: (user: User | null) => void;
   setProfile: (profile: UserProfile | null) => void;
   setRegistering: (registering: boolean) => void;
+  setDeletingAccount: (deleting: boolean) => void;
   setError: (error: string | null) => void;
   retry: () => void;
 }
@@ -29,12 +32,14 @@ export const useAuthStore = create<AuthState>((set) => ({
   profile: null,
   profileLoaded: false,
   registering: false,
+  deletingAccount: false,
   error: null,
   attempt: 0,
   setUser: (user) =>
     set({ initialized: true, user, profile: null, profileLoaded: false, error: null }),
   setProfile: (profile) => set({ profile, profileLoaded: true, error: null }),
   setRegistering: (registering) => set({ registering }),
+  setDeletingAccount: (deletingAccount) => set({ deletingAccount }),
   setError: (error) => set({ error }),
   retry: () => set((s) => ({ error: null, profileLoaded: false, attempt: s.attempt + 1 })),
 }));
@@ -42,7 +47,7 @@ export const useAuthStore = create<AuthState>((set) => ({
 type StatusInput = Pick<
   AuthState,
   'initialized' | 'user' | 'profile' | 'profileLoaded' | 'registering' | 'error'
->;
+> & { deletingAccount?: boolean };
 
 /**
  * Where the auth gate should send the user:
@@ -53,6 +58,8 @@ export function deriveAuthStatus(s: StatusInput): AuthStatus {
   if (!s.initialized) return 'loading';
   if (!s.user) return 'signedOut';
   if (s.profile?.profileComplete) return 'ready';
+  // Mid-deletion the profile is already gone; stay put until the account itself is.
+  if (s.deletingAccount) return 'ready';
   if (s.registering) return 'signedOut';
   if (s.error) return 'error';
   if (!s.profileLoaded) return 'loading';
@@ -66,5 +73,14 @@ export function useAuthStatus(): AuthStatus {
   const profileLoaded = useAuthStore((s) => s.profileLoaded);
   const registering = useAuthStore((s) => s.registering);
   const error = useAuthStore((s) => s.error);
-  return deriveAuthStatus({ initialized, user, profile, profileLoaded, registering, error });
+  const deletingAccount = useAuthStore((s) => s.deletingAccount);
+  return deriveAuthStatus({
+    initialized,
+    user,
+    profile,
+    profileLoaded,
+    registering,
+    error,
+    deletingAccount,
+  });
 }
