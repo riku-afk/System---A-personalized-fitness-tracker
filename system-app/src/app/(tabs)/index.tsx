@@ -2,6 +2,7 @@ import { format } from 'date-fns';
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { DataCard, Segments } from '@/components/ui/DataCard';
 import { Pip } from '@/components/Pip';
 import { Button, Card, Screen, ScreenHeader, Text } from '@/components/ui';
 import { QuestsCard } from '@/features/gamification/components/QuestsCard';
@@ -9,7 +10,7 @@ import { XpBar } from '@/features/gamification/components/XpBar';
 import { levelProgress } from '@/features/gamification/levels';
 import { dailyQuest, weeklyQuests } from '@/features/gamification/quests';
 import { MuscleCoverageCard } from '@/features/home/components/MuscleCoverageCard';
-import { TodayCard } from '@/features/home/components/TodayCard';
+import { TodayCard, TodayPanel } from '@/features/home/components/TodayCard';
 import { WeeklyVolumeChart } from '@/features/home/components/WeeklyVolumeChart';
 import { deriveToday } from '@/features/home/today';
 import { hasAnyTraining } from '@/features/plan/anatomy';
@@ -29,7 +30,7 @@ import { useNow } from '@/lib/useNow';
 import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
 import { useSessionsStore } from '@/store/sessions';
-import { spacing } from '@/theme';
+import { featurePanel, spacing } from '@/theme';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -73,23 +74,27 @@ export default function HomeScreen() {
       </Card>
 
       {isNewUser ? (
-        <Card>
+        <TodayPanel>
           <View style={styles.welcome}>
             <View style={styles.welcomeText}>
-              <Text variant="title" accessibilityRole="header">
+              <Text variant="eyebrow" style={{ color: featurePanel.textSecondary }}>
+                Your first workout
+              </Text>
+              <Text variant="title" style={{ color: featurePanel.text }} accessibilityRole="header">
                 Welcome to System
               </Text>
-              <Text color="textSecondary">Build your week, then log each workout to level up.</Text>
+              <Text style={{ color: featurePanel.textSecondary }}>
+                Plan your training days, then log sets to earn XP.
+              </Text>
             </View>
             <Pip pose="ready" height={104} />
           </View>
-          <View style={styles.steps}>
-            <Text>1. Plan your training days in Workouts.</Text>
-            <Text>2. Start a workout and tick off each set.</Text>
-            <Text>3. Come back here to see your week take shape.</Text>
-          </View>
-          <Button title="Plan your week" onPress={() => router.push(WORKOUTS_HREF)} />
-        </Card>
+          <Button
+            title="Plan your week"
+            variant="inverse"
+            onPress={() => router.push(WORKOUTS_HREF)}
+          />
+        </TodayPanel>
       ) : (
         <TodayCard
           state={todayState}
@@ -108,22 +113,51 @@ export default function HomeScreen() {
         <Text variant="heading" accessibilityRole="header">
           This week
         </Text>
+        <DataCard style={styles.volumeCard}>
+          <View
+            style={styles.volumeValue}
+            accessible
+            accessibilityLabel={`Volume: ${formatVolume(stats.volume)}`}
+          >
+            <Text variant="eyebrow" color="textSecondary">
+              Weekly volume
+            </Text>
+            <Text variant="display">{formatVolume(stats.volume)}</Text>
+          </View>
+          <View style={styles.plot}>
+            <WeeklyVolumeChart volumeByDay={stats.volumeByDay} today={today} />
+          </View>
+        </DataCard>
+        {stats.workouts === 0 && (
+          <Text color="textSecondary">No workouts logged yet this week.</Text>
+        )}
         <View style={styles.grid}>
           <StatTile
             label="Workouts"
-            // "0 / 0" reads oddly when nothing is planned yet, so show just the count.
-            value={
-              stats.planned > 0 ? `${stats.workouts} / ${stats.planned}` : String(stats.workouts)
-            }
+            value={stats.planned ? `${stats.workouts} / ${stats.planned}` : String(stats.workouts)}
             style={styles.tile}
-          />
-          <StatTile label="Volume" value={formatVolume(stats.volume)} style={styles.tile} />
-          <StatTile label="Sets" value={String(stats.sets)} style={styles.tile} />
-          <StatTile
-            label="Time trained"
-            value={formatDuration(stats.seconds)}
-            style={styles.tile}
-          />
+          >
+            <Segments
+              filled={Array.from({ length: stats.planned }, (_, i) => i < stats.workouts)}
+            />
+          </StatTile>
+          <StatTile label="Sets" value={String(stats.sets)} style={styles.tile}>
+            <Text variant="caption" color="textSecondary">
+              Across {stats.workouts} {stats.workouts === 1 ? 'workout' : 'workouts'}
+            </Text>
+          </StatTile>
+        </View>
+        <View
+          style={styles.duration}
+          accessible
+          accessibilityLabel={`Time trained: ${formatDuration(stats.seconds)}`}
+        >
+          <Text variant="caption" color="textSecondary">
+            Time trained
+          </Text>
+          <Text variant="label">{formatDuration(stats.seconds)}</Text>
+        </View>
+        <View style={styles.grid}>
           <StatTile
             label="Streak"
             value={`${streak.current} ${streak.current === 1 ? 'day' : 'days'}`}
@@ -136,16 +170,6 @@ export default function HomeScreen() {
           />
         </View>
       </View>
-
-      <Card>
-        <Text variant="heading" accessibilityRole="header">
-          Volume by day
-        </Text>
-        {stats.volume === 0 ? (
-          <Text color="textSecondary">No workouts logged yet this week.</Text>
-        ) : null}
-        <WeeklyVolumeChart volumeByDay={stats.volumeByDay} today={today} />
-      </Card>
 
       <MuscleCoverageCard sex={profile?.sex ?? 'male'} counts={muscleCounts} />
 
@@ -161,7 +185,15 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  steps: { gap: spacing.xs },
+  volumeCard: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
+  volumeValue: { flexGrow: 1, flexBasis: 130 },
+  plot: { flexGrow: 1, flexBasis: 100 },
+  duration: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+  },
   welcome: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   welcomeText: { flex: 1, gap: spacing.xs },
   week: { gap: spacing.md },

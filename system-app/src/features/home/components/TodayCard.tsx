@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 
 import { Pip } from '@/components/Pip';
 import { Button, Card, Chip, Skeleton, Text } from '@/components/ui';
@@ -17,6 +19,35 @@ export interface TodayCardProps {
   onResume: () => void;
   onPlan: () => void;
   onViewSession: (id: string) => void;
+}
+
+export function TodayPanel({ children }: { children: ReactNode }) {
+  return (
+    <Card feature style={styles.feature}>
+      <View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={styles.rings}
+      >
+        <Svg width={270} height={270} accessible={false}>
+          {[17, 43, 69, 95, 121].map((r) => (
+            <Circle
+              key={r}
+              cx={135}
+              cy={135}
+              r={r}
+              fill="none"
+              stroke={featurePanel.textSecondary}
+              strokeOpacity={0.12}
+              strokeWidth={2}
+            />
+          ))}
+        </Svg>
+      </View>
+      {children}
+    </Card>
+  );
 }
 
 /** Text on the lime panel. */
@@ -70,7 +101,7 @@ export function TodayCard({
 
     case 'active':
       return (
-        <Card feature style={styles.feature}>
+        <TodayPanel>
           <View style={styles.hero}>
             <View style={styles.heroText}>
               <OnFeature variant="eyebrow" secondary>
@@ -82,7 +113,7 @@ export function TodayCard({
             <Pip pose="ready" height={112} />
           </View>
           <Button title="Resume workout" variant="inverse" onPress={onResume} />
-        </Card>
+        </TodayPanel>
       );
 
     case 'done': {
@@ -114,7 +145,7 @@ export function TodayCard({
       const sets = day.exercises.reduce((sum, e) => sum + e.sets, 0);
       const muscles = [...new Set(day.exercises.flatMap((e) => e.primaryMuscles))] as MuscleId[];
       return (
-        <Card feature style={styles.feature}>
+        <TodayPanel>
           <View style={styles.hero}>
             <View style={styles.heroText}>
               <OnFeature variant="eyebrow" secondary>
@@ -135,7 +166,7 @@ export function TodayCard({
             {muscles.length > 4 ? <Chip label={`+${muscles.length - 4}`} /> : null}
           </View>
           <Button title="Start workout" variant="inverse" onPress={onStart} />
-        </Card>
+        </TodayPanel>
       );
     }
 
@@ -176,7 +207,8 @@ export function TodayCard({
 }
 
 const styles = StyleSheet.create({
-  feature: { gap: spacing.md },
+  feature: { gap: spacing.md, overflow: 'hidden' },
+  rings: { position: 'absolute', right: -70, top: -95 },
   hero: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   heroText: { flex: 1, gap: spacing.xs },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

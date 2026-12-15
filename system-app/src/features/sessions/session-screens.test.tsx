@@ -137,7 +137,8 @@ describe('workout session screen', () => {
     await fireEvent.press(await screen.findByRole('checkbox', { name: 'Bench Press set 1 done' }));
 
     // 50 kg x 8 reps
-    expect(screen.getByText(/1 set · 400 kg/)).toBeTruthy();
+    expect(screen.getByLabelText('Sets: 1')).toBeTruthy();
+    expect(screen.getByLabelText('Volume: 400 kg')).toBeTruthy();
     expect(screen.getByText('Rest timer')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Finish workout' })).not.toBeDisabled();
 

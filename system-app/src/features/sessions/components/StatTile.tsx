@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Text } from '@/components/ui';
@@ -8,7 +9,9 @@ export function StatTile({
   label,
   value,
   style,
+  children,
 }: {
+  children?: ReactNode;
   label: string;
   value: string;
   style?: StyleProp<ViewStyle>;
@@ -26,6 +29,7 @@ export function StatTile({
       <Text variant="title" style={styles.value}>
         {value}
       </Text>
+      {children}
     </View>
   );
 }

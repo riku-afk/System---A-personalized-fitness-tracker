@@ -1,7 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui';
-import { compactNumber } from '@/features/sessions/stats';
 import { DAY_KEYS, DAY_LABELS, type DayKey } from '@/lib/dates';
 import { radius, spacing, useTheme } from '@/theme';
 
@@ -12,8 +11,8 @@ export interface WeeklyVolumeChartProps {
   today: DayKey;
 }
 
-const BAR_AREA = 96;
-const MIN_BAR = 6;
+const BAR_AREA = 45;
+const MIN_BAR = 2;
 
 /**
  * Seven bars, one per day. Plain Views rather than a chart library: it is only
@@ -34,16 +33,21 @@ export function WeeklyVolumeChart({ volumeByDay, today }: WeeklyVolumeChartProps
       accessibilityLabel={`Volume lifted per day this week: ${summary}`}
       style={styles.chart}
     >
+      <View style={styles.rules} pointerEvents="none">
+        {[0, 1, 2].map((i) => (
+          <View
+            key={i}
+            style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border }}
+          />
+        ))}
+      </View>
       {DAY_KEYS.map((key) => {
         const value = volumeByDay[key];
         const isToday = key === today;
-        const height = value > 0 ? Math.max(MIN_BAR, (value / max) * BAR_AREA) : 3;
+        const height = value > 0 ? Math.max(MIN_BAR, (value / max) * BAR_AREA) : 0;
 
         return (
           <View key={key} style={styles.column}>
-            <Text variant="caption" color="textSecondary" numberOfLines={1}>
-              {value > 0 ? compactNumber(value) : ''}
-            </Text>
             <View style={styles.barArea}>
               <View
                 style={[
@@ -61,7 +65,7 @@ export function WeeklyVolumeChart({ volumeByDay, today }: WeeklyVolumeChartProps
               color={isToday ? 'primary' : 'textSecondary'}
               style={isToday && styles.todayLabel}
             >
-              {DAY_LABELS[key].short}
+              {DAY_LABELS[key].short[0]}
             </Text>
           </View>
         );
@@ -71,7 +75,15 @@ export function WeeklyVolumeChart({ volumeByDay, today }: WeeklyVolumeChartProps
 }
 
 const styles = StyleSheet.create({
-  chart: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-end' },
+  chart: { flexDirection: 'row', gap: spacing.xs, alignItems: 'flex-end' },
+  rules: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: BAR_AREA,
+    justifyContent: 'space-between',
+  },
   column: { flex: 1, minWidth: 0, alignItems: 'center', gap: spacing.xs },
   barArea: { height: BAR_AREA, width: '100%', justifyContent: 'flex-end', alignItems: 'center' },
   bar: { width: '70%', maxWidth: 28, borderRadius: radius.sm },

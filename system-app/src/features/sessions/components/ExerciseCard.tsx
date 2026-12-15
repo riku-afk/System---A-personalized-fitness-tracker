@@ -1,5 +1,6 @@
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
+import { Segments } from '@/components/ui/DataCard';
 import { Button, Card, Text } from '@/components/ui';
 import { formatMuscles } from '@/features/plan/exercises';
 import { SetRow } from '@/features/sessions/components/SetRow';
@@ -56,6 +57,7 @@ export function ExerciseCard({
         ) : null}
       </View>
 
+      {!skipped && <Segments filled={sets.map((set) => set.done)} />}
       {!skipped ? (
         <View
           style={styles.columns}

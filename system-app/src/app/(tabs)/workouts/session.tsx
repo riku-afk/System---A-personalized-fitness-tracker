@@ -11,6 +11,7 @@ import {
   ScreenHeader,
   Text,
 } from '@/components/ui';
+import { MetricStrip } from '@/components/ui/DataCard';
 import { ExerciseEditorModal } from '@/features/plan/components/ExerciseEditorModal';
 import { ExercisePickerModal } from '@/features/plan/components/ExercisePickerModal';
 import { blankExercise, exerciseFromLibrary } from '@/features/plan/exercises';
@@ -41,7 +42,7 @@ import { useAuthStore } from '@/store/auth';
 import { useRewardStore } from '@/store/reward';
 import { selectActiveSession, useSessionHydrated, useSessionStore } from '@/store/session';
 import { useSessionsStore } from '@/store/sessions';
-import { radius, spacing, useTheme } from '@/theme';
+import { spacing } from '@/theme';
 
 type Dialog = 'finish' | 'discard' | null;
 
@@ -53,7 +54,6 @@ export default function WorkoutSessionScreen() {
   const update = useSessionStore((s) => s.update);
   const clear = useSessionStore((s) => s.clear);
   const now = useNow();
-  const { colors } = useTheme();
 
   const [dialog, setDialog] = useState<Dialog>(null);
   const [saving, setSaving] = useState(false);
@@ -144,22 +144,13 @@ export default function WorkoutSessionScreen() {
 
       <View style={styles.header}>
         <ScreenHeader eyebrow="Workout in progress" title={session.title} />
-        <View style={styles.metaRow}>
-          <View
-            accessible
-            accessibilityLabel={`${formatClock(elapsed)} elapsed`}
-            style={[styles.pill, { backgroundColor: colors.surfaceAlt }]}
-          >
-            <Text variant="label">{formatClock(elapsed)} elapsed</Text>
-          </View>
-          <Text
-            color="textSecondary"
-            accessibilityLabel={`${totals.totalSets} sets, ${formatVolume(totals.totalVolume)}`}
-          >
-            {totals.totalSets} {totals.totalSets === 1 ? 'set' : 'sets'} {'·'}{' '}
-            {formatVolume(totals.totalVolume)}
-          </Text>
-        </View>
+        <MetricStrip
+          items={[
+            { label: 'Elapsed', value: formatClock(elapsed) },
+            { label: 'Sets', value: String(totals.totalSets) },
+            { label: 'Volume', value: formatVolume(totals.totalVolume) },
+          ]}
+        />
       </View>
 
       <ScrollView
@@ -263,7 +254,5 @@ export default function WorkoutSessionScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   header: { gap: spacing.sm },
-  metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.md },
-  pill: { borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
   list: { gap: spacing.md, paddingBottom: spacing.md },
 });

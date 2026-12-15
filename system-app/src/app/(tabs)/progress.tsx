@@ -1,23 +1,23 @@
 import { useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import Svg, { Circle } from 'react-native-svg';
+import { DataCard, MetricStrip } from '@/components/ui/DataCard';
 import { Pip } from '@/components/Pip';
 import { Card, Pagination, Screen, ScreenHeader, Text, type ViewHandle } from '@/components/ui';
 import { AchievementGlyph } from '@/features/gamification/components/AchievementGlyph';
 import { ACHIEVEMENTS, achievementProgress } from '@/features/gamification/achievements';
 import { ProgressBar } from '@/features/gamification/components/ProgressBar';
 import { QuestRow } from '@/features/gamification/components/QuestRow';
-import { XpBar } from '@/features/gamification/components/XpBar';
 import { levelProgress } from '@/features/gamification/levels';
 import { dailyQuest, weeklyQuests } from '@/features/gamification/quests';
 import { characterStats, EMPTY_TOTALS } from '@/features/gamification/totals';
-import { StatTile } from '@/features/sessions/components/StatTile';
 import { useNow } from '@/lib/useNow';
 import { usePagination } from '@/lib/usePagination';
 import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
 import { useSessionsStore } from '@/store/sessions';
-import { featurePanel, spacing } from '@/theme';
+import { spacing, useTheme } from '@/theme';
 
 const BADGES_PER_PAGE = 6;
 
@@ -30,6 +30,7 @@ const earnedOn = (iso: string) => {
 
 /** Level, character stats, quests and badges. */
 export default function ProgressScreen() {
+  const { colors } = useTheme();
   const profile = useAuthStore((s) => s.profile);
   const plan = usePlanStore((s) => s.plan);
   const sessions = useSessionsStore((s) => s.sessions);
@@ -53,35 +54,66 @@ export default function ProgressScreen() {
     <Screen>
       <ScreenHeader eyebrow="Training record" title="Progress" />
 
-      <Card feature>
+      <DataCard>
         <View style={styles.hero}>
-          <View style={styles.heroText}>
-            <Text variant="eyebrow" style={{ color: featurePanel.textSecondary }}>
-              Current level
-            </Text>
-            <Text variant="display" style={{ color: featurePanel.text }} accessibilityRole="header">
-              Level {progress.level}
-            </Text>
-            <Text style={{ color: featurePanel.textSecondary }}>
-              {progress.xpForNext - progress.xpIntoLevel} XP to Level {progress.level + 1}
+          <View
+            style={styles.ring}
+            accessible
+            accessibilityRole="progressbar"
+            accessibilityLabel={`Level ${progress.level} progress`}
+            accessibilityValue={{
+              min: 0,
+              max: progress.xpForNext,
+              now: Math.min(progress.xpForNext, progress.xpIntoLevel),
+            }}
+          >
+            <Svg width={66} height={66} style={StyleSheet.absoluteFill} accessible={false}>
+              <Circle cx={33} cy={33} r={30} strokeWidth={6} fill="none" stroke={colors.border} />
+              <Circle
+                cx={33}
+                cy={33}
+                r={30}
+                strokeWidth={6}
+                fill="none"
+                stroke={colors.primary}
+                strokeDasharray={[60 * Math.PI, 60 * Math.PI]}
+                strokeDashoffset={60 * Math.PI * (1 - Math.min(1, progress.fraction))}
+                transform="rotate(-90 33 33)"
+              />
+            </Svg>
+            <Text variant="title" adjustsFontSizeToFit numberOfLines={1}>
+              {progress.level}
             </Text>
           </View>
-          <Pip pose="celebrate" height={112} />
+          <View style={styles.heroText}>
+            <Text variant="eyebrow" color="textSecondary">
+              Current level
+            </Text>
+            <Text variant="title" accessibilityRole="header">
+              Level {progress.level}
+            </Text>
+            <Text color="textSecondary">
+              {progress.xpIntoLevel} / {progress.xpForNext} XP
+            </Text>
+          </View>
+          <Pip pose="celebrate" height={76} />
         </View>
-      </Card>
-
-      <Card>
-        <XpBar progress={progress} />
+      </DataCard>
+      <View style={styles.levelMeta}>
+        <Text variant="caption" color="textSecondary">
+          {progress.xpForNext - progress.xpIntoLevel} XP to Level {progress.level + 1}
+        </Text>
         <Text variant="caption" color="textSecondary">
           {xp} XP in total
         </Text>
-      </Card>
-
-      <View style={styles.grid}>
-        <StatTile label="Strength" value={String(stats.str)} style={styles.stat} />
-        <StatTile label="Endurance" value={String(stats.end)} style={styles.stat} />
-        <StatTile label="Consistency" value={String(stats.con)} style={styles.stat} />
       </View>
+      <MetricStrip
+        items={[
+          { label: 'Strength', value: String(stats.str) },
+          { label: 'Endurance', value: String(stats.end) },
+          { label: 'Consistency', value: String(stats.con) },
+        ]}
+      />
       <Text variant="caption" color="textSecondary">
         Strength (STR) grows with the weight you lift, endurance (END) with sets and time trained,
         consistency (CON) with your streak and how often you show up.
@@ -175,10 +207,15 @@ export default function ProgressScreen() {
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  stat: { flex: 1, flexBasis: 96, minWidth: 96 },
-  hero: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  heroText: { flex: 1, gap: spacing.xs },
+  ring: { width: 66, height: 66, alignItems: 'center', justifyContent: 'center' },
+  levelMeta: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  hero: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md },
+  heroText: { flexGrow: 1, flexBasis: 86, gap: spacing.xs },
   badge: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   badgeBody: { flex: 1, minWidth: 0, gap: spacing.xs },
   badgeTop: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
