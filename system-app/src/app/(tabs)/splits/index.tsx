@@ -1,0 +1,247 @@
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { Button, Card, Chip, ConfirmDialog, Screen, SegmentedControl, Text } from '@/components/ui';
+import { authErrorMessage } from '@/features/auth/errors';
+import {
+  castVote,
+  fetchCommunitySplits,
+  fetchLatestBackup,
+  fetchMySplits,
+  restoreLatestBackup,
+  type PlanBackup,
+} from '@/features/splits/api';
+import { SplitCard } from '@/features/splits/components/SplitCard';
+import { sortSplits, voteOf, type Split, type SplitSort } from '@/features/splits/logic';
+import { PRESETS, presetDays } from '@/features/splits/presets';
+import { useSplitList } from '@/features/splits/useSplitList';
+import { SPLIT_EDIT_HREF, splitHref } from '@/lib/routes';
+import { showError, showSuccess } from '@/lib/toast';
+import { useAuthStore } from '@/store/auth';
+import { useSplitDraft } from '@/store/splitDraft';
+import { useVotesStore } from '@/store/votes';
+import { spacing } from '@/theme';
+
+type Tab = 'presets' | 'community' | 'mine';
+
+const TABS = [
+  { value: 'presets', label: 'Presets' },
+  { value: 'community', label: 'Community' },
+  { value: 'mine', label: 'Mine' },
+] as const;
+
+const SORTS: readonly { value: SplitSort; label: string }[] = [
+  { value: 'top', label: 'Top' },
+  { value: 'new', label: 'New' },
+];
+
+export default function SplitsScreen() {
+  const router = useRouter();
+  const uid = useAuthStore((s) => s.user?.uid);
+  const votes = useVotesStore((s) => s.votes);
+  const startDraft = useSplitDraft((s) => s.load);
+
+  const [tab, setTab] = useState<Tab>('presets');
+  const [sort, setSort] = useState<SplitSort>('top');
+  const [reload, setReload] = useState(0);
+  const [votingId, setVotingId] = useState<string | null>(null);
+
+  const [backup, setBackup] = useState<PlanBackup | null>(null);
+  const [confirmRestore, setConfirmRestore] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+
+  // Offer "Restore previous plan" whenever a backup exists.
+  useFocusEffect(
+    useCallback(() => {
+      if (!uid) return;
+      let live = true;
+      fetchLatestBackup(uid).then(
+        (latest) => {
+          if (live) setBackup(latest);
+        },
+        () => undefined,
+      );
+      return () => {
+        live = false;
+      };
+    }, [uid]),
+  );
+
+  const loadCommunity = useCallback(() => fetchCommunitySplits(sort), [sort]);
+  const loadMine = useCallback(
+    async () => sortSplits(uid ? await fetchMySplits(uid) : [], 'new'),
+    [uid],
+  );
+  const community = useSplitList(`community:${sort}:${reload}`, loadCommunity, uid, true);
+  const mine = useSplitList(`mine:${reload}`, loadMine, uid, false);
+
+  const list = tab === 'community' ? community : mine;
+
+  const onVote = async (split: Split, next: -1 | 0 | 1) => {
+    if (!uid || votingId) return;
+    setVotingId(split.id);
+    try {
+      const result = await castVote(split.id, uid, next);
+      useVotesStore.getState().setVote(split.id, result.vote);
+      community.applyVote(split.id, result);
+    } catch (error) {
+      showError('Could not vote', authErrorMessage(error));
+    } finally {
+      setVotingId(null);
+    }
+  };
+
+  const onRestore = async () => {
+    if (!uid) return;
+    setRestoring(true);
+    try {
+      const restored = await restoreLatestBackup(uid);
+      showSuccess('Plan restored', `Your plan from before "${restored.source}" is back.`);
+      setBackup(null);
+    } catch (error) {
+      showError('Could not restore', authErrorMessage(error));
+    } finally {
+      setRestoring(false);
+      setConfirmRestore(false);
+    }
+  };
+
+  const createSplit = () => {
+    startDraft(null);
+    router.push(SPLIT_EDIT_HREF);
+  };
+
+  return (
+    <Screen>
+      <View style={styles.header}>
+        <Text variant="title" accessibilityRole="header">
+          Splits
+        </Text>
+        <Text color="textSecondary">
+          Ready-made weekly plans. Apply one to replace your plan, or build and share your own.
+        </Text>
+      </View>
+
+      {backup ? (
+        <Card>
+          <Text variant="label">Previous plan saved</Text>
+          <Text color="textSecondary">
+            Your plan from before &quot;{backup.source}&quot; was applied can be put back.
+          </Text>
+          <Button
+            title="Restore previous plan"
+            variant="secondary"
+            onPress={() => setConfirmRestore(true)}
+          />
+        </Card>
+      ) : null}
+
+      <SegmentedControl label="Browse" options={TABS} value={tab} onChange={setTab} />
+
+      {tab === 'presets'
+        ? PRESETS.map((preset) => (
+            <SplitCard
+              key={preset.id}
+              name={preset.name}
+              description={preset.description}
+              days={presetDays(preset)}
+              tags={['Preset']}
+              onPress={() => router.push(splitHref(preset.id))}
+            />
+          ))
+        : null}
+
+      {tab === 'community' ? (
+        <View style={styles.sortRow}>
+          {SORTS.map((option) => (
+            <Chip
+              key={option.value}
+              label={option.label}
+              tone={sort === option.value ? 'accent' : 'neutral'}
+              selected={sort === option.value}
+              onPress={() => setSort(option.value)}
+            />
+          ))}
+        </View>
+      ) : null}
+
+      {tab === 'mine' ? <Button title="Create a split" onPress={createSplit} /> : null}
+
+      {tab !== 'presets' ? (
+        <>
+          {list.loading ? <Text color="textSecondary">Loading splits...</Text> : null}
+
+          {list.error ? (
+            <Card>
+              <Text color="danger" accessibilityLiveRegion="polite">
+                {list.error}
+              </Text>
+              <Button
+                title="Try again"
+                variant="secondary"
+                onPress={() => setReload((n) => n + 1)}
+              />
+            </Card>
+          ) : null}
+
+          {!list.loading && !list.error && list.splits.length === 0 ? (
+            <Text color="textSecondary">
+              {tab === 'community'
+                ? 'No community splits yet. Be the first to share one from the Mine tab.'
+                : 'You have not created a split yet.'}
+            </Text>
+          ) : null}
+
+          {list.splits.map((split) => {
+            const own = split.authorUid === uid;
+            return (
+              <SplitCard
+                key={split.id}
+                name={split.name}
+                description={split.description}
+                days={split.days}
+                author={tab === 'community' ? split.authorUsername : undefined}
+                tags={
+                  tab === 'mine'
+                    ? [
+                        split.visibility === 'private' ? 'Private' : 'Public',
+                        ...(split.hidden ? ['Hidden'] : []),
+                      ]
+                    : undefined
+                }
+                voting={
+                  tab === 'community'
+                    ? {
+                        score: split.score,
+                        vote: voteOf(votes, split.id),
+                        onVote: (next) => void onVote(split, next),
+                        disabled: own || votingId !== null,
+                        disabledHint: own ? 'You cannot vote on your own split' : undefined,
+                      }
+                    : undefined
+                }
+                onPress={() => router.push(splitHref(split.id))}
+              />
+            );
+          })}
+        </>
+      ) : null}
+
+      <ConfirmDialog
+        visible={confirmRestore}
+        title="Restore previous plan?"
+        message="This replaces your current weekly plan with the one that was saved before the last split was applied."
+        confirmLabel="Restore"
+        loading={restoring}
+        onConfirm={() => void onRestore()}
+        onCancel={() => setConfirmRestore(false)}
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { gap: spacing.xs },
+  sortRow: { flexDirection: 'row', gap: spacing.sm },
+});

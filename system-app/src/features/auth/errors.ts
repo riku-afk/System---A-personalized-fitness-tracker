@@ -40,6 +40,14 @@ const MESSAGES: Record<string, string> = {
   'nothing-logged': 'Tick at least one set before finishing.',
   timeout:
     'Could not reach the server. Your workout is still saved on this device. Try finishing again when you are back online.',
+  // Splits (features/splits/api.ts)
+  'split-gone': 'This split no longer exists.',
+  'already-reported': 'You have already reported this split.',
+  'no-backup': 'There is no earlier plan to restore.',
+  'invalid-split': 'This split is not valid. Check the name, description and days.',
+  'failed-precondition':
+    'Community splits need a one-time database setup (indexes) that has not been deployed yet.',
+  'not-found': 'This split no longer exists.',
   // Firestore
   'permission-denied': 'You do not have permission to do that.',
   unavailable: 'The service is unavailable. Check your connection and try again.',

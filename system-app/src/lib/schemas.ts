@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
-import { ageFromBirthday, MIN_AGE } from '@/lib/dates';
+import { ageFromBirthday, DAY_KEYS, MIN_AGE } from '@/lib/dates';
 import { MUSCLE_IDS, type MuscleId } from '@/lib/muscles';
+import { containsProfanity, PROFANITY_MESSAGE } from '@/lib/profanity';
 
 /**
  * Shared validation. The same schemas drive the forms and guard Firestore
@@ -196,3 +197,80 @@ export const sessionContentSchema = z.object({
   xpEarned: z.number().int().min(0),
 });
 export type SessionContent = z.infer<typeof sessionContentSchema>;
+
+// ---- Splits (splits/{id}, users/{uid}/planBackups/{id}) -------------------
+
+export const SPLIT_NAME_MIN = 3;
+export const SPLIT_NAME_MAX = 40;
+export const SPLIT_DESCRIPTION_MAX = 300;
+/** Reports from distinct users after which a community split is hidden. */
+export const REPORT_HIDE_THRESHOLD = 5;
+export const REPORT_REASON_MAX = 200;
+
+export const splitVisibilitySchema = z.enum(['public', 'private']);
+export type SplitVisibility = z.infer<typeof splitVisibilitySchema>;
+
+export const REPORT_REASONS = ['spam', 'offensive', 'unsafe', 'other'] as const;
+export const reportReasonSchema = z.enum(REPORT_REASONS);
+export type ReportReason = z.infer<typeof reportReasonSchema>;
+
+/** Days of a split. Days that are not in the map are simply unplanned. */
+export const splitDaysSchema = z.partialRecord(z.enum(DAY_KEYS), planDaySchema);
+export type SplitDays = z.infer<typeof splitDaysSchema>;
+
+const noProfanity = (text: string) => !containsProfanity(text);
+
+export const splitNameSchema = z
+  .string()
+  .trim()
+  .min(SPLIT_NAME_MIN, `Name must be at least ${SPLIT_NAME_MIN} characters`)
+  .max(SPLIT_NAME_MAX, `Name must be at most ${SPLIT_NAME_MAX} characters`)
+  .refine(noProfanity, PROFANITY_MESSAGE);
+
+export const splitDescriptionSchema = z
+  .string()
+  .trim()
+  .max(SPLIT_DESCRIPTION_MAX, `Description must be at most ${SPLIT_DESCRIPTION_MAX} characters`)
+  .refine(noProfanity, PROFANITY_MESSAGE);
+
+/** The split fields an author edits. */
+export const splitContentSchema = z.object({
+  name: splitNameSchema,
+  description: splitDescriptionSchema,
+  visibility: splitVisibilitySchema,
+  days: splitDaysSchema.refine(
+    (days) => Object.values(days).some((day) => day && !day.restDay),
+    'Add at least one training day',
+  ),
+});
+export type SplitContent = z.infer<typeof splitContentSchema>;
+
+/** The split form's own fields. Days are built on the editor screens. */
+export const splitHeaderSchema = z.object({
+  name: splitNameSchema,
+  description: splitDescriptionSchema,
+  visibility: splitVisibilitySchema,
+});
+export type SplitHeaderValues = z.infer<typeof splitHeaderSchema>;
+
+export const reportSchema = z.object({
+  reason: reportReasonSchema,
+  details: z.string().trim().max(REPORT_REASON_MAX).optional(),
+});
+export type ReportValues = z.infer<typeof reportSchema>;
+
+/** A saved copy of the weekly plan, taken before a split replaces it. */
+export const PLAN_BACKUPS_KEPT = 5;
+export const planBackupContentSchema = z.object({
+  source: z.string().trim().min(1).max(60),
+  days: z.object({
+    mon: planDaySchema.nullable(),
+    tue: planDaySchema.nullable(),
+    wed: planDaySchema.nullable(),
+    thu: planDaySchema.nullable(),
+    fri: planDaySchema.nullable(),
+    sat: planDaySchema.nullable(),
+    sun: planDaySchema.nullable(),
+  }),
+});
+export type PlanBackupContent = z.infer<typeof planBackupContentSchema>;

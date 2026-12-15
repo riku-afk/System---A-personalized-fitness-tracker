@@ -11,6 +11,9 @@ import {
   getDoc,
   getDocs,
   collection,
+  query,
+  runTransaction,
+  where,
   serverTimestamp,
   setLogLevel,
   setDoc,
@@ -90,8 +93,8 @@ beforeEach(async () => {
 
 describe('default', () => {
   it('denies collections that have no rules', async () => {
-    await assertFails(getDoc(doc(asUser(ALICE), 'splits', 'x')));
-    await assertFails(setDoc(doc(asUser(ALICE), 'splits', 'x'), { name: 'x' }));
+    await assertFails(getDoc(doc(asUser(ALICE), 'widgets', 'x')));
+    await assertFails(setDoc(doc(asUser(ALICE), 'widgets', 'x'), { name: 'x' }));
     await assertFails(getDoc(doc(asUser(ALICE), 'users', 'alice', 'settings', 'x')));
   });
 });
@@ -431,5 +434,395 @@ describe('users/{uid}/sessions/{id}', () => {
   it('rejects a workout with a missing field', async () => {
     const { totalSets: _omit, ...withoutSets } = session();
     await assertFails(setDoc(sessionDoc(asUser(ALICE), 'alice', 's10'), withoutSets));
+  });
+});
+
+describe('users/{uid}/planBackups/{id}', () => {
+  const backup = (over: Record<string, unknown> = {}) => ({
+    source: 'Push / Pull / Legs',
+    days: { mon: { title: 'Push', restDay: false, exercises: [] }, tue: null },
+    createdAt: serverTimestamp(),
+    ...over,
+  });
+  const ref = (db: Db, uid: string, id: string) => doc(db, 'users', uid, 'planBackups', id);
+
+  it('lets the owner create, read, list and delete backups', async () => {
+    const db = asUser(ALICE);
+    await assertSucceeds(setDoc(ref(db, 'alice', 'b1'), backup()));
+    await assertSucceeds(getDoc(ref(db, 'alice', 'b1')));
+    await assertSucceeds(getDocs(collection(db, 'users', 'alice', 'planBackups')));
+    await assertSucceeds(deleteDoc(ref(db, 'alice', 'b1')));
+  });
+
+  it('never edits a backup and keeps other users out', async () => {
+    await seed((db) => setDoc(ref(db, 'alice', 'b2'), backup({ createdAt: Timestamp.now() })));
+    await assertFails(updateDoc(ref(asUser(ALICE), 'alice', 'b2'), { source: 'x' }));
+    await assertFails(getDoc(ref(asUser(BOB), 'alice', 'b2')));
+    await assertFails(setDoc(ref(asUser(BOB), 'alice', 'b3'), backup()));
+    await assertFails(deleteDoc(ref(asUser(BOB), 'alice', 'b2')));
+    await assertFails(getDoc(ref(asGuest(), 'alice', 'b2')));
+  });
+
+  it.each([
+    ['an empty source', { source: '' }],
+    ['a source over 60 characters', { source: 'x'.repeat(61) }],
+    ['days that are not a map', { days: [] }],
+    ['an unknown day', { days: { funday: null } }],
+    ['a client-supplied time', { createdAt: Timestamp.fromDate(new Date('2000-01-01')) }],
+    ['unknown fields', { pinned: true }],
+  ])('rejects %s', async (_label, over) => {
+    await assertFails(setDoc(ref(asUser(ALICE), 'alice', 'b9'), backup(over)));
+  });
+
+  it('rejects ids that are not plain alphanumerics', async () => {
+    await assertFails(setDoc(ref(asUser(ALICE), 'alice', 'bad-id'), backup()));
+  });
+});
+
+describe('splits', () => {
+  const trainingDay = { title: 'Push', restDay: false, exercises: [{ id: 'e1' }] };
+  const content = (over: Record<string, unknown> = {}) => ({
+    name: 'My Split',
+    description: 'Three days',
+    visibility: 'public',
+    days: { mon: trainingDay },
+    ...over,
+  });
+  const newSplit = (uid: string, username: string, over: Record<string, unknown> = {}) => ({
+    ...content(),
+    hidden: false,
+    authorUid: uid,
+    authorUsername: username,
+    upvotes: 0,
+    downvotes: 0,
+    score: 0,
+    reportCount: 0,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    ...over,
+  });
+  /** A stored split, bypassing rules. */
+  const stored = (over: Record<string, unknown> = {}) => ({
+    ...newSplit('alice', 'alice_a'),
+    createdAt: Timestamp.now(),
+    updatedAt: Timestamp.now(),
+    ...over,
+  });
+  const splitRef = (db: Db, id: string) => doc(db, 'splits', id);
+  const voteRef = (db: Db, id: string, uid: string) => doc(db, 'splits', id, 'votes', uid);
+  const reportRef = (db: Db, id: string, uid: string) => doc(db, 'splits', id, 'reports', uid);
+
+  beforeEach(async () => {
+    await seed(async (db) => {
+      await register(db, ALICE, 'alice_a');
+      await register(db, BOB, 'bob_b');
+    });
+  });
+
+  describe('create', () => {
+    it('lets a signed-in user publish a split under their own username', async () => {
+      await assertSucceeds(setDoc(splitRef(asUser(ALICE), 's1'), newSplit('alice', 'alice_a')));
+    });
+
+    it('lets a user keep a private split', async () => {
+      await assertSucceeds(
+        setDoc(splitRef(asUser(ALICE), 's1'), newSplit('alice', 'alice_a', { visibility: 'private' })),
+      );
+    });
+
+    it('rejects guests, other authors and someone else\'s username', async () => {
+      await assertFails(setDoc(splitRef(asGuest(), 's1'), newSplit('alice', 'alice_a')));
+      await assertFails(setDoc(splitRef(asUser(BOB), 's1'), newSplit('alice', 'alice_a')));
+      await assertFails(setDoc(splitRef(asUser(BOB), 's1'), newSplit('bob', 'alice_a')));
+    });
+
+    it.each([
+      ['a name under 3 characters', { name: 'ab' }],
+      ['a name over 40 characters', { name: 'x'.repeat(41) }],
+      ['a description over 300 characters', { description: 'x'.repeat(301) }],
+      ['an unknown visibility', { visibility: 'friends' }],
+      ['no days', { days: {} }],
+      ['days that are not a map', { days: [] }],
+      ['an unknown day', { days: { funday: trainingDay } }],
+      ['pre-set upvotes', { upvotes: 50, score: 50 }],
+      ['pre-set downvotes', { downvotes: 1, score: -1 }],
+      ['a pre-set score', { score: 10 }],
+      ['pre-set reports', { reportCount: 1 }],
+      ['a pre-hidden flag', { hidden: true }],
+      ['a client-supplied created time', { createdAt: Timestamp.fromDate(new Date('2000-01-01')) }],
+      ['unknown fields', { featured: true }],
+    ])('rejects %s', async (_label, over) => {
+      await assertFails(setDoc(splitRef(asUser(ALICE), 's1'), newSplit('alice', 'alice_a', over)));
+    });
+
+    it('rejects ids that are not plain alphanumerics', async () => {
+      await assertFails(setDoc(splitRef(asUser(ALICE), 'bad-id'), newSplit('alice', 'alice_a')));
+    });
+  });
+
+  describe('read', () => {
+    beforeEach(async () => {
+      await seed(async (db) => {
+        await setDoc(splitRef(db, 'pub'), stored());
+        await setDoc(splitRef(db, 'priv'), stored({ visibility: 'private' }));
+        await setDoc(splitRef(db, 'hid'), stored({ hidden: true, reportCount: 5 }));
+      });
+    });
+
+    it('shows public, visible splits to any signed-in user but not to guests', async () => {
+      await assertSucceeds(getDoc(splitRef(asUser(BOB), 'pub')));
+      await assertFails(getDoc(splitRef(asGuest(), 'pub')));
+    });
+
+    it('keeps private and hidden splits to their author', async () => {
+      await assertFails(getDoc(splitRef(asUser(BOB), 'priv')));
+      await assertFails(getDoc(splitRef(asUser(BOB), 'hid')));
+      await assertSucceeds(getDoc(splitRef(asUser(ALICE), 'priv')));
+      await assertSucceeds(getDoc(splitRef(asUser(ALICE), 'hid')));
+    });
+
+    it('allows the community and "my splits" queries, but not an unfiltered list', async () => {
+      const community = query(
+        collection(asUser(BOB), 'splits'),
+        where('visibility', '==', 'public'),
+        where('hidden', '==', false),
+      );
+      await assertSucceeds(getDocs(community));
+      const mine = query(collection(asUser(ALICE), 'splits'), where('authorUid', '==', 'alice'));
+      await assertSucceeds(getDocs(mine));
+      await assertFails(getDocs(collection(asUser(BOB), 'splits')));
+    });
+  });
+
+  describe('author edits and deletes', () => {
+    beforeEach(async () => {
+      await seed((db) => setDoc(splitRef(db, 's1'), stored({ upvotes: 3, score: 3, reportCount: 2, hidden: true })));
+    });
+
+    it('lets the author edit the content', async () => {
+      await assertSucceeds(
+        updateDoc(splitRef(asUser(ALICE), 's1'), {
+          name: 'Renamed',
+          description: 'New text',
+          visibility: 'private',
+          days: { mon: trainingDay, wed: trainingDay },
+          updatedAt: serverTimestamp(),
+        }),
+      );
+    });
+
+    it.each([
+      ['raise the score', { score: 99, upvotes: 99 }],
+      ['reset the reports', { reportCount: 0 }],
+      ['unhide the split', { hidden: false }],
+      ['change the author', { authorUid: 'bob' }],
+      ['change the author name', { authorUsername: 'someone' }],
+    ])('does not let the author %s', async (_label, over) => {
+      await assertFails(
+        updateDoc(splitRef(asUser(ALICE), 's1'), { ...over, updatedAt: serverTimestamp() }),
+      );
+    });
+
+    it('rejects an invalid edit and a client-supplied updated time', async () => {
+      await assertFails(
+        updateDoc(splitRef(asUser(ALICE), 's1'), { name: 'ab', updatedAt: serverTimestamp() }),
+      );
+      await assertFails(
+        updateDoc(splitRef(asUser(ALICE), 's1'), { updatedAt: Timestamp.fromDate(new Date('2001-01-01')) }),
+      );
+    });
+
+    it('lets only the author delete', async () => {
+      await assertFails(deleteDoc(splitRef(asUser(BOB), 's1')));
+      await assertSucceeds(deleteDoc(splitRef(asUser(ALICE), 's1')));
+    });
+
+    it('keeps other users from editing', async () => {
+      await assertFails(updateDoc(splitRef(asUser(BOB), 's1'), { name: 'Hijacked', updatedAt: serverTimestamp() }));
+    });
+  });
+
+  describe('voting', () => {
+    beforeEach(async () => {
+      await seed((db) => setDoc(splitRef(db, 's1'), stored({ upvotes: 4, downvotes: 1, score: 3 })));
+    });
+
+    /** Mirrors the app: the vote doc and the counters change in one batch. */
+    const castVote = (db: Db, uid: string, value: 1 | -1 | 0, counts: Record<string, number>) => {
+      const batch = writeBatch(db);
+      if (value === 0) batch.delete(voteRef(db, 's1', uid));
+      else batch.set(voteRef(db, 's1', uid), { value });
+      batch.update(splitRef(db, 's1'), counts);
+      return batch.commit();
+    };
+
+    it('lets a user upvote, with the counters moving by one', async () => {
+      await assertSucceeds(castVote(asUser(BOB), 'bob', 1, { upvotes: 5, score: 4 }));
+    });
+
+    it('lets a user downvote', async () => {
+      await assertSucceeds(castVote(asUser(BOB), 'bob', -1, { downvotes: 2, score: 2 }));
+    });
+
+    it('lets a user flip and clear a vote', async () => {
+      await seed(async (db) => {
+        await setDoc(voteRef(db, 's1', 'bob'), { value: 1 });
+      });
+      await assertSucceeds(castVote(asUser(BOB), 'bob', -1, { upvotes: 3, downvotes: 2, score: 1 }));
+    });
+
+    it('lets a user clear a vote', async () => {
+      await seed(async (db) => {
+        await setDoc(voteRef(db, 's1', 'bob'), { value: 1 });
+      });
+      await assertSucceeds(castVote(asUser(BOB), 'bob', 0, { upvotes: 3, score: 2 }));
+    });
+
+    it('works inside a transaction, as the app does it', async () => {
+      const db = asUser(BOB);
+      await assertSucceeds(
+        runTransaction(db, async (tx) => {
+          const snap = await tx.get(splitRef(db, 's1'));
+          const data = snap.data() as { upvotes: number; score: number };
+          tx.set(voteRef(db, 's1', 'bob'), { value: 1 });
+          tx.update(splitRef(db, 's1'), { upvotes: data.upvotes + 1, score: data.score + 1 });
+        }),
+      );
+    });
+
+    it.each([
+      ['a jump of more than one', { upvotes: 9, score: 8 }],
+      ['a score that does not match', { upvotes: 5, score: 9 }],
+      ['counters that move the wrong way', { downvotes: 2, score: 2 }],
+    ])('rejects %s', async (_label, counts) => {
+      await assertFails(castVote(asUser(BOB), 'bob', 1, counts));
+    });
+
+    it('rejects a counter change with no vote doc', async () => {
+      await assertFails(updateDoc(splitRef(asUser(BOB), 's1'), { upvotes: 5, score: 4 }));
+    });
+
+    it('rejects a vote doc with no counter change', async () => {
+      await assertFails(setDoc(voteRef(asUser(BOB), 's1', 'bob'), { value: 1 }));
+    });
+
+    it('rejects a vote doc rewritten without touching the counters, which would allow double voting', async () => {
+      await seed(async (db) => {
+        await setDoc(voteRef(db, 's1', 'bob'), { value: 1 });
+      });
+      await assertFails(deleteDoc(voteRef(asUser(BOB), 's1', 'bob')));
+      await assertFails(setDoc(voteRef(asUser(BOB), 's1', 'bob'), { value: -1 }));
+    });
+
+    it('rejects vote values other than 1 and -1', async () => {
+      await assertFails(castVote(asUser(BOB), 'bob', 5 as 1, { upvotes: 9, score: 8 }));
+    });
+
+    it('does not let a user vote for someone else', async () => {
+      const db = asUser(BOB);
+      const batch = writeBatch(db);
+      batch.set(voteRef(db, 's1', 'alice'), { value: 1 });
+      batch.update(splitRef(db, 's1'), { upvotes: 5, score: 4 });
+      await assertFails(batch.commit());
+    });
+
+    it('does not let an author vote on their own split', async () => {
+      await assertFails(castVote(asUser(ALICE), 'alice', 1, { upvotes: 5, score: 4 }));
+    });
+
+    it('does not allow voting on private or hidden splits', async () => {
+      await seed(async (db) => {
+        await setDoc(splitRef(db, 'p'), stored({ visibility: 'private' }));
+        await setDoc(splitRef(db, 'h'), stored({ hidden: true, reportCount: 5 }));
+      });
+      for (const id of ['p', 'h']) {
+        const db = asUser(BOB);
+        const batch = writeBatch(db);
+        batch.set(voteRef(db, id, 'bob'), { value: 1 });
+        batch.update(splitRef(db, id), { upvotes: 1, score: 1 });
+        await assertFails(batch.commit());
+      }
+    });
+
+    it('only lets a voter read their own vote', async () => {
+      await seed((db) => setDoc(voteRef(db, 's1', 'bob'), { value: 1 }));
+      await assertSucceeds(getDoc(voteRef(asUser(BOB), 's1', 'bob')));
+      await assertFails(getDoc(voteRef(asUser(ALICE), 's1', 'bob')));
+      await assertFails(getDocs(collection(asUser(BOB), 'splits', 's1', 'votes')));
+    });
+  });
+
+  describe('reporting', () => {
+    beforeEach(async () => {
+      await seed((db) => setDoc(splitRef(db, 's1'), stored({ reportCount: 2 })));
+    });
+
+    const report = (db: Db, uid: string, counts: Record<string, unknown>, over = {}) => {
+      const batch = writeBatch(db);
+      batch.set(reportRef(db, 's1', uid), { reason: 'spam', createdAt: serverTimestamp(), ...over });
+      batch.update(splitRef(db, 's1'), counts);
+      return batch.commit();
+    };
+
+    it('lets a user report once, bumping the counter', async () => {
+      await assertSucceeds(report(asUser(BOB), 'bob', { reportCount: 3 }));
+    });
+
+    it('accepts optional details up to 200 characters', async () => {
+      await assertSucceeds(report(asUser(BOB), 'bob', { reportCount: 3 }, { details: 'x'.repeat(200) }));
+    });
+
+    it('hides the split on the fifth report', async () => {
+      await seed((db) => setDoc(splitRef(db, 's1'), stored({ reportCount: 4 })));
+      await assertSucceeds(report(asUser(BOB), 'bob', { reportCount: 5, hidden: true }));
+    });
+
+    it('requires the hidden flag to match the threshold', async () => {
+      await assertFails(report(asUser(BOB), 'bob', { reportCount: 3, hidden: true }));
+      await seed((db) => setDoc(splitRef(db, 's1'), stored({ reportCount: 4 })));
+      await assertFails(report(asUser(BOB), 'bob', { reportCount: 5, hidden: false }));
+    });
+
+    it('does not let the same user report twice', async () => {
+      await seed((db) => setDoc(reportRef(db, 's1', 'bob'), { reason: 'spam', createdAt: Timestamp.now() }));
+      await assertFails(report(asUser(BOB), 'bob', { reportCount: 3 }));
+    });
+
+    it.each([
+      ['a jump of more than one', { reportCount: 9 }],
+      ['no increase', { reportCount: 2 }],
+      ['a decrease', { reportCount: 1 }],
+    ])('rejects %s', async (_label, counts) => {
+      await assertFails(report(asUser(BOB), 'bob', counts));
+    });
+
+    it('rejects a counter bump with no report doc, and a report doc with no counter bump', async () => {
+      await assertFails(updateDoc(splitRef(asUser(BOB), 's1'), { reportCount: 3 }));
+      await assertFails(
+        setDoc(reportRef(asUser(BOB), 's1', 'bob'), { reason: 'spam', createdAt: serverTimestamp() }),
+      );
+    });
+
+    it('rejects an unknown reason, oversize details and a client-supplied time', async () => {
+      await assertFails(report(asUser(BOB), 'bob', { reportCount: 3 }, { reason: 'dislike' }));
+      await assertFails(report(asUser(BOB), 'bob', { reportCount: 3 }, { details: 'x'.repeat(201) }));
+      await assertFails(
+        report(asUser(BOB), 'bob', { reportCount: 3 }, { createdAt: Timestamp.fromDate(new Date('2000-01-01')) }),
+      );
+    });
+
+    it('does not let an author report their own split, or a guest report at all', async () => {
+      await assertFails(report(asUser(ALICE), 'alice', { reportCount: 3 }));
+      await assertFails(report(asGuest(), 'x', { reportCount: 3 }));
+    });
+
+    it('keeps reports write-once and hides them from everyone but the reporter', async () => {
+      await seed((db) => setDoc(reportRef(db, 's1', 'bob'), { reason: 'spam', createdAt: Timestamp.now() }));
+      await assertSucceeds(getDoc(reportRef(asUser(BOB), 's1', 'bob')));
+      await assertFails(getDoc(reportRef(asUser(ALICE), 's1', 'bob')));
+      await assertFails(getDocs(collection(asUser(ALICE), 'splits', 's1', 'reports')));
+      await assertFails(updateDoc(reportRef(asUser(BOB), 's1', 'bob'), { reason: 'other' }));
+      await assertFails(deleteDoc(reportRef(asUser(BOB), 's1', 'bob')));
+    });
   });
 });

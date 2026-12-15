@@ -141,6 +141,172 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if isOwner(uid);
       }
+
+      // ---- users/{uid}/planBackups/{id}: plan copies taken before a split ---
+      // Written in the same batch that replaces the plan, so "Restore previous
+      // plan" always has something to restore. Never edited.
+      match /planBackups/{id} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && id.matches('^[A-Za-z0-9]{1,40}$')
+          && request.resource.data.keys().hasOnly(['source', 'days', 'createdAt'])
+          && request.resource.data.keys().hasAll(['source', 'days', 'createdAt'])
+          && request.resource.data.source is string
+          && request.resource.data.source.size() >= 1
+          && request.resource.data.source.size() <= 60
+          && request.resource.data.days is map
+          && request.resource.data.days.keys().hasOnly(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
+          && request.resource.data.createdAt == request.time;
+
+        allow update: if false;
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // ---- splits/{id}: training splits shared (or kept private) by users ----
+    // No Cloud Functions, so the counters are guarded here instead. Votes and
+    // reports are separate docs written in the same transaction as the counter
+    // change; each rule checks the other with getAfter(), so a counter cannot
+    // move without a matching vote/report doc and a vote doc cannot change
+    // without moving the counter.
+    match /splits/{id} {
+      function days() {
+        return ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+      }
+
+      function validContent(d) {
+        return d.name is string
+          && d.name.size() >= 3
+          && d.name.size() <= 40
+          && d.description is string
+          && d.description.size() <= 300
+          && d.visibility in ['public', 'private']
+          && d.days is map
+          && d.days.size() >= 1
+          && d.days.keys().hasOnly(days());
+      }
+
+      function votePath(voter) {
+        return /databases/$(database)/documents/splits/$(id)/votes/$(voter);
+      }
+
+      function reportPath(reporter) {
+        return /databases/$(database)/documents/splits/$(id)/reports/$(reporter);
+      }
+
+      // The caller's vote before and after this write: 1, -1 or 0 (none).
+      function voteBefore() {
+        return exists(votePath(request.auth.uid))
+          ? get(votePath(request.auth.uid)).data.value : 0;
+      }
+      function voteAfter() {
+        return existsAfter(votePath(request.auth.uid))
+          ? getAfter(votePath(request.auth.uid)).data.value : 0;
+      }
+
+      function isVisible() {
+        return resource.data.visibility == 'public' && resource.data.hidden == false;
+      }
+
+      allow read: if signedIn()
+        && (resource.data.authorUid == request.auth.uid || isVisible());
+
+      allow create: if signedIn()
+        && id.matches('^[A-Za-z0-9]{1,40}$')
+        && request.resource.data.keys().hasOnly([
+          'name', 'description', 'visibility', 'hidden', 'authorUid', 'authorUsername',
+          'days', 'upvotes', 'downvotes', 'score', 'reportCount', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'name', 'description', 'visibility', 'hidden', 'authorUid', 'authorUsername',
+          'days', 'upvotes', 'downvotes', 'score', 'reportCount', 'createdAt', 'updatedAt'
+        ])
+        && validContent(request.resource.data)
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.authorUsername
+          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+        && request.resource.data.hidden == false
+        && request.resource.data.upvotes == 0
+        && request.resource.data.downvotes == 0
+        && request.resource.data.score == 0
+        && request.resource.data.reportCount == 0
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if signedIn() && (
+        // The author edits their own split. Counters, moderation and
+        // authorship are untouched.
+        (resource.data.authorUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['name', 'description', 'visibility', 'days', 'updatedAt'])
+          && validContent(request.resource.data)
+          && request.resource.data.updatedAt == request.time)
+
+        // Anyone else votes: the counters move by exactly the change in their vote doc.
+        || (resource.data.authorUid != request.auth.uid
+          && isVisible()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['upvotes', 'downvotes', 'score'])
+          && voteBefore() in [-1, 0, 1]
+          && voteAfter() in [-1, 0, 1]
+          && request.resource.data.upvotes - resource.data.upvotes
+            == (voteAfter() == 1 ? 1 : 0) - (voteBefore() == 1 ? 1 : 0)
+          && request.resource.data.downvotes - resource.data.downvotes
+            == (voteAfter() == -1 ? 1 : 0) - (voteBefore() == -1 ? 1 : 0)
+          && request.resource.data.upvotes >= 0
+          && request.resource.data.downvotes >= 0
+          && request.resource.data.score
+            == request.resource.data.upvotes - request.resource.data.downvotes)
+
+        // Anyone else reports: one new report doc, one more on the counter, and
+        // the split hides itself at five.
+        || (resource.data.authorUid != request.auth.uid
+          && isVisible()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['reportCount', 'hidden'])
+          && !exists(reportPath(request.auth.uid))
+          && existsAfter(reportPath(request.auth.uid))
+          && request.resource.data.reportCount == resource.data.reportCount + 1
+          && request.resource.data.hidden == (request.resource.data.reportCount >= 5))
+      );
+
+      allow delete: if signedIn() && resource.data.authorUid == request.auth.uid;
+
+      // splits/{id}/votes/{voter}: { value: 1 | -1 }. Readable only by the voter.
+      // Any change must move the split's score in the same write.
+      match /votes/{voter} {
+        allow get: if isOwner(voter);
+
+        allow create, update: if isOwner(voter)
+          && request.resource.data.keys().hasOnly(['value'])
+          && request.resource.data.value in [-1, 1]
+          && getAfter(/databases/$(database)/documents/splits/$(id)).data.score
+            != get(/databases/$(database)/documents/splits/$(id)).data.score;
+
+        allow delete: if isOwner(voter)
+          && getAfter(/databases/$(database)/documents/splits/$(id)).data.score
+            != get(/databases/$(database)/documents/splits/$(id)).data.score;
+      }
+
+      // splits/{id}/reports/{reporter}: { reason, details?, createdAt }. Write-once
+      // and unreadable except to the reporter, so nobody is exposed for reporting.
+      match /reports/{reporter} {
+        allow get: if isOwner(reporter);
+
+        allow create: if isOwner(reporter)
+          && request.resource.data.keys().hasOnly(['reason', 'details', 'createdAt'])
+          && request.resource.data.keys().hasAll(['reason', 'createdAt'])
+          && request.resource.data.reason in ['spam', 'offensive', 'unsafe', 'other']
+          && (!('details' in request.resource.data)
+              || (request.resource.data.details is string
+                  && request.resource.data.details.size() <= 200))
+          && request.resource.data.createdAt == request.time
+          && getAfter(/databases/$(database)/documents/splits/$(id)).data.reportCount
+            == get(/databases/$(database)/documents/splits/$(id)).data.reportCount + 1;
+
+        allow update, delete: if false;
+      }
     }
   }
 }

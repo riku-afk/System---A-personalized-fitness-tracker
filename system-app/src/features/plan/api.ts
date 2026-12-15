@@ -15,7 +15,7 @@ import { planDaySchema, type PlanDay } from '@/lib/schemas';
 /** `users/{uid}/plan/{mon..sun}`. Screens go through these functions only. */
 
 const planCollection = (uid: string) => collection(db, 'users', uid, 'plan');
-const planDocRef = (uid: string, day: DayKey) => doc(db, 'users', uid, 'plan', day);
+export const planDocRef = (uid: string, day: DayKey) => doc(db, 'users', uid, 'plan', day);
 
 /** Parses a stored day. Returns null for anything that no longer matches the schema. */
 export function parsePlanDay(data: unknown): PlanDay | null {
@@ -41,13 +41,17 @@ export function subscribeToPlan(
   );
 }
 
-/** Reassigns `order` from list position, validates, then writes the day. */
-export async function savePlanDay(uid: string, day: DayKey, input: PlanDay): Promise<void> {
-  const parsed = planDaySchema.parse({
+/** Reassigns `order` from list position and validates. Throws if the day is invalid. */
+export function planDayData(input: PlanDay): PlanDay {
+  return planDaySchema.parse({
     ...input,
     exercises: input.exercises.map((exercise, order) => ({ ...exercise, order })),
   });
-  await setDoc(planDocRef(uid, day), { ...parsed, updatedAt: serverTimestamp() });
+}
+
+/** Validates, then writes the day. */
+export async function savePlanDay(uid: string, day: DayKey, input: PlanDay): Promise<void> {
+  await setDoc(planDocRef(uid, day), { ...planDayData(input), updatedAt: serverTimestamp() });
 }
 
 export async function deletePlanDay(uid: string, day: DayKey): Promise<void> {
