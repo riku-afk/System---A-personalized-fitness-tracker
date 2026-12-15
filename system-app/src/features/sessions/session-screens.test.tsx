@@ -263,6 +263,34 @@ describe('history', () => {
     expect(await screen.findByText('No workouts yet')).toBeTruthy();
   });
 
+  it('pages the history ten workouts at a time', async () => {
+    const many = Array.from({ length: 23 }, (_, i) => ({
+      ...savedSession,
+      id: `w${i}`,
+      title: `Workout ${i}`,
+    }));
+    useSessionsStore.getState().setSessions(many);
+    await render(<HistoryScreen />);
+
+    expect(await screen.findByRole('button', { name: /^Workout 0,/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Workout 9,/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Workout 10,/ })).toBeNull();
+    expect(screen.getByLabelText('Page 1 of 3')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Next page of workouts' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Next page of workouts' }));
+    expect(screen.getByRole('button', { name: /^Workout 22,/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Workout 19,/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Next page of workouts' })).toBeDisabled();
+  });
+
+  it('shows no page controls for a short history', async () => {
+    useSessionsStore.getState().setSessions([savedSession]);
+    await render(<HistoryScreen />);
+    await screen.findByRole('button', { name: /Push Day/ });
+    expect(screen.queryByLabelText(/^Page /)).toBeNull();
+  });
+
   it('lists saved workouts and opens one', async () => {
     useSessionsStore.getState().setSessions([savedSession]);
     await render(<HistoryScreen />);

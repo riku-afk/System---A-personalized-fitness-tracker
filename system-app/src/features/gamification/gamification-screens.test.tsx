@@ -141,8 +141,15 @@ describe('Progress screen', () => {
 
     expect(screen.getByText(`Badges · 2/${ACHIEVEMENTS.length}`)).toBeTruthy();
     expect(screen.getByLabelText(/^First Steps\. .* Earned /)).toBeTruthy();
+    // Badges are shown six to a page.
     expect(screen.getByLabelText(/^Hundred Sets\. .* 90 of 100$/)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Five Hundred Sets\./)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Next page of badges' }));
+    expect(screen.getByLabelText(/^Five Hundred Sets\./)).toBeTruthy();
+    expect(screen.queryByLabelText(/^First Steps\./)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Next page of badges' }));
     expect(screen.getByLabelText(/^Early Bird\. .* Not earned yet$/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Next page of badges' })).toBeDisabled();
   });
 
   it('works for a brand-new profile', async () => {

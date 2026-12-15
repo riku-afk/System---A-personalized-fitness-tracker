@@ -129,8 +129,42 @@ describe('SplitsScreen', () => {
 
   it('opens a preset', async () => {
     await render(<SplitsScreen />);
+    // Presets are shown five to a page; PHUL is the sixth.
+    await fireEvent.press(screen.getByRole('button', { name: 'Next page of presets' }));
     await fireEvent.press(screen.getByRole('button', { name: /^PHUL\./ }));
     expect(mockPush).toHaveBeenCalledWith('/splits/preset-phul');
+  });
+
+  it('pages the presets five at a time', async () => {
+    await render(<SplitsScreen />);
+    expect(screen.getByLabelText('Page 1 of 2')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /^Bro Split\./ })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^PHUL\./ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Previous page of presets' })).toBeDisabled();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Next page of presets' }));
+    expect(screen.getByLabelText('Page 2 of 2')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Bro Split\./ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Next page of presets' })).toBeDisabled();
+  });
+
+  it('pages community splits and starts each tab on page 1', async () => {
+    mockCommunity.mockResolvedValue(
+      Array.from({ length: 7 }, (_, i) => split({ id: `s${i}`, name: `Split ${i}` })),
+    );
+    await render(<SplitsScreen />);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Community' }));
+
+    expect(await screen.findByText('Split 0')).toBeOnTheScreen();
+    expect(screen.queryByText('Split 5')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Next page of splits' }));
+    expect(screen.getByText('Split 5')).toBeOnTheScreen();
+    expect(screen.queryByText('Split 0')).toBeNull();
+
+    // Back to Presets and on to Community again: page 1.
+    await fireEvent.press(screen.getByRole('radio', { name: 'Presets' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Community' }));
+    expect(await screen.findByText('Split 0')).toBeOnTheScreen();
   });
 
   it('shows community splits with their author and score', async () => {

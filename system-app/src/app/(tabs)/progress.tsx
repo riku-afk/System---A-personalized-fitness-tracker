@@ -1,6 +1,7 @@
+import { useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Card, Screen, Text } from '@/components/ui';
+import { Card, Pagination, Screen, Text, type ViewHandle } from '@/components/ui';
 import { ACHIEVEMENTS, achievementProgress } from '@/features/gamification/achievements';
 import { ProgressBar } from '@/features/gamification/components/ProgressBar';
 import { QuestRow } from '@/features/gamification/components/QuestRow';
@@ -10,10 +11,13 @@ import { dailyQuest, weeklyQuests } from '@/features/gamification/quests';
 import { characterStats, EMPTY_TOTALS } from '@/features/gamification/totals';
 import { StatTile } from '@/features/sessions/components/StatTile';
 import { useNow } from '@/lib/useNow';
+import { usePagination } from '@/lib/usePagination';
 import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
 import { useSessionsStore } from '@/store/sessions';
 import { spacing } from '@/theme';
+
+const BADGES_PER_PAGE = 6;
 
 const earnedOn = (iso: string) => {
   const date = new Date(iso);
@@ -40,6 +44,8 @@ export default function ProgressScreen() {
   const daily = dailyQuest(plan, sessions, now);
   const weekly = weeklyQuests(plan, sessions, now);
   const earnedCount = ACHIEVEMENTS.filter((a) => a.id in earned).length;
+  const badgePaging = usePagination(ACHIEVEMENTS, BADGES_PER_PAGE);
+  const badgesRef = useRef<ViewHandle>(null);
 
   return (
     <Screen>
@@ -89,49 +95,58 @@ export default function ProgressScreen() {
       <Text variant="heading" accessibilityRole="header">
         Badges · {earnedCount}/{ACHIEVEMENTS.length}
       </Text>
-      <Card>
-        {ACHIEVEMENTS.map((def) => {
-          const date = earned[def.id];
-          const bar = date === undefined ? achievementProgress(def, snapshot) : null;
-          return (
-            <View
-              key={def.id}
-              accessible
-              accessibilityLabel={`${def.name}. ${def.description} ${
-                date !== undefined
-                  ? earnedOn(date)
-                  : bar
-                    ? `${bar.value} of ${bar.goal}`
-                    : 'Not earned yet'
-              }`}
-              style={styles.badge}
-            >
-              <View style={styles.badgeTop}>
-                <Text variant="label" color={date !== undefined ? 'text' : 'textSecondary'}>
-                  {def.name}
-                </Text>
-                <Text variant="caption" color={date !== undefined ? 'success' : 'textSecondary'}>
-                  {date !== undefined
+      <View ref={badgesRef}>
+        <Card>
+          {badgePaging.pageItems.map((def) => {
+            const date = earned[def.id];
+            const bar = date === undefined ? achievementProgress(def, snapshot) : null;
+            return (
+              <View
+                key={def.id}
+                accessible
+                accessibilityLabel={`${def.name}. ${def.description} ${
+                  date !== undefined
                     ? earnedOn(date)
                     : bar
-                      ? `${bar.value}/${bar.goal}`
-                      : 'Locked'}
+                      ? `${bar.value} of ${bar.goal}`
+                      : 'Not earned yet'
+                }`}
+                style={styles.badge}
+              >
+                <View style={styles.badgeTop}>
+                  <Text variant="label" color={date !== undefined ? 'text' : 'textSecondary'}>
+                    {def.name}
+                  </Text>
+                  <Text variant="caption" color={date !== undefined ? 'success' : 'textSecondary'}>
+                    {date !== undefined
+                      ? earnedOn(date)
+                      : bar
+                        ? `${bar.value}/${bar.goal}`
+                        : 'Locked'}
+                  </Text>
+                </View>
+                <Text variant="caption" color="textSecondary">
+                  {def.description}
                 </Text>
+                {bar ? (
+                  <ProgressBar
+                    value={bar.value}
+                    goal={bar.goal}
+                    accessibilityLabel={`${def.name} progress`}
+                  />
+                ) : null}
               </View>
-              <Text variant="caption" color="textSecondary">
-                {def.description}
-              </Text>
-              {bar ? (
-                <ProgressBar
-                  value={bar.value}
-                  goal={bar.goal}
-                  accessibilityLabel={`${def.name} progress`}
-                />
-              ) : null}
-            </View>
-          );
-        })}
-      </Card>
+            );
+          })}
+        </Card>
+      </View>
+      <Pagination
+        page={badgePaging.page}
+        pageCount={badgePaging.pageCount}
+        onChange={badgePaging.setPage}
+        noun="badges"
+        scrollTo={badgesRef}
+      />
     </Screen>
   );
 }

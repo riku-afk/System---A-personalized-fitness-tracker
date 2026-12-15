@@ -1,8 +1,18 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, Chip, ConfirmDialog, Screen, SegmentedControl, Text } from '@/components/ui';
+import {
+  Button,
+  Card,
+  Chip,
+  ConfirmDialog,
+  Pagination,
+  Screen,
+  SegmentedControl,
+  Text,
+  type ViewHandle,
+} from '@/components/ui';
 import { authErrorMessage } from '@/features/auth/errors';
 import {
   castVote,
@@ -18,6 +28,7 @@ import { PRESETS, presetDays } from '@/features/splits/presets';
 import { useSplitList } from '@/features/splits/useSplitList';
 import { SPLIT_EDIT_HREF, splitHref } from '@/lib/routes';
 import { showError, showSuccess } from '@/lib/toast';
+import { usePagination } from '@/lib/usePagination';
 import { useAuthStore } from '@/store/auth';
 import { useSplitDraft } from '@/store/splitDraft';
 import { useVotesStore } from '@/store/votes';
@@ -35,6 +46,8 @@ const SORTS: readonly { value: SplitSort; label: string }[] = [
   { value: 'top', label: 'Top' },
   { value: 'new', label: 'New' },
 ];
+
+const PAGE_SIZE = 5;
 
 export default function SplitsScreen() {
   const router = useRouter();
@@ -77,6 +90,11 @@ export default function SplitsScreen() {
   const mine = useSplitList(`mine:${reload}`, loadMine, uid, false);
 
   const list = tab === 'community' ? community : mine;
+
+  // Each tab and sort starts on its own first page.
+  const presetPaging = usePagination(PRESETS, PAGE_SIZE);
+  const listPaging = usePagination(list.splits, PAGE_SIZE, `${tab}:${sort}:${reload}`);
+  const listRef = useRef<ViewHandle>(null);
 
   const onVote = async (split: Split, next: -1 | 0 | 1) => {
     if (!uid || votingId) return;
@@ -139,18 +157,29 @@ export default function SplitsScreen() {
 
       <SegmentedControl label="Browse" options={TABS} value={tab} onChange={setTab} />
 
-      {tab === 'presets'
-        ? PRESETS.map((preset) => (
-            <SplitCard
-              key={preset.id}
-              name={preset.name}
-              description={preset.description}
-              days={presetDays(preset)}
-              tags={['Preset']}
-              onPress={() => router.push(splitHref(preset.id))}
-            />
-          ))
-        : null}
+      {tab === 'presets' ? (
+        <>
+          <View ref={listRef} style={styles.list}>
+            {presetPaging.pageItems.map((preset) => (
+              <SplitCard
+                key={preset.id}
+                name={preset.name}
+                description={preset.description}
+                days={presetDays(preset)}
+                tags={['Preset']}
+                onPress={() => router.push(splitHref(preset.id))}
+              />
+            ))}
+          </View>
+          <Pagination
+            page={presetPaging.page}
+            pageCount={presetPaging.pageCount}
+            onChange={presetPaging.setPage}
+            noun="presets"
+            scrollTo={listRef}
+          />
+        </>
+      ) : null}
 
       {tab === 'community' ? (
         <View style={styles.sortRow}>
@@ -193,38 +222,47 @@ export default function SplitsScreen() {
             </Text>
           ) : null}
 
-          {list.splits.map((split) => {
-            const own = split.authorUid === uid;
-            return (
-              <SplitCard
-                key={split.id}
-                name={split.name}
-                description={split.description}
-                days={split.days}
-                author={tab === 'community' ? split.authorUsername : undefined}
-                tags={
-                  tab === 'mine'
-                    ? [
-                        split.visibility === 'private' ? 'Private' : 'Public',
-                        ...(split.hidden ? ['Hidden'] : []),
-                      ]
-                    : undefined
-                }
-                voting={
-                  tab === 'community'
-                    ? {
-                        score: split.score,
-                        vote: voteOf(votes, split.id),
-                        onVote: (next) => void onVote(split, next),
-                        disabled: own || votingId !== null,
-                        disabledHint: own ? 'You cannot vote on your own split' : undefined,
-                      }
-                    : undefined
-                }
-                onPress={() => router.push(splitHref(split.id))}
-              />
-            );
-          })}
+          <View ref={listRef} style={styles.list}>
+            {listPaging.pageItems.map((split) => {
+              const own = split.authorUid === uid;
+              return (
+                <SplitCard
+                  key={split.id}
+                  name={split.name}
+                  description={split.description}
+                  days={split.days}
+                  author={tab === 'community' ? split.authorUsername : undefined}
+                  tags={
+                    tab === 'mine'
+                      ? [
+                          split.visibility === 'private' ? 'Private' : 'Public',
+                          ...(split.hidden ? ['Hidden'] : []),
+                        ]
+                      : undefined
+                  }
+                  voting={
+                    tab === 'community'
+                      ? {
+                          score: split.score,
+                          vote: voteOf(votes, split.id),
+                          onVote: (next) => void onVote(split, next),
+                          disabled: own || votingId !== null,
+                          disabledHint: own ? 'You cannot vote on your own split' : undefined,
+                        }
+                      : undefined
+                  }
+                  onPress={() => router.push(splitHref(split.id))}
+                />
+              );
+            })}
+          </View>
+          <Pagination
+            page={listPaging.page}
+            pageCount={listPaging.pageCount}
+            onChange={listPaging.setPage}
+            noun="splits"
+            scrollTo={listRef}
+          />
         </>
       ) : null}
 
@@ -243,5 +281,6 @@ export default function SplitsScreen() {
 
 const styles = StyleSheet.create({
   header: { gap: spacing.xs },
+  list: { gap: spacing.lg },
   sortRow: { flexDirection: 'row', gap: spacing.sm },
 });

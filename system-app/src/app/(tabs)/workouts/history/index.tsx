@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
+import { useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, Card, Chip, Screen, Text } from '@/components/ui';
+import { Button, Card, Chip, Pagination, Screen, Text, type ViewHandle } from '@/components/ui';
 import {
   formatDuration,
   formatSessionDate,
@@ -10,14 +11,19 @@ import {
 } from '@/features/sessions/logic';
 import { HISTORY_LIMIT } from '@/features/sessions/api';
 import { WORKOUTS_HREF } from '@/lib/routes';
+import { usePagination } from '@/lib/usePagination';
 import { useSessionsStore } from '@/store/sessions';
 import { radius, spacing, useTheme } from '@/theme';
+
+const PAGE_SIZE = 10;
 
 export default function HistoryScreen() {
   const router = useRouter();
   const sessions = useSessionsStore((s) => s.sessions);
   const loaded = useSessionsStore((s) => s.loaded);
   const error = useSessionsStore((s) => s.error);
+  const paging = usePagination(sessions, PAGE_SIZE);
+  const listRef = useRef<ViewHandle>(null);
 
   return (
     <Screen>
@@ -37,15 +43,24 @@ export default function HistoryScreen() {
         </Card>
       ) : null}
 
-      {sessions.map((session) => (
-        <SessionRow
-          key={session.id}
-          session={session}
-          onPress={() =>
-            router.push({ pathname: '/workouts/history/[id]', params: { id: session.id } })
-          }
-        />
-      ))}
+      <View ref={listRef} style={styles.list}>
+        {paging.pageItems.map((session) => (
+          <SessionRow
+            key={session.id}
+            session={session}
+            onPress={() =>
+              router.push({ pathname: '/workouts/history/[id]', params: { id: session.id } })
+            }
+          />
+        ))}
+      </View>
+      <Pagination
+        page={paging.page}
+        pageCount={paging.pageCount}
+        onChange={paging.setPage}
+        noun="workouts"
+        scrollTo={listRef}
+      />
 
       {sessions.length >= HISTORY_LIMIT ? (
         <Text variant="caption" color="textSecondary">
@@ -81,6 +96,7 @@ function SessionRow({ session, onPress }: { session: Session; onPress: () => voi
 }
 
 const styles = StyleSheet.create({
+  list: { gap: spacing.lg },
   row: { padding: spacing.lg, gap: spacing.sm, borderRadius: radius.lg, borderWidth: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

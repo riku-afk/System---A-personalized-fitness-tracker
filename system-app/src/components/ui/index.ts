@@ -6,6 +6,7 @@ export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
 export { DateField, type DateFieldProps } from './DateField';
 export { Input, type InputProps } from './Input';
 export { ModalSheet, type ModalSheetProps } from './ModalSheet';
-export { Screen, type ScreenProps } from './Screen';
+export { Pagination, type PaginationProps } from './Pagination';
+export { Screen, useScreenScroll, type ScreenProps, type ViewHandle } from './Screen';
 export { SegmentedControl, type SegmentedControlProps } from './SegmentedControl';
 export { Text, type TextProps } from './Text';
