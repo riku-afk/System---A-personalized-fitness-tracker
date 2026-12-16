@@ -54,8 +54,8 @@ export function WeeklyVolumeChart({ volumeByDay, today }: WeeklyVolumeChartProps
                   styles.bar,
                   {
                     height,
+                    // Full strength on every day: faded bars blended into the card and read as a duller green.
                     backgroundColor: value > 0 ? colors.primary : colors.surfaceAlt,
-                    opacity: value > 0 && !isToday ? 0.75 : 1,
                   },
                 ]}
               />
