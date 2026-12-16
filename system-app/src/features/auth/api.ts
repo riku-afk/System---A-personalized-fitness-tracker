@@ -23,6 +23,8 @@ import {
 } from 'firebase/firestore';
 
 import { AppAuthError } from '@/features/auth/errors';
+import { isGuestUid } from '@/features/guest/guestUser';
+import { subscribeToGuestProfile } from '@/features/guest/localApi';
 import { profileFromData } from '@/features/auth/profile';
 import type { UserProfile } from '@/features/auth/types';
 import { googleClientIds } from '@/lib/env';
@@ -55,6 +57,7 @@ export function subscribeToProfile(
   onProfile: (profile: UserProfile | null) => void,
   onError: (error: unknown) => void,
 ): () => void {
+  if (isGuestUid(uid)) return subscribeToGuestProfile(onProfile);
   return onSnapshot(
     userRef(uid),
     (snapshot) => onProfile(snapshot.exists() ? profileFromData(uid, snapshot.data()) : null),

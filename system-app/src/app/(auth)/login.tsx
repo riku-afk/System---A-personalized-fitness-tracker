@@ -10,6 +10,7 @@ import { signInWithGoogle, signInWithIdentifier } from '@/features/auth/api';
 import { authErrorMessage } from '@/features/auth/errors';
 import { loginSchema, type LoginValues } from '@/lib/schemas';
 import { showError, showSuccess } from '@/lib/toast';
+import { useGuestStore } from '@/store/guest';
 import { spacing } from '@/theme';
 
 export default function LoginScreen() {
@@ -110,6 +111,16 @@ export default function LoginScreen() {
           loading={googleLoading}
           disabled={busy}
         />
+        <Button
+          title="Continue as guest"
+          variant="ghost"
+          onPress={() => useGuestStore.getState().start()}
+          disabled={busy}
+        />
+        <Text variant="caption" color="textSecondary" style={{ textAlign: 'center' }}>
+          Guests train without an account. Everything stays on this phone until you connect Google
+          or email.
+        </Text>
 
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.xs }}>
           <Text color="textSecondary">No account?</Text>

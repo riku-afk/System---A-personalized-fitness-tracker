@@ -18,6 +18,8 @@ import {
 import { z } from 'zod';
 
 import type { WeekPlan } from '@/features/plan/anatomy';
+import { isGuestUid } from '@/features/guest/guestUser';
+import { applyGuestWeek, latestGuestBackup, restoreGuestBackup } from '@/features/guest/localApi';
 import { planDayData, planDocRef } from '@/features/plan/api';
 import {
   applyVote,
@@ -273,6 +275,10 @@ function parseBackup(id: string, data: unknown): PlanBackup | null {
 
 /** The most recent plan backup, or null. */
 export async function fetchLatestBackup(uid: string): Promise<PlanBackup | null> {
+  if (isGuestUid(uid)) {
+    const latest = latestGuestBackup();
+    return latest ? { ...latest, createdAt: new Date(latest.createdAt) } : null;
+  }
   const result = await getDocs(
     query(backupsCollection(uid), orderBy('createdAt', 'desc'), limit(1)),
   );
@@ -291,6 +297,15 @@ export async function applyWeekToPlan(
   current: WeekPlan,
   source: string,
 ): Promise<void> {
+  if (isGuestUid(uid)) {
+    const checked = {} as WeekPlan;
+    for (const key of DAY_KEYS) checked[key] = week[key] ? planDayData(week[key]) : null;
+    const backup = planIsEmpty(current)
+      ? null
+      : planBackupContentSchema.parse(backupContentFromPlan(current, source.slice(0, 60)));
+    applyGuestWeek(checked, backup);
+    return;
+  }
   const batch = writeBatch(db);
 
   if (!planIsEmpty(current)) {
@@ -311,6 +326,11 @@ export async function applyWeekToPlan(
 
 /** Puts the latest backup back as the plan and uses it up. */
 export async function restoreLatestBackup(uid: string): Promise<PlanBackup> {
+  if (isGuestUid(uid)) {
+    const restored = restoreGuestBackup();
+    if (!restored) throw new SplitError('no-backup');
+    return { ...restored, createdAt: new Date(restored.createdAt) };
+  }
   const backup = await fetchLatestBackup(uid);
   if (!backup) throw new SplitError('no-backup');
   const batch = writeBatch(db);

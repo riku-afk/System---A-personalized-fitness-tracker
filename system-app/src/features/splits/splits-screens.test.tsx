@@ -21,6 +21,7 @@ import type { Split } from '@/features/splits/logic';
 import type { PlanDay } from '@/lib/schemas';
 import { SPLIT_EDIT_HREF, WORKOUTS_HREF } from '@/lib/routes';
 import { showError, showSuccess } from '@/lib/toast';
+import { GUEST_UID } from '@/features/guest/guestUser';
 import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
 import { useSplitDraft } from '@/store/splitDraft';
@@ -504,4 +505,33 @@ describe('EditSplitScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Wednesday: not planned' }));
     expect(mockPush).toHaveBeenCalledWith('/splits/edit-day?day=wed');
   });
+});
+
+describe('SplitsScreen as a guest', () => {
+  beforeEach(() => {
+    useAuthStore.setState({
+      user: { uid: GUEST_UID } as never,
+      profile: { username: 'pip' } as never,
+    });
+  });
+
+  it('keeps presets working and fetches nothing online', async () => {
+    await render(<SplitsScreen />);
+    expect(screen.getByText('Push / Pull / Legs')).toBeOnTheScreen();
+    await waitFor(() => expect(mockBackup).toHaveBeenCalledWith(GUEST_UID));
+    expect(mockCommunity).not.toHaveBeenCalled();
+    expect(mockMine).not.toHaveBeenCalled();
+  });
+
+  it.each(['Community', 'Mine'])(
+    'asks the guest to connect an account on the %s tab',
+    async (tab) => {
+      await render(<SplitsScreen />);
+      await fireEvent.press(screen.getByRole('radio', { name: tab }));
+      expect(screen.getByText('Connect an account to use this')).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: 'Create a split' })).toBeNull();
+      expect(mockCommunity).not.toHaveBeenCalled();
+      expect(mockMine).not.toHaveBeenCalled();
+    },
+  );
 });

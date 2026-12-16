@@ -14,6 +14,12 @@ import {
 } from 'firebase/firestore';
 
 import type { Reward } from '@/features/gamification/award';
+import { isGuestUid } from '@/features/guest/guestUser';
+import {
+  deleteGuestSession,
+  saveGuestSession,
+  subscribeToGuestSessions,
+} from '@/features/guest/localApi';
 import { buildSessionContent, type ActiveSession, type Session } from '@/features/sessions/logic';
 import { db } from '@/lib/firebase';
 import { sessionContentSchema } from '@/lib/schemas';
@@ -61,6 +67,7 @@ export function subscribeToSessions(
   onSessions: (sessions: Session[]) => void,
   onError: (error: unknown) => void,
 ): () => void {
+  if (isGuestUid(uid)) return subscribeToGuestSessions(onSessions);
   const recent = query(sessionsCollection(uid), orderBy('startedAt', 'desc'), limit(HISTORY_LIMIT));
   return onSnapshot(
     recent,
@@ -95,6 +102,13 @@ export async function saveSession(
 ): Promise<Session> {
   const content = buildSessionContent(active, reward?.breakdown.total ?? 0);
   if (!content) throw new SessionSaveError('nothing-logged');
+
+  if (isGuestUid(uid)) {
+    // On this phone: no network, no timeout, nothing to retry.
+    const saved = saveGuestSession(active, content.xpEarned, reward?.patch, finishedAt);
+    if (!saved) throw new SessionSaveError('nothing-logged');
+    return saved;
+  }
 
   const delayed = finishedAt !== undefined && Date.now() - finishedAt > SERVER_CLOCK_WINDOW_MS;
   const endedAtMs =
@@ -142,5 +156,6 @@ async function alreadySaved(uid: string, id: string, error: unknown): Promise<bo
 }
 
 export async function deleteSession(uid: string, id: string): Promise<void> {
+  if (isGuestUid(uid)) return deleteGuestSession(id);
   await deleteDoc(sessionDocRef(uid, id));
 }

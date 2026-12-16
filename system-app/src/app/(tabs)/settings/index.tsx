@@ -6,6 +6,8 @@ import { Button, Screen, ScreenHeader, SegmentedControl, Text } from '@/componen
 import { getCurrentUser, hasPasswordLogin, signOutUser } from '@/features/auth/api';
 import { authErrorMessage } from '@/features/auth/errors';
 import type { ThemePreference } from '@/features/auth/types';
+import { GuestNotice } from '@/features/guest/components/GuestNotice';
+import { isGuestUid } from '@/features/guest/guestUser';
 import { SettingsGroup, SettingsLink } from '@/features/settings/components/SettingsGroup';
 import { TimeField } from '@/features/settings/components/TimeField';
 import { updateSettings } from '@/features/settings/api';
@@ -35,7 +37,8 @@ export default function SettingsScreen() {
 
   const notifications = profile?.settings.notifications ?? false;
   const reminderTime = profile?.settings.reminderTime ?? DEFAULT_REMINDER_TIME;
-  const canChangePassword = hasPasswordLogin(getCurrentUser());
+  const guest = isGuestUid(uid);
+  const canChangePassword = !guest && hasPasswordLogin(getCurrentUser());
   const remindersUnavailable = Platform.OS === 'web';
 
   const save = async (patch: Parameters<typeof updateSettings>[1], failure: string) => {
@@ -85,12 +88,17 @@ export default function SettingsScreen() {
     <Screen>
       <ScreenHeader eyebrow="Preferences" title="Settings" trailing={<MyAvatar size={56} />} />
 
+      {guest ? <GuestNotice /> : null}
       <SyncGroup />
 
       <SettingsGroup title="Account">
         <SettingsLink
           title="Edit profile"
-          detail={`${profile?.username ?? ''} · ${profile?.email ?? ''}`}
+          detail={
+            guest
+              ? (profile?.username ?? '')
+              : `${profile?.username ?? ''} · ${profile?.email ?? ''}`
+          }
           onPress={() => router.push(SETTINGS_PROFILE_HREF)}
         />
         {canChangePassword ? (
@@ -145,7 +153,9 @@ export default function SettingsScreen() {
         />
       </SettingsGroup>
 
-      <Button title="Log out" variant="secondary" onPress={() => void onLogout()} />
+      {guest ? null : (
+        <Button title="Log out" variant="secondary" onPress={() => void onLogout()} />
+      )}
     </Screen>
   );
 }

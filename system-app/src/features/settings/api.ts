@@ -10,6 +10,8 @@ import {
 } from 'firebase/firestore';
 
 import { AppAuthError } from '@/features/auth/errors';
+import { isGuestUid } from '@/features/guest/guestUser';
+import { eraseGuestData, updateGuestProfile, updateGuestSettings } from '@/features/guest/localApi';
 import { deleteMySplits, renameAuthorOnSplits } from '@/features/splits/api';
 import { DAY_KEYS } from '@/lib/dates';
 import { deleteAllDocs } from '@/lib/deleteAll';
@@ -30,6 +32,7 @@ const usernameRef = (username: string) => doc(db, 'usernames', username);
 /** Writes only the settings that changed (`settings.theme`, ...), after validating them. */
 export async function updateSettings(uid: string, patch: SettingsPatch): Promise<void> {
   const parsed = settingsPatchSchema.parse(patch);
+  if (isGuestUid(uid)) return updateGuestSettings(parsed);
   const fields = Object.fromEntries(
     Object.entries(parsed).map(([key, value]) => [`settings.${key}`, value]),
   );
@@ -52,6 +55,7 @@ export async function updateProfile(
   currentUsername: string,
   input: ProfileEditValues,
 ): Promise<boolean> {
+  if (isGuestUid(owner.uid)) return updateGuestProfile(input);
   const profile = profileEditSchema.parse({
     ...input,
     username: normalizeUsername(input.username),
@@ -102,6 +106,7 @@ export interface DeleteDataOptions {
  * deletes what is left, so running it again after a failure is safe.
  */
 export async function deleteAccountData(uid: string, options: DeleteDataOptions): Promise<void> {
+  if (isGuestUid(uid)) return eraseGuestData();
   await deleteAllDocs(collection(db, 'users', uid, 'sessions'));
   await deleteAllDocs(collection(db, 'users', uid, 'planBackups'));
 

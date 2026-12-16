@@ -8,6 +8,12 @@ import {
 } from 'firebase/firestore';
 
 import { emptyWeekPlan, type WeekPlan } from '@/features/plan/anatomy';
+import { isGuestUid } from '@/features/guest/guestUser';
+import {
+  deleteGuestPlanDay,
+  saveGuestPlanDay,
+  subscribeToGuestPlan,
+} from '@/features/guest/localApi';
 import { isDayKey, type DayKey } from '@/lib/dates';
 import { db } from '@/lib/firebase';
 import { planDaySchema, type PlanDay } from '@/lib/schemas';
@@ -28,6 +34,7 @@ export function subscribeToPlan(
   onPlan: (plan: WeekPlan) => void,
   onError: (error: unknown) => void,
 ): () => void {
+  if (isGuestUid(uid)) return subscribeToGuestPlan(onPlan);
   return onSnapshot(
     planCollection(uid),
     (snapshot) => {
@@ -51,9 +58,12 @@ export function planDayData(input: PlanDay): PlanDay {
 
 /** Validates, then writes the day. */
 export async function savePlanDay(uid: string, day: DayKey, input: PlanDay): Promise<void> {
-  await setDoc(planDocRef(uid, day), { ...planDayData(input), updatedAt: serverTimestamp() });
+  const data = planDayData(input);
+  if (isGuestUid(uid)) return saveGuestPlanDay(day, data);
+  await setDoc(planDocRef(uid, day), { ...data, updatedAt: serverTimestamp() });
 }
 
 export async function deletePlanDay(uid: string, day: DayKey): Promise<void> {
+  if (isGuestUid(uid)) return deleteGuestPlanDay(day);
   await deleteDoc(planDocRef(uid, day));
 }

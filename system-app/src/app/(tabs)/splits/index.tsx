@@ -23,6 +23,7 @@ import {
   restoreLatestBackup,
   type PlanBackup,
 } from '@/features/splits/api';
+import { isGuestUid } from '@/features/guest/guestUser';
 import { SplitCard } from '@/features/splits/components/SplitCard';
 import { sortSplits, voteOf, type Split, type SplitSort } from '@/features/splits/logic';
 import { PRESETS, presetDays } from '@/features/splits/presets';
@@ -82,10 +83,15 @@ export default function SplitsScreen() {
     }, [uid]),
   );
 
-  const loadCommunity = useCallback(() => fetchCommunitySplits(sort), [sort]);
+  // Guests have no account: the shared library needs one, so nothing is fetched for them.
+  const guest = isGuestUid(uid);
+  const loadCommunity = useCallback(
+    () => (guest ? Promise.resolve([]) : fetchCommunitySplits(sort)),
+    [guest, sort],
+  );
   const loadMine = useCallback(
-    async () => sortSplits(uid ? await fetchMySplits(uid) : [], 'new'),
-    [uid],
+    async () => sortSplits(uid && !guest ? await fetchMySplits(uid) : [], 'new'),
+    [uid, guest],
   );
   const community = useSplitList(`community:${sort}:${reload}`, loadCommunity, uid, true);
   const mine = useSplitList(`mine:${reload}`, loadMine, uid, false);
@@ -178,7 +184,19 @@ export default function SplitsScreen() {
         </>
       ) : null}
 
-      {tab === 'community' ? (
+      {guest && tab !== 'presets' ? (
+        <Card>
+          <Text variant="label">Connect an account to use this</Text>
+          <Text color="textSecondary">
+            {tab === 'community'
+              ? 'Browsing and voting on community splits needs an account, because they are shared online.'
+              : 'Creating and sharing your own splits needs an account, because they are stored online.'}{' '}
+            Presets and your plan keep working on this phone.
+          </Text>
+        </Card>
+      ) : null}
+
+      {tab === 'community' && !guest ? (
         <View style={styles.sortRow}>
           {SORTS.map((option) => (
             <Chip
@@ -192,9 +210,9 @@ export default function SplitsScreen() {
         </View>
       ) : null}
 
-      {tab === 'mine' ? <Button title="Create a split" onPress={createSplit} /> : null}
+      {tab === 'mine' && !guest ? <Button title="Create a split" onPress={createSplit} /> : null}
 
-      {tab !== 'presets' ? (
+      {tab !== 'presets' && !guest ? (
         <>
           {list.loading ? <LoadingList label="Loading splits" /> : null}
 

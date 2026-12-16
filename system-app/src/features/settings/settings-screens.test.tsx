@@ -15,6 +15,7 @@ import {
   signOutUser,
 } from '@/features/auth/api';
 import type { UserProfile } from '@/features/auth/types';
+import { GUEST_UID } from '@/features/guest/guestUser';
 import { emptyWeekPlan } from '@/features/plan/anatomy';
 import { deleteAccountData, updateProfile, updateSettings } from '@/features/settings/api';
 import { requestReminderPermission, syncReminders } from '@/features/settings/notifications';
@@ -24,6 +25,7 @@ import type { PlanDay } from '@/lib/schemas';
 import { SETTINGS_PASSWORD_HREF, SETTINGS_PROFILE_HREF, TERMS_HREF } from '@/lib/routes';
 import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
+import { useGuestStore } from '@/store/guest';
 import { usePlanStore } from '@/store/plan';
 import { useThemeStore } from '@/store/theme';
 import { useVotesStore } from '@/store/votes';
@@ -588,5 +590,61 @@ describe('useReminderSync', () => {
     await rerender({ plan: { ...plan, tue: training } });
     expect(mockSync).toHaveBeenCalledTimes(2);
     expect(mockSync.mock.calls[1][0]).toHaveLength(2);
+  });
+});
+
+describe('Guest account screens', () => {
+  const asGuest = () =>
+    useAuthStore.setState({
+      user: { uid: GUEST_UID } as never,
+      profile: { ...profile(), uid: GUEST_UID, email: '' },
+    });
+
+  beforeEach(() => {
+    asGuest();
+    useGuestStore.getState().erase();
+    useGuestStore.setState({ active: true });
+  });
+
+  it('tells a guest the data lives on this phone, with no log out or password', async () => {
+    await render(<SettingsScreen />);
+    expect(screen.getByText('Saved on this phone only')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Log out' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Change password' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Edit profile' })).toBeTruthy();
+  });
+
+  it('does not show the guest note to a signed-in user', async () => {
+    signedIn();
+    await render(<SettingsScreen />);
+    expect(screen.queryByText('Saved on this phone only')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeTruthy();
+  });
+
+  it('erases the guest data from Edit profile after a confirmation', async () => {
+    useGuestStore.getState().setProfile({
+      username: 'jane',
+      sex: 'female',
+      birthday: '1995-06-15T00:00:00.000Z',
+      createdAt: 1,
+      xp: 10,
+      level: 1,
+      streak: { current: 0, best: 0, lastWorkoutDate: null },
+      totals: { workouts: 0, sets: 0, volume: 0, seconds: 0 },
+      achievements: {},
+      settings: { theme: 'system', notifications: false, reminderTime: '18:00' },
+    });
+    await render(<EditProfileScreen />);
+    expect(screen.queryByText(/cannot be changed here/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete account' })).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Erase guest data' }));
+    expect(useGuestStore.getState().profile).not.toBeNull();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Erase everything' }));
+
+    await waitFor(() => expect(useGuestStore.getState().profile).toBeNull());
+    expect(useGuestStore.getState().active).toBe(false);
+    expect(mockDeleteAuth).not.toHaveBeenCalled();
+    expect(mockDeleteData).not.toHaveBeenCalled();
   });
 });

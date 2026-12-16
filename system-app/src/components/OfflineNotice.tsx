@@ -1,14 +1,18 @@
 import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
+import { isGuestUid } from '@/features/guest/guestUser';
 import { useOffline } from '@/lib/useOnline';
+import { useAuthStore } from '@/store/auth';
 import { spacing, useTheme } from '@/theme';
 
 /** A slim bar shown at the top of every screen while there is no connection. */
 export function OfflineNotice() {
   const offline = useOffline();
+  // A guest saves on this phone, so there is nothing to wait for.
+  const guest = useAuthStore((s) => isGuestUid(s.user?.uid));
   const { colors } = useTheme();
-  if (!offline) return null;
+  if (!offline || guest) return null;
 
   return (
     <View

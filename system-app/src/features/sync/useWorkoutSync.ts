@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { useSessionStore } from '@/store/session';
 import { useSessionsStore } from '@/store/sessions';
 import { useAuthStore } from '@/store/auth';
+import { isGuestUid } from '@/features/guest/guestUser';
 import { useOffline } from '@/lib/useOnline';
 import { showSuccess } from '@/lib/toast';
 import {
@@ -40,7 +41,8 @@ export function useWorkoutSync(uid: string | undefined): void {
   const jobs = useOutboxStore((s) => s.jobs);
   const [tick, setTick] = useState(0);
   const waiting = pendingFor(jobs, uid).length;
-  const ready = Boolean(uid) && hydrated && profileReady && !offline;
+  // The guest account saves on this phone, so being offline never holds a workout back.
+  const ready = Boolean(uid) && hydrated && profileReady && (!offline || isGuestUid(uid));
 
   // Queued workouts show in history straight away.
   useEffect(() => {

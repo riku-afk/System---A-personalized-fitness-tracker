@@ -8,6 +8,8 @@ import { Button, Screen, Text } from '@/components/ui';
 import { DEFAULT_AVATAR } from '@/features/avatars/avatars';
 import { AvatarPicker } from '@/features/avatars/components/AvatarPicker';
 import { createProfile, getCurrentUser, signOutUser } from '@/features/auth/api';
+import { createGuestProfile } from '@/features/guest/localApi';
+import { isGuestUid } from '@/features/guest/guestUser';
 import {
   BirthdayField,
   ConsentField,
@@ -19,11 +21,13 @@ import { profileSetupSchema, type ProfileSetupValues } from '@/lib/schemas';
 import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
 import { useAvatarStore } from '@/store/avatar';
+import { useGuestStore } from '@/store/guest';
 import { spacing } from '@/theme';
 
 /** Shown after the first Google sign-in, or when a profile was never finished. */
 export default function ProfileSetupScreen() {
   const email = useAuthStore((s) => s.user?.email);
+  const guest = useAuthStore((s) => isGuestUid(s.user?.uid));
   const [avatar, setAvatar] = useState(() => useAvatarStore.getState().pending ?? DEFAULT_AVATAR);
   const {
     control,
@@ -36,6 +40,17 @@ export default function ProfileSetupScreen() {
   });
 
   const onSubmit = handleSubmit(async ({ username, sex, birthday }) => {
+    if (guest) {
+      // Nothing leaves the phone: the profile, and the picture, are stored right here.
+      useAvatarStore.getState().setPending(avatar);
+      try {
+        createGuestProfile({ username, sex, birthday });
+        showSuccess('Profile saved', 'Welcome to System.');
+      } catch (error) {
+        showError('Could not save profile', authErrorMessage(error));
+      }
+      return;
+    }
     const user = getCurrentUser();
     if (!user) return;
     // Kept on this device and handed to the account once the profile is saved.
@@ -60,7 +75,12 @@ export default function ProfileSetupScreen() {
           Finish your profile
         </Text>
         <Text color="textSecondary">
-          {email ? `Signed in as ${email}. ` : ''}Pick a username and tell us a bit about you.
+          {guest
+            ? 'You are a guest: your profile and progress stay on this phone. '
+            : email
+              ? `Signed in as ${email}. `
+              : ''}
+          Pick a username and tell us a bit about you.
         </Text>
       </View>
 
@@ -72,9 +92,9 @@ export default function ProfileSetupScreen() {
 
       <Button title="Save and continue" onPress={() => void onSubmit()} loading={isSubmitting} />
       <Button
-        title="Use a different account"
+        title={guest ? 'Back to log in' : 'Use a different account'}
         variant="ghost"
-        onPress={() => void signOutUser()}
+        onPress={() => (guest ? useGuestStore.getState().leave() : void signOutUser())}
         disabled={isSubmitting}
       />
     </Screen>

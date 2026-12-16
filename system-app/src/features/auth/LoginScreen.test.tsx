@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 
 import { signInWithGoogle, signInWithIdentifier } from '@/features/auth/api';
 import { showError, showSuccess } from '@/lib/toast';
+import { useGuestStore } from '@/store/guest';
 import * as theme from '@/theme';
 
 import LoginScreen from '@/app/(auth)/login';
@@ -90,5 +91,19 @@ describe('LoginScreen', () => {
     await waitFor(() => expect(mockGoogle).toHaveBeenCalled());
     expect(showSuccess).not.toHaveBeenCalled();
     expect(showError).not.toHaveBeenCalled();
+  });
+});
+
+describe('LoginScreen guest mode', () => {
+  it('lets the user continue as a guest without signing in', async () => {
+    useGuestStore.getState().erase();
+    await render(<LoginScreen />);
+    expect(useGuestStore.getState().active).toBe(false);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue as guest' }));
+
+    expect(useGuestStore.getState().active).toBe(true);
+    expect(mockSignIn).not.toHaveBeenCalled();
+    expect(mockGoogle).not.toHaveBeenCalled();
   });
 });

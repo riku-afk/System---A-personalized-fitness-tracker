@@ -7,6 +7,8 @@ import { Button, Card, LoadingCard, Screen, Text } from '@/components/ui';
 import { AvatarPicker } from '@/features/avatars/components/AvatarPicker';
 import { BirthdayField, SexField, UsernameField } from '@/features/auth/components/ProfileFields';
 import { AppAuthError, authErrorMessage } from '@/features/auth/errors';
+import { EraseGuestSheet } from '@/features/guest/components/EraseGuestSheet';
+import { isGuestUid } from '@/features/guest/guestUser';
 import { DeleteAccountSheet } from '@/features/settings/components/DeleteAccountSheet';
 import { updateProfile } from '@/features/settings/api';
 import { profileEditSchema, type ProfileEditValues, type ProfileSetupValues } from '@/lib/schemas';
@@ -34,6 +36,7 @@ function ProfileForm() {
   const { colors } = useTheme();
   const profile = useAuthStore((s) => s.profile);
   const [deleting, setDeleting] = useState(false);
+  const guest = isGuestUid(profile?.uid);
   const savedAvatar = useAvatarId(profile?.uid);
   const [avatar, setAvatar] = useState(savedAvatar);
   const {
@@ -80,9 +83,11 @@ function ProfileForm() {
       <UsernameField control={fieldControl} />
       <SexField control={fieldControl} />
       <BirthdayField control={fieldControl} />
-      <Text variant="caption" color="textSecondary">
-        Your email ({profile?.email}) cannot be changed here.
-      </Text>
+      {guest ? null : (
+        <Text variant="caption" color="textSecondary">
+          Your email ({profile?.email}) cannot be changed here.
+        </Text>
+      )}
       <Button title="Save changes" onPress={() => void onSubmit()} loading={isSubmitting} />
 
       <View style={styles.danger}>
@@ -91,14 +96,23 @@ function ProfileForm() {
         </Text>
         <Card style={{ borderColor: colors.danger }}>
           <Text color="textSecondary">
-            Delete your account and everything stored with it. All your progress will be lost
-            forever. This cannot be undone.
+            {guest
+              ? 'Erase the guest account and everything stored on this phone. All your progress will be lost forever. This cannot be undone.'
+              : 'Delete your account and everything stored with it. All your progress will be lost forever. This cannot be undone.'}
           </Text>
-          <Button title="Delete account" variant="danger" onPress={() => setDeleting(true)} />
+          <Button
+            title={guest ? 'Erase guest data' : 'Delete account'}
+            variant="danger"
+            onPress={() => setDeleting(true)}
+          />
         </Card>
       </View>
 
-      <DeleteAccountSheet visible={deleting} onClose={() => setDeleting(false)} />
+      {guest ? (
+        <EraseGuestSheet visible={deleting} onClose={() => setDeleting(false)} />
+      ) : (
+        <DeleteAccountSheet visible={deleting} onClose={() => setDeleting(false)} />
+      )}
     </Screen>
   );
 }

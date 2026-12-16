@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, Text } from '@/components/ui';
+import { isGuestUid } from '@/features/guest/guestUser';
 import { SettingsGroup } from '@/features/settings/components/SettingsGroup';
 import { pendingFor, useOutboxStore } from '@/features/sync/outbox';
 import { syncPendingWorkouts } from '@/features/sync/syncWorkouts';
@@ -18,7 +19,7 @@ export function SyncGroup() {
   const [syncing, setSyncing] = useState(false);
 
   const waiting = pendingFor(jobs, uid);
-  if (!uid || waiting.length === 0) return null;
+  if (!uid || isGuestUid(uid) || waiting.length === 0) return null;
   const failed = waiting.some((job) => job.attempts > 0 && job.lastError !== null);
 
   const syncNow = async () => {
