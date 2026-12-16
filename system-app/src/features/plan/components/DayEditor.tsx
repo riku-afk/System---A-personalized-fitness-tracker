@@ -59,6 +59,10 @@ export interface DayEditorProps {
   errorTitle?: string;
 }
 
+/** Exercises drawn at first, and added each time the list is scrolled to its end. */
+const INITIAL_EXERCISES = 5;
+const EXERCISES_PER_BATCH = 5;
+
 type Editing = { exercise: PlanExercise; isNew: boolean };
 
 export function DayEditor({
@@ -74,6 +78,8 @@ export function DayEditor({
   const { colors } = useTheme();
 
   const [exercises, setExercises] = useState<PlanExercise[]>(existing?.exercises ?? []);
+  // Only the first few exercises are drawn; the rest load as the list is scrolled.
+  const [shown, setShown] = useState(INITIAL_EXERCISES);
   const [listError, setListError] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -92,6 +98,8 @@ export function DayEditor({
 
   const addExercises = (added: PlanExercise[]) => {
     setExercises((current) => [...current, ...added].slice(0, MAX_EXERCISES_PER_DAY));
+    // Show what was just added, even when the list has not been scrolled that far.
+    setShown(exercises.length + added.length);
     setListError(null);
   };
 
@@ -129,7 +137,11 @@ export function DayEditor({
     <Screen scroll={false}>
       <ReorderableList
         panGesture={listPanGesture}
-        data={restDay ? [] : exercises}
+        data={restDay ? [] : exercises.slice(0, shown)}
+        onEndReached={() =>
+          setShown((count) => Math.min(count + EXERCISES_PER_BATCH, exercises.length))
+        }
+        onEndReachedThreshold={0.5}
         keyExtractor={(item) => item.id}
         onReorder={({ from, to }) => setExercises((current) => reorderItems(current, from, to))}
         renderItem={({ item, index }) => (

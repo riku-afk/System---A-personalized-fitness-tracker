@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { AnatomyMap } from '@/components/AnatomyMap';
 import { Pip } from '@/components/Pip';
@@ -22,6 +22,7 @@ import {
   weeklyMuscleCounts,
   type BodySide,
 } from '@/features/plan/anatomy';
+import { ScreenScrollContext, useScrollKeeper } from '@/components/ui/Screen';
 import { WeekStrip } from '@/features/plan/components/WeekStrip';
 import { formatMuscles, formatPrescription } from '@/features/plan/exercises';
 import { useStartWorkout } from '@/features/sessions/useStartWorkout';
@@ -32,12 +33,16 @@ import type { PlanExercise } from '@/lib/schemas';
 import { useInfiniteList } from '@/lib/useInfiniteList';
 import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
-import { featurePanel, spacing, useTheme } from '@/theme';
+import { featurePanel, radius, spacing, useTheme } from '@/theme';
 
 type ViewMode = 'day' | 'week';
 
-/** Exercises of a day revealed at a time as the screen scrolls. */
+/** Exercises of a day revealed at a time as its list scrolls. */
 const EXERCISES_PER_BATCH = 8;
+/** The exercise list is a fixed-height box that scrolls inside the screen. */
+const EXERCISE_LIST_HEIGHT = 360;
+/** Start the next batch this close (dp) to the end of that box. */
+const EXERCISE_LIST_LOAD_DISTANCE = 120;
 
 const MODE_OPTIONS = [
   { value: 'day', label: 'Day' },
@@ -315,9 +320,30 @@ function DayDetails({ loaded, dayKey, day, canStart, onStart, onEdit }: DayDetai
   );
 }
 
-/** The day's exercises, loaded a batch at a time as the screen scrolls. */
+/**
+ * The day's exercises in a fixed-height box. The box scrolls on its own and loads the next
+ * batch as it nears its end; the rest of the screen keeps its length.
+ */
 function ExerciseLines({ exercises }: { exercises: PlanExercise[] }) {
-  const list = useInfiniteList(exercises, EXERCISES_PER_BATCH);
+  const { colors } = useTheme();
+  const { ref, api, scrollProps } = useScrollKeeper();
+  return (
+    <ScreenScrollContext.Provider value={api}>
+      <ScrollView
+        ref={ref}
+        nestedScrollEnabled
+        style={[styles.exerciseBox, { borderColor: colors.border }]}
+        accessibilityLabel={`Exercises, ${exercises.length} in total`}
+        {...scrollProps}
+      >
+        <ExerciseBatch exercises={exercises} />
+      </ScrollView>
+    </ScreenScrollContext.Provider>
+  );
+}
+
+function ExerciseBatch({ exercises }: { exercises: PlanExercise[] }) {
+  const list = useInfiniteList(exercises, EXERCISES_PER_BATCH, EXERCISE_LIST_LOAD_DISTANCE);
   return (
     <View>
       {list.visible.map((exercise, index) => (
@@ -372,5 +398,11 @@ const styles = StyleSheet.create({
   swatch: { width: 14, height: 14, borderRadius: 4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   section: { gap: spacing.md },
+  exerciseBox: {
+    maxHeight: EXERCISE_LIST_HEIGHT,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+  },
   line: { paddingVertical: spacing.md, gap: 2 },
 });
