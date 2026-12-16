@@ -6,6 +6,7 @@ import Animated, {
   Easing,
   interpolate,
   ReduceMotion,
+  ReducedMotionConfig,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -16,6 +17,7 @@ import Animated, {
 
 import { getItem, type ItemId, type ItemKind } from '@/features/pet/items';
 import { useReduceMotion } from '@/features/pet/useReduceMotion';
+import { usePetMotionStore } from '@/store/petMotion';
 import { useTheme } from '@/theme';
 import { petArt, petArtLabel, type PetMood, type PetStage } from '../../../assets/system/pet';
 
@@ -66,6 +68,7 @@ export function PetSprite({
 }: PetSpriteProps) {
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
+  const alwaysAnimate = usePetMotionStore((s) => s.alwaysAnimate);
   const appActive = useAppActive();
   const still = reduceMotion || paused || !appActive;
 
@@ -278,6 +281,8 @@ export function PetSprite({
       accessibilityLabel={petArtLabel(name, stage, mood)}
       style={dim}
     >
+      {/* Reanimated skips animations on its own while the phone asks for less motion. */}
+      {alwaysAnimate ? <ReducedMotionConfig mode={ReduceMotion.Never} /> : null}
       <Animated.View
         pointerEvents="none"
         style={[

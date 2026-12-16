@@ -19,11 +19,13 @@ import {
   type PetMood,
 } from '@/features/pet/pet';
 import { PetSprite, type PetAction } from '@/features/pet/PetSprite';
+import { useSystemReduceMotion } from '@/features/pet/useReduceMotion';
 import { RenameSheet } from '@/features/pet/RenameSheet';
 import { usePet } from '@/features/pet/usePet';
 import { useGoBack } from '@/lib/useGoBack';
 import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
+import { usePetMotionStore } from '@/store/petMotion';
 import { spacing, useTheme } from '@/theme';
 import { petArt } from '../../../assets/system/pet';
 
@@ -69,6 +71,9 @@ function PipContent() {
   const focused = useIsFocused();
   const uid = useAuthStore((s) => s.user?.uid);
   const view = usePet();
+  const systemReduce = useSystemReduceMotion();
+  const alwaysAnimate = usePetMotionStore((s) => s.alwaysAnimate);
+  const setAlwaysAnimate = usePetMotionStore((s) => s.setAlwaysAnimate);
 
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideAt, setGuideAt] = useState(0);
@@ -204,6 +209,21 @@ function PipContent() {
         <Need label="Happiness" value={happiness} />
       </Card>
 
+      {systemReduce ? (
+        <Card>
+          <Text color="textSecondary">
+            {alwaysAnimate
+              ? 'Your phone asks for less motion, but ' + pet.name + ' is set to keep moving.'
+              : 'Your phone asks for less motion, so ' + pet.name + ' stays still.'}
+          </Text>
+          <Button
+            title={alwaysAnimate ? 'Follow my phone setting' : 'Let ' + pet.name + ' move anyway'}
+            variant="secondary"
+            onPress={() => setAlwaysAnimate(!alwaysAnimate)}
+          />
+        </Card>
+      ) : null}
+
       {hint ? (
         <Card>
           <Text>{hint.text}</Text>
@@ -214,38 +234,54 @@ function PipContent() {
       <Text variant="heading" accessibilityRole="header">
         Shop
       </Text>
-      {ITEMS.map((each) => {
-        const block = canUseItem(each, pet, coins, now);
-        return (
-          <Card key={each.id} style={styles.item}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${each.label}. ${effectText(each)}. ${each.price} coins. Details`}
-              onPress={() => setSelected(each.id)}
-              style={styles.itemMain}
-            >
-              <Image source={petArt.items[each.id]} style={styles.itemImage} contentFit="contain" />
-              <View style={styles.itemText}>
-                <Text variant="label">{each.label}</Text>
-                <Text variant="caption" color="textSecondary">
-                  {effectText(each)}
+      <View style={styles.grid}>
+        {ITEMS.map((each) => {
+          const block = canUseItem(each, pet, coins, now);
+          return (
+            <Card key={each.id} style={styles.tile}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${each.label}. ${effectText(each)}. ${each.price} coins. Details`}
+                onPress={() => setSelected(each.id)}
+                style={styles.tileMain}
+              >
+                <Image
+                  source={petArt.items[each.id]}
+                  style={styles.itemImage}
+                  contentFit="contain"
+                />
+                <Text variant="label" numberOfLines={1} style={styles.center}>
+                  {each.label}
                 </Text>
-                <Text variant="caption" color={block.ok ? 'textSecondary' : 'danger'}>
-                  {block.ok ? `${each.price} coins` : `${each.price} coins · ${block.reason}`}
+                <Text variant="caption" color="textSecondary" style={styles.center}>
+                  {each.price} coins
                 </Text>
-              </View>
-            </Pressable>
-            <Button
-              title="Give"
-              disabled={!block.ok || busy}
-              onPress={() => void give(each)}
-              accessibilityLabel={`Give ${each.label} to ${pet.name} for ${each.price} coins`}
-            />
-          </Card>
-        );
-      })}
+                <Text
+                  variant="caption"
+                  color={block.ok ? 'textSecondary' : 'danger'}
+                  style={styles.center}
+                  numberOfLines={2}
+                >
+                  {block.ok
+                    ? effectText(each)
+                        .replace('Fills ', '+')
+                        .replace(" of Pip's hunger", ' fullness')
+                        .replace('Adds ', '+')
+                    : block.reason}
+                </Text>
+              </Pressable>
+              <Button
+                title="Give"
+                disabled={!block.ok || busy}
+                onPress={() => void give(each)}
+                accessibilityLabel={`Give ${each.label} to ${pet.name} for ${each.price} coins`}
+              />
+            </Card>
+          );
+        })}
+      </View>
 
-      <Button title="Rename Pip" variant="ghost" onPress={() => setRenaming(true)} />
+      <Button title={`Rename ${pet.name}`} variant="ghost" onPress={() => setRenaming(true)} />
 
       <CareGuide
         visible={guideOpen || showGuide}
@@ -288,8 +324,9 @@ const styles = StyleSheet.create({
   stage: { alignItems: 'center' },
   need: { gap: spacing.xs },
   needTop: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
-  item: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  itemMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  itemImage: { width: 52, height: 52 },
-  itemText: { flex: 1, gap: 2 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  tile: { flexBasis: '30%', flexGrow: 1, gap: spacing.sm, padding: spacing.sm },
+  tileMain: { alignItems: 'center', gap: 2 },
+  center: { textAlign: 'center' },
+  itemImage: { width: 56, height: 56 },
 });

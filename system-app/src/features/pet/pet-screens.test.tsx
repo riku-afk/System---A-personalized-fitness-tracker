@@ -193,7 +193,7 @@ describe('Pip screen', () => {
     signIn();
     await render(<PipScreen />);
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Rename Pip' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Rename Mochi' }));
     const input = await screen.findByLabelText('Name');
     await fireEvent.changeText(input, 'Biscuit');
     await fireEvent.press(screen.getByRole('button', { name: 'Save name' }));

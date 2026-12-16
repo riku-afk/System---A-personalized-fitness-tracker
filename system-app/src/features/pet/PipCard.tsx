@@ -39,10 +39,12 @@ export function PipCard({ onOpen }: { onOpen: () => void }) {
             <Image source={petArt.currency.coin} style={styles.coin} contentFit="contain" />
             <Text variant="label">{coins} coins</Text>
           </View>
+          <View style={[styles.visit, { borderColor: colors.primary }]}>
+            <Text variant="label" style={{ color: colors.primary }}>
+              Visit
+            </Text>
+          </View>
         </View>
-        <Text variant="label" style={{ color: colors.primary }}>
-          Visit
-        </Text>
       </Card>
     </Pressable>
   );
@@ -53,4 +55,12 @@ const styles = StyleSheet.create({
   text: { flex: 1, gap: spacing.xs },
   coins: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   coin: { width: 18, height: 18 },
+  visit: {
+    alignSelf: 'flex-start',
+    marginTop: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderWidth: 1,
+    borderRadius: 999,
+  },
 });

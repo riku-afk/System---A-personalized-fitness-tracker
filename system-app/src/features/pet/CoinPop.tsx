@@ -4,6 +4,7 @@ import { StyleSheet } from 'react-native';
 import Animated, {
   Easing,
   ReduceMotion,
+  ReducedMotionConfig,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -11,6 +12,7 @@ import Animated, {
 
 import { Text } from '@/components/ui';
 import { useReduceMotion } from '@/features/pet/useReduceMotion';
+import { usePetMotionStore } from '@/store/petMotion';
 import { spacing } from '@/theme';
 import { petArt } from '../../../assets/system/pet';
 
@@ -20,6 +22,7 @@ import { petArt } from '../../../assets/system/pet';
  */
 export function CoinPop({ id, text }: { id: number; text: string }) {
   const reduceMotion = useReduceMotion();
+  const alwaysAnimate = usePetMotionStore((s) => s.alwaysAnimate);
   const t = useSharedValue(0);
 
   useEffect(() => {
@@ -51,6 +54,7 @@ export function CoinPop({ id, text }: { id: number; text: string }) {
       importantForAccessibility="no"
       style={[styles.wrap, style]}
     >
+      {alwaysAnimate ? <ReducedMotionConfig mode={ReduceMotion.Never} /> : null}
       <Animated.View style={coinStyle}>
         <Image source={petArt.currency.coin} style={styles.coin} contentFit="contain" />
       </Animated.View>
