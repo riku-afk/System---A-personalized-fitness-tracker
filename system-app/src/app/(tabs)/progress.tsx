@@ -1,10 +1,9 @@
-import { useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import Svg, { Circle } from 'react-native-svg';
 import { DataCard, MetricStrip } from '@/components/ui/DataCard';
 import { Pip } from '@/components/Pip';
-import { Card, Pagination, Screen, ScreenHeader, Text, type ViewHandle } from '@/components/ui';
+import { Card, Pagination, Screen, ScreenHeader, Text } from '@/components/ui';
 import { AchievementGlyph } from '@/features/gamification/components/AchievementGlyph';
 import { ACHIEVEMENTS, achievementProgress } from '@/features/gamification/achievements';
 import { ProgressBar } from '@/features/gamification/components/ProgressBar';
@@ -48,7 +47,6 @@ export default function ProgressScreen() {
   const weekly = weeklyQuests(plan, sessions, now);
   const earnedCount = ACHIEVEMENTS.filter((a) => a.id in earned).length;
   const badgePaging = usePagination(ACHIEVEMENTS, BADGES_PER_PAGE);
-  const badgesRef = useRef<ViewHandle>(null);
 
   return (
     <Screen>
@@ -67,7 +65,7 @@ export default function ProgressScreen() {
               now: Math.min(progress.xpForNext, progress.xpIntoLevel),
             }}
           >
-            <Svg width={66} height={66} style={StyleSheet.absoluteFill} accessible={false}>
+            <Svg width={66} height={66} style={StyleSheet.absoluteFill}>
               <Circle cx={33} cy={33} r={30} strokeWidth={6} fill="none" stroke={colors.border} />
               <Circle
                 cx={33}
@@ -144,7 +142,7 @@ export default function ProgressScreen() {
       <Text variant="heading" accessibilityRole="header">
         Badges · {earnedCount}/{ACHIEVEMENTS.length}
       </Text>
-      <View ref={badgesRef}>
+      <View>
         <Card>
           {badgePaging.pageItems.map((def) => {
             const date = earned[def.id];
@@ -200,7 +198,6 @@ export default function ProgressScreen() {
         pageCount={badgePaging.pageCount}
         onChange={badgePaging.setPage}
         noun="badges"
-        scrollTo={badgesRef}
       />
     </Screen>
   );

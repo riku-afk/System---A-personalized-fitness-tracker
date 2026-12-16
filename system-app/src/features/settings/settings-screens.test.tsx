@@ -247,10 +247,17 @@ describe('SettingsScreen', () => {
 
 describe('Delete account', () => {
   const openSheet = async () => {
-    await render(<SettingsScreen />);
+    await render(<EditProfileScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Delete account' }));
   };
-  const confirm = () => fireEvent.press(screen.getByRole('button', { name: 'Delete my account' }));
+  const next = () => fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+  const final = async () =>
+    fireEvent.press(await screen.findByRole('button', { name: 'Delete my account forever' }));
+  /** Both steps: password, Continue, then the final button. */
+  const confirm = async () => {
+    await next();
+    await final();
+  };
 
   beforeEach(() => {
     mockReauthPassword.mockResolvedValue(undefined);
@@ -259,11 +266,51 @@ describe('Delete account', () => {
     mockDeleteAuth.mockResolvedValue(undefined);
   });
 
+  it('lives in the edit profile screen, not in Settings', async () => {
+    await render(<SettingsScreen />);
+    expect(screen.queryByRole('button', { name: 'Delete account' })).toBeNull();
+    await screen.unmount();
+    await render(<EditProfileScreen />);
+    expect(screen.getByRole('button', { name: 'Delete account' })).toBeOnTheScreen();
+    expect(screen.getByText(/All your progress will be lost\s+forever/)).toBeOnTheScreen();
+  });
+
+  it('warns that all progress is lost forever before asking for anything', async () => {
+    await openSheet();
+    expect(screen.getByText('All your progress will be lost forever')).toBeOnTheScreen();
+    expect(screen.getByText(/nobody can bring it back/)).toBeOnTheScreen();
+  });
+
   it('asks for the password and does nothing until it is typed', async () => {
     await openSheet();
-    await confirm();
-    expect(await screen.findByText('Enter your password to confirm')).toBeOnTheScreen();
+    await next();
+    expect(await screen.findByText('Enter your password to continue')).toBeOnTheScreen();
     expect(mockReauthPassword).not.toHaveBeenCalled();
+    expect(mockDeleteData).not.toHaveBeenCalled();
+  });
+
+  it('needs a second, separate confirmation after the password', async () => {
+    await openSheet();
+    await fireEvent.changeText(screen.getByLabelText('Confirm with your password'), 'secret1');
+    await next();
+
+    // The password was checked, but nothing is deleted until the final button.
+    await waitFor(() => expect(mockReauthPassword).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('Are you sure?')).toBeOnTheScreen();
+    expect(screen.getByText('All your progress will be lost forever')).toBeOnTheScreen();
+    expect(mockDeleteData).not.toHaveBeenCalled();
+    expect(mockDeleteAuth).not.toHaveBeenCalled();
+
+    await final();
+    await waitFor(() => expect(mockDeleteAuth).toHaveBeenCalled());
+  });
+
+  it('can go back from the final confirmation without deleting', async () => {
+    await openSheet();
+    await fireEvent.changeText(screen.getByLabelText('Confirm with your password'), 'secret1');
+    await next();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Go back' }));
+    expect(await screen.findByLabelText('Confirm with your password')).toBeOnTheScreen();
     expect(mockDeleteData).not.toHaveBeenCalled();
   });
 
@@ -275,7 +322,8 @@ describe('Delete account', () => {
     await waitFor(() => expect(mockDeleteAuth).toHaveBeenCalled());
     expect(mockReauthPassword).toHaveBeenCalledWith(expect.anything(), 'secret1');
     expect(mockDeleteData).toHaveBeenCalledWith('u1', { deleteSplits: true });
-    expect(mockReauthPassword.mock.invocationCallOrder[0]).toBeLessThan(
+    // Signed in again right before deleting.
+    expect(mockReauthPassword.mock.invocationCallOrder.at(-1)).toBeLessThan(
       mockDeleteData.mock.invocationCallOrder[0],
     );
     expect(mockDeleteData.mock.invocationCallOrder[0]).toBeLessThan(
@@ -317,9 +365,11 @@ describe('Delete account', () => {
 
     await openSheet();
     await fireEvent.changeText(screen.getByLabelText('Confirm with your password'), 'nope');
-    await confirm();
+    await next();
 
     expect(await screen.findByText('Your current password is incorrect.')).toBeOnTheScreen();
+    // Stays on the password step: the final button never appears.
+    expect(screen.queryByRole('button', { name: 'Delete my account forever' })).toBeNull();
     expect(mockDeleteData).not.toHaveBeenCalled();
     expect(mockDeleteAuth).not.toHaveBeenCalled();
   });
@@ -343,6 +393,7 @@ describe('Delete account', () => {
     expect(screen.queryByLabelText('Confirm with your password')).toBeNull();
 
     await confirm();
+    await waitFor(() => expect(mockReauthGoogle).toHaveBeenCalled());
 
     await waitFor(() => expect(mockDeleteAuth).toHaveBeenCalled());
     expect(mockReauthGoogle).toHaveBeenCalled();

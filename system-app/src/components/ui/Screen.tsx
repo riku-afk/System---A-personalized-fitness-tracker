@@ -1,8 +1,8 @@
 import {
   createContext,
-  useCallback,
   useContext,
   useRef,
+  useState,
   type ComponentRef,
   type ReactNode,
   type RefObject,
@@ -30,11 +30,31 @@ export interface ScreenProps {
 /** What a ref to a `View` holds. */
 export type ViewHandle = ComponentRef<typeof View>;
 
-type ScrollToAnchor = (anchor: RefObject<ViewHandle | null>) => void;
+/** What a screen lets its content do with the scroll position. */
+export interface ScreenScroll {
+  /** The current scroll offset. */
+  getOffset: () => number;
+  /** Reports where `anchor` sits inside the scrolling content, once it has been laid out. */
+  measure: (anchor: RefObject<ViewHandle | null>, onMeasured: (y: number) => void) => void;
+  scrollTo: (y: number) => void;
+  /**
+   * Calls `listener` whenever the scrolling content changes size (a longer or shorter list).
+   * Returns a function that stops listening.
+   */
+  onContentChange: (listener: () => void) => () => void;
+}
 
-const ScreenScrollContext = createContext<ScrollToAnchor>(() => undefined);
+const NO_SCROLL: ScreenScroll = {
+  getOffset: () => 0,
+  measure: () => undefined,
+  scrollTo: () => undefined,
+  onContentChange: () => () => undefined,
+};
 
-/** Scrolls the surrounding Screen so `anchor` is at the top. Does nothing outside a scrolling Screen. */
+/** Exported for tests, which stand in for a scrolling Screen. */
+export const ScreenScrollContext = createContext<ScreenScroll>(NO_SCROLL);
+
+/** The surrounding Screen's scroll position. Does nothing outside a scrolling Screen. */
 export const useScreenScroll = () => useContext(ScreenScrollContext);
 
 /** Base screen: safe area, themed background, padding and keyboard handling. */
@@ -51,20 +71,33 @@ export function Screen({ children, scroll = true }: ScreenProps) {
   };
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
-  const scrollToAnchor = useCallback<ScrollToAnchor>((anchor) => {
-    const scrollView = scrollRef.current;
-    const target = anchor.current;
-    if (!scrollView || !target) return;
-    try {
-      target.measureLayout(
-        scrollView as unknown as Parameters<ViewHandle['measureLayout']>[0],
-        (_x, y) => scrollView.scrollTo({ y: Math.max(0, y - spacing.lg), animated: false }),
-        () => undefined,
-      );
-    } catch {
-      // Not measurable (for example in tests): leave the scroll position alone.
-    }
-  }, []);
+  const offsetRef = useRef(0);
+  const [listeners] = useState(() => new Set<() => void>());
+
+  const [scrollApi] = useState<ScreenScroll>(() => ({
+    getOffset: () => offsetRef.current,
+    measure: (anchor, onMeasured) => {
+      const scrollView = scrollRef.current;
+      const target = anchor.current;
+      if (!scrollView || !target) return;
+      try {
+        target.measureLayout(
+          scrollView as unknown as Parameters<ViewHandle['measureLayout']>[0],
+          (_x, y) => onMeasured(y),
+          () => undefined,
+        );
+      } catch {
+        // Not measurable (for example in tests): leave the scroll position alone.
+      }
+    },
+    scrollTo: (y) => scrollRef.current?.scrollTo({ y: Math.max(0, y), animated: false }),
+    onContentChange: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  }));
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: colors.background }]}>
@@ -74,11 +107,16 @@ export function Screen({ children, scroll = true }: ScreenProps) {
       >
         <OfflineNotice />
         {scroll ? (
-          <ScreenScrollContext.Provider value={scrollToAnchor}>
+          <ScreenScrollContext.Provider value={scrollApi}>
             <ScrollView
               ref={scrollRef}
               contentContainerStyle={contentStyle}
               keyboardShouldPersistTaps="handled"
+              scrollEventThrottle={16}
+              onContentSizeChange={() => listeners.forEach((listener) => listener())}
+              onScroll={(event) => {
+                offsetRef.current = event.nativeEvent.contentOffset.y;
+              }}
             >
               {children}
             </ScrollView>

@@ -1,17 +1,7 @@
 import { useRouter } from 'expo-router';
-import { useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import {
-  Button,
-  Card,
-  Chip,
-  LoadingList,
-  Pagination,
-  Screen,
-  Text,
-  type ViewHandle,
-} from '@/components/ui';
+import { Button, Card, Chip, LoadingList, Pagination, Screen, Text } from '@/components/ui';
 import {
   formatDuration,
   formatSessionDate,
@@ -32,7 +22,6 @@ export default function HistoryScreen() {
   const loaded = useSessionsStore((s) => s.loaded);
   const error = useSessionsStore((s) => s.error);
   const paging = usePagination(sessions, PAGE_SIZE);
-  const listRef = useRef<ViewHandle>(null);
 
   return (
     <Screen>
@@ -52,7 +41,7 @@ export default function HistoryScreen() {
         </Card>
       ) : null}
 
-      <View ref={listRef} style={styles.list}>
+      <View style={styles.list}>
         {paging.pageItems.map((session) => (
           <SessionRow
             key={session.id}
@@ -68,7 +57,6 @@ export default function HistoryScreen() {
         pageCount={paging.pageCount}
         onChange={paging.setPage}
         noun="workouts"
-        scrollTo={listRef}
       />
 
       {sessions.length >= HISTORY_LIMIT ? (

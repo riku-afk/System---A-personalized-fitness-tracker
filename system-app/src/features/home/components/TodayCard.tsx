@@ -30,7 +30,7 @@ export function TodayPanel({ children }: { children: ReactNode }) {
         importantForAccessibility="no-hide-descendants"
         style={styles.rings}
       >
-        <Svg width={270} height={270} accessible={false}>
+        <Svg width={270} height={270}>
           {[17, 43, 69, 95, 121].map((r) => (
             <Circle
               key={r}

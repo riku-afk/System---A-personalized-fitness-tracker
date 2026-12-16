@@ -29,7 +29,7 @@ export function DataCard({
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        <Svg width="100%" height="100%" accessible={false}>
+        <Svg width="100%" height="100%">
           <Defs>
             <LinearGradient id={id} x1="0%" y1="0%" x2="75%" y2="40%">
               <Stop offset="0" stopColor={colors.primary} stopOpacity={0.07} />

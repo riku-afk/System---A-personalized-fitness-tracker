@@ -1,12 +1,10 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
 import { Platform, StyleSheet, Switch, View } from 'react-native';
 
-import { Button, Card, Screen, ScreenHeader, SegmentedControl, Text } from '@/components/ui';
+import { Button, Screen, ScreenHeader, SegmentedControl, Text } from '@/components/ui';
 import { getCurrentUser, hasPasswordLogin, signOutUser } from '@/features/auth/api';
 import { authErrorMessage } from '@/features/auth/errors';
 import type { ThemePreference } from '@/features/auth/types';
-import { DeleteAccountSheet } from '@/features/settings/components/DeleteAccountSheet';
 import { SettingsGroup, SettingsLink } from '@/features/settings/components/SettingsGroup';
 import { TimeField } from '@/features/settings/components/TimeField';
 import { updateSettings } from '@/features/settings/api';
@@ -33,7 +31,6 @@ export default function SettingsScreen() {
   const profile = useAuthStore((s) => s.profile);
   const mode = useThemeStore((s) => s.mode);
   const setMode = useThemeStore((s) => s.setMode);
-  const [deleting, setDeleting] = useState(false);
 
   const notifications = profile?.settings.notifications ?? false;
   const reminderTime = profile?.settings.reminderTime ?? DEFAULT_REMINDER_TIME;
@@ -148,20 +145,6 @@ export default function SettingsScreen() {
       </SettingsGroup>
 
       <Button title="Log out" variant="secondary" onPress={() => void onLogout()} />
-
-      <View style={styles.danger}>
-        <Text variant="eyebrow" color="danger" accessibilityRole="header">
-          Danger zone
-        </Text>
-        <Card style={{ borderColor: colors.danger }}>
-          <Text color="textSecondary">
-            Delete your account and everything stored with it. This cannot be undone.
-          </Text>
-          <Button title="Delete account" variant="danger" onPress={() => setDeleting(true)} />
-        </Card>
-      </View>
-
-      <DeleteAccountSheet visible={deleting} onClose={() => setDeleting(false)} />
     </Screen>
   );
 }
@@ -169,5 +152,4 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   switchText: { flex: 1, gap: spacing.xs },
-  danger: { gap: spacing.sm },
 });

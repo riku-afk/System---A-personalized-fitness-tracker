@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -13,7 +13,6 @@ import {
   ScreenHeader,
   SegmentedControl,
   Text,
-  type ViewHandle,
 } from '@/components/ui';
 import { authErrorMessage } from '@/features/auth/errors';
 import {
@@ -96,7 +95,6 @@ export default function SplitsScreen() {
   // Each tab and sort starts on its own first page.
   const presetPaging = usePagination(PRESETS, PAGE_SIZE);
   const listPaging = usePagination(list.splits, PAGE_SIZE, `${tab}:${sort}:${reload}`);
-  const listRef = useRef<ViewHandle>(null);
 
   const onVote = async (split: Split, next: -1 | 0 | 1) => {
     if (!uid || votingId) return;
@@ -159,7 +157,7 @@ export default function SplitsScreen() {
 
       {tab === 'presets' ? (
         <>
-          <View ref={listRef} style={styles.list}>
+          <View style={styles.list}>
             {presetPaging.pageItems.map((preset) => (
               <SplitCard
                 key={preset.id}
@@ -176,7 +174,6 @@ export default function SplitsScreen() {
             pageCount={presetPaging.pageCount}
             onChange={presetPaging.setPage}
             noun="presets"
-            scrollTo={listRef}
           />
         </>
       ) : null}
@@ -222,7 +219,7 @@ export default function SplitsScreen() {
             </Text>
           ) : null}
 
-          <View ref={listRef} style={styles.list}>
+          <View style={styles.list}>
             {listPaging.pageItems.map((split) => {
               const own = split.authorUid === uid;
               return (
@@ -261,7 +258,6 @@ export default function SplitsScreen() {
             pageCount={listPaging.pageCount}
             onChange={listPaging.setPage}
             noun="splits"
-            scrollTo={listRef}
           />
         </>
       ) : null}

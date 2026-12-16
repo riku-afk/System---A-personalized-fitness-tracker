@@ -1,14 +1,18 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { useForm, type Control } from 'react-hook-form';
+import { StyleSheet, View } from 'react-native';
 
-import { Button, LoadingCard, Screen, Text } from '@/components/ui';
+import { Button, Card, LoadingCard, Screen, Text } from '@/components/ui';
 import { BirthdayField, SexField, UsernameField } from '@/features/auth/components/ProfileFields';
 import { AppAuthError, authErrorMessage } from '@/features/auth/errors';
+import { DeleteAccountSheet } from '@/features/settings/components/DeleteAccountSheet';
 import { updateProfile } from '@/features/settings/api';
 import { profileEditSchema, type ProfileEditValues, type ProfileSetupValues } from '@/lib/schemas';
 import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
+import { spacing, useTheme } from '@/theme';
 
 export default function EditProfileScreen() {
   const profile = useAuthStore((s) => s.profile);
@@ -24,7 +28,9 @@ export default function EditProfileScreen() {
 
 function ProfileForm() {
   const router = useRouter();
+  const { colors } = useTheme();
   const profile = useAuthStore((s) => s.profile);
+  const [deleting, setDeleting] = useState(false);
   const {
     control,
     handleSubmit,
@@ -71,6 +77,25 @@ function ProfileForm() {
         Your email ({profile?.email}) cannot be changed here.
       </Text>
       <Button title="Save changes" onPress={() => void onSubmit()} loading={isSubmitting} />
+
+      <View style={styles.danger}>
+        <Text variant="eyebrow" color="danger" accessibilityRole="header">
+          Danger zone
+        </Text>
+        <Card style={{ borderColor: colors.danger }}>
+          <Text color="textSecondary">
+            Delete your account and everything stored with it. All your progress will be lost
+            forever. This cannot be undone.
+          </Text>
+          <Button title="Delete account" variant="danger" onPress={() => setDeleting(true)} />
+        </Card>
+      </View>
+
+      <DeleteAccountSheet visible={deleting} onClose={() => setDeleting(false)} />
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  danger: { gap: spacing.sm },
+});

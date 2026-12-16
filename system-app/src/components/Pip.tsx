@@ -45,7 +45,7 @@ export function Pip({ pose, height, style, decorative = true }: PipProps) {
     <Image
       source={source}
       contentFit="contain"
-      accessible={!decorative}
+      accessible={decorative ? undefined : true}
       accessibilityLabel={decorative ? undefined : label}
       accessibilityElementsHidden={decorative}
       importantForAccessibility={decorative ? 'no-hide-descendants' : 'auto'}
