@@ -8,6 +8,7 @@ import {
   Button,
   Card,
   Chip,
+  IconButton,
   LoadingCard,
   Screen,
   ScreenHeader,
@@ -100,7 +101,7 @@ export default function WorkoutsScreen() {
         <View style={styles.titleText}>
           <ScreenHeader eyebrow="Training plan" title="Workouts" />
         </View>
-        <Button title="History" variant="secondary" onPress={() => router.push(HISTORY_HREF)} />
+        <IconButton icon="history" label="History" onPress={() => router.push(HISTORY_HREF)} />
       </View>
 
       {active ? (

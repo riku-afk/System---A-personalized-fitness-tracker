@@ -4,6 +4,7 @@ export { Checkbox, type CheckboxProps } from './Checkbox';
 export { Chip, type ChipProps, type ChipTone } from './Chip';
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
 export { DateField, type DateFieldProps } from './DateField';
+export { IconButton, type IconButtonProps, type IconName } from './IconButton';
 export { Input, type InputProps } from './Input';
 export { ModalSheet, type ModalSheetProps } from './ModalSheet';
 export { Pagination, type PaginationProps } from './Pagination';
