@@ -1,3 +1,4 @@
+import { MyAvatar } from '@/features/avatars/components/MyAvatar';
 import { useRouter } from 'expo-router';
 import { Platform, StyleSheet, Switch, View } from 'react-native';
 
@@ -82,7 +83,7 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
-      <ScreenHeader eyebrow="Preferences" title="Settings" />
+      <ScreenHeader eyebrow="Preferences" title="Settings" trailing={<MyAvatar size={56} />} />
 
       <SyncGroup />
 

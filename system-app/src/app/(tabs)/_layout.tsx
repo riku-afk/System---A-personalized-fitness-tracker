@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router';
 
 import { ErrorFallback } from '@/components/ErrorFallback';
 import { FloatingTabBar } from '@/components/nav/FloatingTabBar';
+import { useClaimPendingAvatar } from '@/features/avatars/useClaimPendingAvatar';
 import { RewardModal } from '@/features/gamification/components/RewardModal';
 import { usePlanSubscription } from '@/features/plan/usePlanSubscription';
 import { useSessionsSubscription } from '@/features/sessions/useSessionsSubscription';
@@ -23,6 +24,7 @@ export default function TabsLayout() {
   usePlanSubscription(uid);
   useSessionsSubscription(uid);
   useWorkoutSync(uid);
+  useClaimPendingAvatar(uid);
 
   const settings = useAuthStore((s) => s.profile?.settings);
   const plan = usePlanStore((s) => s.plan);

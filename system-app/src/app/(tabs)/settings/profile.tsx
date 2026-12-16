@@ -4,6 +4,7 @@ import { useForm, type Control } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, LoadingCard, Screen, Text } from '@/components/ui';
+import { AvatarPicker } from '@/features/avatars/components/AvatarPicker';
 import { BirthdayField, SexField, UsernameField } from '@/features/auth/components/ProfileFields';
 import { AppAuthError, authErrorMessage } from '@/features/auth/errors';
 import { DeleteAccountSheet } from '@/features/settings/components/DeleteAccountSheet';
@@ -13,6 +14,7 @@ import { SETTINGS_HREF } from '@/lib/routes';
 import { useGoBack } from '@/lib/useGoBack';
 import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
+import { useAvatarId, useAvatarStore } from '@/store/avatar';
 import { spacing, useTheme } from '@/theme';
 
 export default function EditProfileScreen() {
@@ -32,6 +34,8 @@ function ProfileForm() {
   const { colors } = useTheme();
   const profile = useAuthStore((s) => s.profile);
   const [deleting, setDeleting] = useState(false);
+  const savedAvatar = useAvatarId(profile?.uid);
+  const [avatar, setAvatar] = useState(savedAvatar);
   const {
     control,
     handleSubmit,
@@ -58,6 +62,7 @@ function ProfileForm() {
         profile.username,
         values,
       );
+      useAvatarStore.getState().setAvatar(profile.uid, avatar);
       showSuccess('Profile saved', renamed ? 'Your new username is active.' : undefined);
       goBack();
     } catch (error) {
@@ -71,6 +76,7 @@ function ProfileForm() {
 
   return (
     <Screen>
+      <AvatarPicker value={avatar} onChange={setAvatar} />
       <UsernameField control={fieldControl} />
       <SexField control={fieldControl} />
       <BirthdayField control={fieldControl} />

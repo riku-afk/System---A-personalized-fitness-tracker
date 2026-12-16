@@ -1,9 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { View } from 'react-native';
 
 import { AuthHero } from '@/components/AuthHero';
 import { Button, Screen, Text } from '@/components/ui';
+import { DEFAULT_AVATAR } from '@/features/avatars/avatars';
+import { AvatarPicker } from '@/features/avatars/components/AvatarPicker';
 import { createProfile, getCurrentUser, signOutUser } from '@/features/auth/api';
 import {
   BirthdayField,
@@ -15,11 +18,13 @@ import { AppAuthError, authErrorMessage } from '@/features/auth/errors';
 import { profileSetupSchema, type ProfileSetupValues } from '@/lib/schemas';
 import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
+import { useAvatarStore } from '@/store/avatar';
 import { spacing } from '@/theme';
 
 /** Shown after the first Google sign-in, or when a profile was never finished. */
 export default function ProfileSetupScreen() {
   const email = useAuthStore((s) => s.user?.email);
+  const [avatar, setAvatar] = useState(() => useAvatarStore.getState().pending ?? DEFAULT_AVATAR);
   const {
     control,
     handleSubmit,
@@ -33,6 +38,8 @@ export default function ProfileSetupScreen() {
   const onSubmit = handleSubmit(async ({ username, sex, birthday }) => {
     const user = getCurrentUser();
     if (!user) return;
+    // Kept on this device and handed to the account once the profile is saved.
+    useAvatarStore.getState().setPending(avatar);
     try {
       await createProfile(user, { username, sex, birthday });
       showSuccess('Profile saved', 'Welcome to System.');
@@ -57,6 +64,7 @@ export default function ProfileSetupScreen() {
         </Text>
       </View>
 
+      <AvatarPicker value={avatar} onChange={setAvatar} />
       <UsernameField control={control} />
       <SexField control={control} />
       <BirthdayField control={control} />

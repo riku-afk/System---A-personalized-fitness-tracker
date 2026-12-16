@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { DataCard, Segments } from '@/components/ui/DataCard';
 import { Pip } from '@/components/Pip';
 import { Button, Card, Screen, ScreenHeader, Text } from '@/components/ui';
+import { MyAvatar } from '@/features/avatars/components/MyAvatar';
 import { QuestsCard } from '@/features/gamification/components/QuestsCard';
 import { XpBar } from '@/features/gamification/components/XpBar';
 import { levelProgress } from '@/features/gamification/levels';
@@ -67,6 +68,7 @@ export default function HomeScreen() {
         title={`${greeting(now.getHours())
           .replace('Good ', '')
           .replace(/^./, (c) => c.toUpperCase())}, ${profile?.username ?? 'Athlete'}.`}
+        trailing={<MyAvatar size={56} />}
       />
 
       <Card>

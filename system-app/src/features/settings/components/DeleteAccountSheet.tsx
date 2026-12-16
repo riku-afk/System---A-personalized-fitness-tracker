@@ -14,6 +14,7 @@ import { syncReminders } from '@/features/settings/notifications';
 import { deleteAccountData } from '@/features/settings/api';
 import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
+import { useAvatarStore } from '@/store/avatar';
 import { clearActiveSessionFor, resetUserStores } from '@/store/reset';
 import { spacing, useTheme } from '@/theme';
 
@@ -109,6 +110,7 @@ export function DeleteAccountSheet({ visible, onClose }: DeleteAccountSheetProps
 
       await syncReminders(null);
       clearActiveSessionFor(user.uid);
+      useAvatarStore.getState().remove(user.uid);
       resetUserStores();
       showSuccess('Account deleted', 'Your account and its data were removed.');
     } catch (failure) {

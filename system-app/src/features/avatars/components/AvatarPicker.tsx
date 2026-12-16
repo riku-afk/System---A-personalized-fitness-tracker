@@ -1,0 +1,51 @@
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { Text } from '@/components/ui';
+import { AVATARS, type AvatarId } from '@/features/avatars/avatars';
+import { Avatar } from '@/features/avatars/components/Avatar';
+import { spacing } from '@/theme';
+
+export interface AvatarPickerProps {
+  value: AvatarId;
+  onChange: (id: AvatarId) => void;
+  label?: string;
+}
+
+/** Choose a profile picture from the ones that ship with the app. */
+export function AvatarPicker({ value, onChange, label = 'Profile picture' }: AvatarPickerProps) {
+  return (
+    <View style={styles.wrap}>
+      <Text variant="label" accessibilityRole="header">
+        {label}
+      </Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.grid}>
+        {AVATARS.map((avatar) => {
+          const selected = avatar.id === value;
+          return (
+            <Pressable
+              key={avatar.id}
+              accessibilityRole="radio"
+              accessibilityLabel={avatar.label}
+              accessibilityState={{ checked: selected }}
+              onPress={() => onChange(avatar.id)}
+              style={({ pressed }) => [styles.option, pressed && styles.pressed]}
+            >
+              <Avatar id={avatar.id} size={68} selected={selected} />
+              <Text variant="caption" color={selected ? 'text' : 'textSecondary'}>
+                {avatar.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: spacing.sm },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  // Three to a row on a phone.
+  option: { width: '30%', flexGrow: 1, alignItems: 'center', gap: spacing.xs, minHeight: 96 },
+  pressed: { opacity: 0.7 },
+});

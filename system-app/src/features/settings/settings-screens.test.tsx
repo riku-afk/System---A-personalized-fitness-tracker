@@ -1,3 +1,4 @@
+import { useAvatarStore } from '@/store/avatar';
 import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import { Appearance, Platform } from 'react-native';
 
@@ -429,6 +430,20 @@ describe('EditProfileScreen', () => {
     expect(values).toMatchObject({ username: 'jane_new', sex: 'male' });
     expect(showSuccess).toHaveBeenCalledWith('Profile saved', 'Your new username is active.');
     expect(mockBack).toHaveBeenCalled();
+  });
+
+  it('shows the saved avatar and keeps a new choice on this device', async () => {
+    mockUpdateProfile.mockResolvedValue(false);
+    useAvatarStore.setState({ byUid: { u1: 'laurel' }, pending: null });
+    await render(<EditProfileScreen />);
+    expect(screen.getByRole('radio', { name: 'Laurel' })).toBeChecked();
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Goggles' }));
+    expect(screen.getByRole('radio', { name: 'Goggles' })).toBeChecked();
+    // Nothing is kept until the profile is saved.
+    expect(useAvatarStore.getState().byUid.u1).toBe('laurel');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(useAvatarStore.getState().byUid.u1).toBe('goggles'));
   });
 
   it('shows "username taken" on the field and stays', async () => {
