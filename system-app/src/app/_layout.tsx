@@ -1,3 +1,4 @@
+import { backOptions } from '@/components/nav/BackButton';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -59,8 +60,14 @@ export default function RootLayout() {
             <Stack.Protected guard={status === 'needsProfile'}>
               <Stack.Screen name="(auth)/profile-setup" />
             </Stack.Protected>
-            <Stack.Screen name="privacy" options={{ headerShown: true, title: 'Privacy Policy' }} />
-            <Stack.Screen name="terms" options={{ headerShown: true, title: 'Terms of Service' }} />
+            <Stack.Screen
+              name="privacy"
+              options={{ headerShown: true, title: 'Privacy Policy', ...backOptions('/') }}
+            />
+            <Stack.Screen
+              name="terms"
+              options={{ headerShown: true, title: 'Terms of Service', ...backOptions('/') }}
+            />
           </Stack>
         )}
         <Toast />

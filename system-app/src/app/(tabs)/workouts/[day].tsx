@@ -1,16 +1,18 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { LoadingCard, Screen, Text } from '@/components/ui';
 import { deletePlanDay, savePlanDay } from '@/features/plan/api';
 import { DayEditor } from '@/features/plan/components/DayEditor';
 import { DAY_LABELS, isDayKey } from '@/lib/dates';
+import { WORKOUTS_HREF } from '@/lib/routes';
+import { useGoBack } from '@/lib/useGoBack';
 import { showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
 
 export default function EditDayScreen() {
   const { day } = useLocalSearchParams<{ day: string }>();
-  const router = useRouter();
+  const goBack = useGoBack(WORKOUTS_HREF);
   const uid = useAuthStore((s) => s.user?.uid);
   const loaded = usePlanStore((s) => s.loaded);
   const existing = usePlanStore((s) => (isDayKey(day) ? s.plan[day] : null));
@@ -42,13 +44,13 @@ export default function EditDayScreen() {
           if (!uid) return;
           await savePlanDay(uid, day, value);
           showSuccess('Plan saved', `${long} is up to date.`);
-          router.back();
+          goBack();
         }}
         onDelete={async () => {
           if (!uid) return;
           await deletePlanDay(uid, day);
           showSuccess('Day cleared', `${long} no longer has a plan.`);
-          router.back();
+          goBack();
         }}
       />
     </>

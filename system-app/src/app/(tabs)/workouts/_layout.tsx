@@ -1,13 +1,22 @@
 import { Stack } from 'expo-router';
 
+import { backOptions } from '@/components/nav/BackButton';
+import { HISTORY_HREF, WORKOUTS_HREF } from '@/lib/routes';
+
 export default function WorkoutsLayout() {
   return (
     <Stack>
       <Stack.Screen name="index" options={{ headerShown: false }} />
-      <Stack.Screen name="[day]" options={{ title: 'Edit day' }} />
-      <Stack.Screen name="session" options={{ title: 'Workout' }} />
-      <Stack.Screen name="history/index" options={{ title: 'History' }} />
-      <Stack.Screen name="history/[id]" options={{ title: 'Workout' }} />
+      <Stack.Screen name="[day]" options={{ title: 'Edit day', ...backOptions(WORKOUTS_HREF) }} />
+      <Stack.Screen name="session" options={{ title: 'Workout', ...backOptions(WORKOUTS_HREF) }} />
+      <Stack.Screen
+        name="history/index"
+        options={{ title: 'History', ...backOptions(WORKOUTS_HREF) }}
+      />
+      <Stack.Screen
+        name="history/[id]"
+        options={{ title: 'Workout', ...backOptions(HISTORY_HREF) }}
+      />
     </Stack>
   );
 }

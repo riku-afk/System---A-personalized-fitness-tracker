@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useForm, type Control } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
@@ -10,6 +9,8 @@ import { AppAuthError, authErrorMessage } from '@/features/auth/errors';
 import { DeleteAccountSheet } from '@/features/settings/components/DeleteAccountSheet';
 import { updateProfile } from '@/features/settings/api';
 import { profileEditSchema, type ProfileEditValues, type ProfileSetupValues } from '@/lib/schemas';
+import { SETTINGS_HREF } from '@/lib/routes';
+import { useGoBack } from '@/lib/useGoBack';
 import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
 import { spacing, useTheme } from '@/theme';
@@ -27,7 +28,7 @@ export default function EditProfileScreen() {
 }
 
 function ProfileForm() {
-  const router = useRouter();
+  const goBack = useGoBack(SETTINGS_HREF);
   const { colors } = useTheme();
   const profile = useAuthStore((s) => s.profile);
   const [deleting, setDeleting] = useState(false);
@@ -58,7 +59,7 @@ function ProfileForm() {
         values,
       );
       showSuccess('Profile saved', renamed ? 'Your new username is active.' : undefined);
-      router.back();
+      goBack();
     } catch (error) {
       if (error instanceof AppAuthError && error.code === 'username-taken') {
         setError('username', { message: authErrorMessage(error) });

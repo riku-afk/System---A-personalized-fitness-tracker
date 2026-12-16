@@ -18,6 +18,7 @@ export const splitHref = (id: string) => `/splits/${id}` as Href;
 export const splitEditDayHref = (day: string) => `/splits/edit-day?day=${day}` as Href;
 
 /** Settings tab and the screens it opens. */
+export const SETTINGS_HREF = '/settings' as Href;
 export const SETTINGS_PROFILE_HREF = '/settings/profile' as Href;
 export const SETTINGS_PASSWORD_HREF = '/settings/password' as Href;
 export const TERMS_HREF = '/terms' as Href;

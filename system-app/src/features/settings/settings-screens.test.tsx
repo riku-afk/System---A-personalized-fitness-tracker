@@ -31,7 +31,8 @@ const mockPush = jest.fn();
 const mockBack = jest.fn();
 
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: mockPush, back: mockBack }),
+  useRouter: () => ({ push: mockPush, back: mockBack, replace: jest.fn() }),
+  useNavigation: () => ({ getState: () => ({ index: 1 }) }),
   Link: () => null,
 }));
 jest.mock('@react-native-async-storage/async-storage', () =>

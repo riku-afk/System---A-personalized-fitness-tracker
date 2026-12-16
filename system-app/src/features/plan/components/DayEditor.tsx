@@ -3,7 +3,11 @@ import { useState, type ComponentProps } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Platform, StyleSheet, Switch, View } from 'react-native';
 import { Gesture } from 'react-native-gesture-handler';
-import ReorderableList, { reorderItems } from 'react-native-reorderable-list';
+import ReorderableList, {
+  NestedReorderableList,
+  ScrollViewContainer,
+  reorderItems,
+} from 'react-native-reorderable-list';
 
 import { Button, ConfirmDialog, Input, Screen, Text } from '@/components/ui';
 import { authErrorMessage } from '@/features/auth/errors';
@@ -21,7 +25,7 @@ import {
   type PlanExercise,
 } from '@/lib/schemas';
 import { showError } from '@/lib/toast';
-import { spacing, useTheme } from '@/theme';
+import { radius, spacing, useTheme } from '@/theme';
 
 type ListPanGesture = ComponentProps<typeof ReorderableList>['panGesture'];
 
@@ -62,6 +66,10 @@ export interface DayEditorProps {
 /** Exercises drawn at first, and added each time the list is scrolled to its end. */
 const INITIAL_EXERCISES = 5;
 const EXERCISES_PER_BATCH = 5;
+/** Height of the box the exercises scroll in: about four rows. */
+const EXERCISE_BOX_HEIGHT = 440;
+/** About how tall one exercise row is, to size the box for a short list. */
+const EXERCISE_ROW_HEIGHT = 126;
 
 type Editing = { exercise: PlanExercise; isNew: boolean };
 
@@ -103,6 +111,12 @@ export function DayEditor({
     setListError(null);
   };
 
+  // Hugs a short list, and stops growing at about four rows: longer days scroll inside the box.
+  const boxHeight = Math.min(
+    EXERCISE_BOX_HEIGHT,
+    Math.max(1, Math.min(shown, exercises.length)) * EXERCISE_ROW_HEIGHT + spacing.lg,
+  );
+
   const onSave = handleSubmit(async (values) => {
     const candidate = {
       title: values.restDay ? values.title.trim() || 'Rest day' : values.title,
@@ -135,102 +149,116 @@ export function DayEditor({
 
   return (
     <Screen scroll={false}>
-      <ReorderableList
-        panGesture={listPanGesture}
-        data={restDay ? [] : exercises.slice(0, shown)}
-        onEndReached={() =>
-          setShown((count) => Math.min(count + EXERCISES_PER_BATCH, exercises.length))
-        }
-        onEndReachedThreshold={0.5}
-        keyExtractor={(item) => item.id}
-        onReorder={({ from, to }) => setExercises((current) => reorderItems(current, from, to))}
-        renderItem={({ item, index }) => (
-          <ExerciseRow
-            exercise={item}
-            index={index}
-            count={exercises.length}
-            onEdit={() => setEditing({ exercise: item, isNew: false })}
-            onRemove={() => setExercises((current) => current.filter((x) => x.id !== item.id))}
-            onMove={(to) => setExercises((current) => moveItem(current, index, to))}
+      <ScrollViewContainer
+        style={styles.flex}
+        contentContainerStyle={styles.pageContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.header}>
+          <Controller
+            control={control}
+            name="title"
+            render={({ field, fieldState }) => (
+              <Input
+                label={restDay ? 'Title (optional)' : 'Day title'}
+                value={field.value}
+                onChangeText={field.onChange}
+                onBlur={field.onBlur}
+                error={fieldState.error?.message}
+                placeholder="e.g. Arms, Push, Legs"
+                maxLength={DAY_TITLE_MAX}
+              />
+            )}
           />
-        )}
-        contentContainerStyle={styles.listContent}
-        ListHeaderComponent={
-          <View style={styles.header}>
-            <Controller
-              control={control}
-              name="title"
-              render={({ field, fieldState }) => (
-                <Input
-                  label={restDay ? 'Title (optional)' : 'Day title'}
-                  value={field.value}
-                  onChangeText={field.onChange}
-                  onBlur={field.onBlur}
-                  error={fieldState.error?.message}
-                  placeholder="e.g. Arms, Push, Legs"
-                  maxLength={DAY_TITLE_MAX}
-                />
-              )}
-            />
-            <Controller
-              control={control}
-              name="restDay"
-              render={({ field }) => (
-                <View style={styles.switchRow}>
-                  <View style={styles.switchText}>
-                    <Text variant="label">Rest day</Text>
-                    <Text variant="caption" color="textSecondary">
-                      No exercises, recovery only.
-                    </Text>
-                  </View>
-                  <Switch
-                    accessibilityLabel="Rest day"
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    trackColor={{ true: colors.primary, false: colors.borderStrong }}
-                  />
+          <Controller
+            control={control}
+            name="restDay"
+            render={({ field }) => (
+              <View style={styles.switchRow}>
+                <View style={styles.switchText}>
+                  <Text variant="label">Rest day</Text>
+                  <Text variant="caption" color="textSecondary">
+                    No exercises, recovery only.
+                  </Text>
                 </View>
-              )}
+                <Switch
+                  accessibilityLabel="Rest day"
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  trackColor={{ true: colors.primary, false: colors.borderStrong }}
+                />
+              </View>
+            )}
+          />
+        </View>
+
+        {!restDay ? (
+          <View style={styles.listSection}>
+            <Text variant="heading" accessibilityRole="header">
+              Exercises ({exercises.length})
+            </Text>
+            <View style={[styles.listBox, { borderColor: colors.border, height: boxHeight }]}>
+              <NestedReorderableList
+                scrollable
+                nestedScrollEnabled
+                panGesture={listPanGesture}
+                data={exercises.slice(0, shown)}
+                onEndReached={() =>
+                  setShown((count) => Math.min(count + EXERCISES_PER_BATCH, exercises.length))
+                }
+                onEndReachedThreshold={0.15}
+                keyExtractor={(item) => item.id}
+                onReorder={({ from, to }) =>
+                  setExercises((current) => reorderItems(current, from, to))
+                }
+                renderItem={({ item, index }) => (
+                  <ExerciseRow
+                    exercise={item}
+                    index={index}
+                    count={exercises.length}
+                    onEdit={() => setEditing({ exercise: item, isNew: false })}
+                    onRemove={() =>
+                      setExercises((current) => current.filter((x) => x.id !== item.id))
+                    }
+                    onMove={(to) => setExercises((current) => moveItem(current, index, to))}
+                  />
+                )}
+                contentContainerStyle={styles.listContent}
+                ListEmptyComponent={
+                  <Text color="textSecondary" style={styles.empty}>
+                    No exercises yet. Add one to build this day.
+                  </Text>
+                }
+              />
+            </View>
+          </View>
+        ) : null}
+
+        <View style={styles.footer}>
+          {!restDay ? (
+            <Button
+              title="Add exercise"
+              variant="secondary"
+              disabled={exercises.length >= MAX_EXERCISES_PER_DAY}
+              onPress={() => setPickerOpen(true)}
             />
-            {!restDay ? (
-              <Text variant="heading" accessibilityRole="header">
-                Exercises ({exercises.length})
-              </Text>
-            ) : null}
-          </View>
-        }
-        ListEmptyComponent={
-          restDay ? undefined : (
-            <Text color="textSecondary">No exercises yet. Add one to build this day.</Text>
-          )
-        }
-        ListFooterComponent={
-          <View style={styles.footer}>
-            {!restDay ? (
-              <Button
-                title="Add exercise"
-                variant="secondary"
-                disabled={exercises.length >= MAX_EXERCISES_PER_DAY}
-                onPress={() => setPickerOpen(true)}
-              />
-            ) : null}
-            {listError ? (
-              <Text color="danger" accessibilityLiveRegion="polite">
-                {listError}
-              </Text>
-            ) : null}
-            <Button title={saveLabel} onPress={() => void onSave()} loading={isSubmitting} />
-            {existing && onDelete ? (
-              <Button
-                title={deleteLabel}
-                variant="danger"
-                onPress={() => setConfirmDelete(true)}
-                disabled={isSubmitting}
-              />
-            ) : null}
-          </View>
-        }
-      />
+          ) : null}
+          {listError ? (
+            <Text color="danger" accessibilityLiveRegion="polite">
+              {listError}
+            </Text>
+          ) : null}
+          <Button title={saveLabel} onPress={() => void onSave()} loading={isSubmitting} />
+          {existing && onDelete ? (
+            <Button
+              title={deleteLabel}
+              variant="danger"
+              onPress={() => setConfirmDelete(true)}
+              disabled={isSubmitting}
+            />
+          ) : null}
+        </View>
+      </ScrollViewContainer>
 
       <ExercisePickerModal
         visible={pickerOpen}
@@ -275,9 +303,15 @@ export function DayEditor({
 }
 
 const styles = StyleSheet.create({
-  listContent: { paddingBottom: spacing.xxl },
-  header: { gap: spacing.lg, paddingBottom: spacing.md },
-  footer: { gap: spacing.md, paddingTop: spacing.md },
+  flex: { flex: 1 },
+  pageContent: { gap: spacing.xl, paddingBottom: spacing.xxl },
+  header: { gap: spacing.lg },
+  /** The exercises scroll inside this box, so a long day does not make the page long. */
+  listSection: { gap: spacing.md },
+  listBox: { borderWidth: 1, borderRadius: radius.md, padding: spacing.sm },
+  listContent: { flexGrow: 1 },
+  empty: { padding: spacing.md },
+  footer: { gap: spacing.md },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   switchText: { flex: 1 },
 });

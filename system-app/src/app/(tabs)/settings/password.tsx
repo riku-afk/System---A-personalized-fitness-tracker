@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 
 import { Button, Input, Screen, Text } from '@/components/ui';
 import { changePassword, getCurrentUser, hasPasswordLogin } from '@/features/auth/api';
 import { AppAuthError, authErrorMessage } from '@/features/auth/errors';
 import { changePasswordSchema, type ChangePasswordValues } from '@/lib/schemas';
+import { SETTINGS_HREF } from '@/lib/routes';
+import { useGoBack } from '@/lib/useGoBack';
 import { showError, showSuccess } from '@/lib/toast';
 
 export default function ChangePasswordScreen() {
@@ -23,7 +24,7 @@ export default function ChangePasswordScreen() {
 }
 
 function PasswordForm() {
-  const router = useRouter();
+  const goBack = useGoBack(SETTINGS_HREF);
   const {
     control,
     handleSubmit,
@@ -38,7 +39,7 @@ function PasswordForm() {
     try {
       await changePassword(currentPassword, newPassword);
       showSuccess('Password changed', 'Use your new password next time you log in.');
-      router.back();
+      goBack();
     } catch (error) {
       if (error instanceof AppAuthError && error.code === 'wrong-password') {
         setError('currentPassword', { message: authErrorMessage(error) });

@@ -34,7 +34,8 @@ import {
 } from '@/features/splits/logic';
 import { findPreset, presetDays } from '@/features/splits/presets';
 import { REPORT_REASONS, type ReportReason, type SplitDays } from '@/lib/schemas';
-import { SPLIT_EDIT_HREF, WORKOUTS_HREF } from '@/lib/routes';
+import { SPLIT_EDIT_HREF, SPLITS_HREF, WORKOUTS_HREF } from '@/lib/routes';
+import { useGoBack } from '@/lib/useGoBack';
 import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
@@ -130,6 +131,7 @@ interface DetailProps {
 
 function Detail({ name, description, days, source, split: initial }: DetailProps) {
   const router = useRouter();
+  const goBack = useGoBack(SPLITS_HREF);
   const uid = useAuthStore((s) => s.user?.uid);
   const plan = usePlanStore((s) => s.plan);
   const votes = useVotesStore((s) => s.votes);
@@ -212,7 +214,7 @@ function Detail({ name, description, days, source, split: initial }: DetailProps
     try {
       await deleteSplit(split.id);
       showSuccess('Split deleted', `"${split.name}" was removed.`);
-      router.back();
+      goBack();
     } catch (error) {
       showError('Could not delete', authErrorMessage(error));
       setDeleting(false);

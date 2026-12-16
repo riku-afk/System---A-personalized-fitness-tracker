@@ -1,14 +1,16 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { Screen, Text } from '@/components/ui';
 import { DayEditor } from '@/features/plan/components/DayEditor';
 import { DAY_LABELS, isDayKey } from '@/lib/dates';
+import { SPLIT_EDIT_HREF } from '@/lib/routes';
+import { useGoBack } from '@/lib/useGoBack';
 import { useSplitDraft } from '@/store/splitDraft';
 
 /** One day of the split being edited. Changes go to the draft, not to Firestore. */
 export default function EditSplitDayScreen() {
   const { day } = useLocalSearchParams<{ day: string }>();
-  const router = useRouter();
+  const goBack = useGoBack(SPLIT_EDIT_HREF);
   const existing = useSplitDraft((s) => (isDayKey(day) ? (s.days[day] ?? null) : null));
   const setDay = useSplitDraft((s) => s.setDay);
 
@@ -33,11 +35,11 @@ export default function EditSplitDayScreen() {
         errorTitle="Could not save day"
         onSubmit={async (value) => {
           setDay(day, value);
-          router.back();
+          goBack();
         }}
         onDelete={async () => {
           setDay(day, null);
-          router.back();
+          goBack();
         }}
       />
     </>

@@ -34,7 +34,13 @@ let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react');
   return {
-    useRouter: () => ({ push: mockPush, navigate: mockNavigate, back: mockBack }),
+    useRouter: () => ({
+      push: mockPush,
+      navigate: mockNavigate,
+      back: mockBack,
+      replace: jest.fn(),
+    }),
+    useNavigation: () => ({ getState: () => ({ index: 1 }) }),
     useLocalSearchParams: () => mockParams,
     useFocusEffect: (effect: () => void | (() => void)) => useEffect(effect, [effect]),
     Stack: { Screen: () => null },
