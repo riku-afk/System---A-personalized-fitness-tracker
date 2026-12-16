@@ -204,7 +204,7 @@ export default function WorkoutSessionScreen() {
               onAddSet={() => update((s) => addSet(s, exercise.key))}
               onRemoveSet={(index) => update((s) => removeSet(s, exercise.key, index))}
               onToggleSkip={() => update((s) => setSkipped(s, exercise.key, !exercise.skipped))}
-              onComplete={() => update((s) => setCompleted(s, exercise.key, true))}
+              onComplete={() => update((s) => setCompleted(s, exercise.key, true, Date.now()))}
             />
           ))}
 

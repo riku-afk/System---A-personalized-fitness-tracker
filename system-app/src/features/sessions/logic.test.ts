@@ -166,6 +166,49 @@ describe('editing sets', () => {
     expect(setCompleted(skipped, keyOf(s, 0), true).exercises[0].completed).toBeUndefined();
   });
 
+  describe('rest timer across exercises', () => {
+    it('ends a running rest when an exercise is skipped or restored', () => {
+      const base = start();
+      let s = toggleSetDone(base, keyOf(base, 0), 0, NOW);
+      expect(s.restEndsAt).not.toBeNull();
+      s = setSkipped(s, keyOf(s, 1), true);
+      expect(s.restEndsAt).toBeNull();
+      s = toggleSetDone(s, keyOf(s, 0), 1, NOW);
+      expect(setSkipped(s, keyOf(s, 1), false).restEndsAt).toBeNull();
+    });
+
+    it('replaces an old rest with a fresh one when an exercise is completed', () => {
+      const base = start();
+      let s = toggleSetDone(base, keyOf(base, 0), 0, NOW);
+      const later = NOW + 40_000;
+      s = toggleSetDone(s, keyOf(s, 1), 0, later - 1000);
+      s = setCompleted(s, keyOf(s, 1), true, later);
+      expect(s.restEndsAt).toBe(later + DEFAULT_REST_SECONDS * 1000);
+    });
+
+    it('drops the old rest when the completed exercise has no done sets', () => {
+      const base = start();
+      let s = toggleSetDone(base, keyOf(base, 0), 0, NOW);
+      s = setCompleted(s, keyOf(s, 1), true, NOW + 5000);
+      expect(s.restEndsAt).toBeNull();
+    });
+
+    it('drops the rest when an exercise is reopened or no time is given', () => {
+      const base = start();
+      let s = toggleSetDone(base, keyOf(base, 0), 0, NOW);
+      expect(setCompleted(s, keyOf(s, 0), true).restEndsAt).toBeNull();
+      s = setCompleted(s, keyOf(s, 0), true, NOW);
+      expect(setCompleted(s, keyOf(s, 0), false, NOW).restEndsAt).toBeNull();
+    });
+
+    it('keeps the rest when a skipped exercise cannot be completed', () => {
+      const base = start();
+      let s = setSkipped(base, keyOf(base, 1), true);
+      s = toggleSetDone(s, keyOf(s, 0), 0, NOW);
+      expect(setCompleted(s, keyOf(s, 1), true, NOW).restEndsAt).toBe(s.restEndsAt);
+    });
+  });
+
   it('adds several exercises at once, in order', () => {
     const s = addExercises(createFreeformSession('u', NOW), [curl, bench]);
     expect(s.exercises.map((e) => e.name)).toEqual(['Curl', 'Bench Press']);

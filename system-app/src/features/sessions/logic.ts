@@ -176,20 +176,30 @@ export function removeSet(session: ActiveSession, key: string, index: number): A
   );
 }
 
+/** Skipping or restoring an exercise is a new step in the workout, so any running rest ends. */
 export function setSkipped(session: ActiveSession, key: string, skipped: boolean): ActiveSession {
-  return mapExercise(session, key, (e) => ({ ...e, skipped }));
+  return { ...mapExercise(session, key, (e) => ({ ...e, skipped })), restEndsAt: null };
 }
 
 /**
  * Marks an exercise as finished (or brings it back). Its done sets still count; sets that were
  * never ticked stay uncounted. A skipped exercise cannot be completed.
+ *
+ * The rest from before is dropped. Finishing an exercise that has done sets starts a fresh rest
+ * (when `now` is given), so a rest left over from another exercise never keeps running.
  */
 export function setCompleted(
   session: ActiveSession,
   key: string,
   completed: boolean,
+  now?: number,
+  restSeconds: number = DEFAULT_REST_SECONDS,
 ): ActiveSession {
-  return mapExercise(session, key, (e) => (e.skipped ? e : { ...e, completed }));
+  const exercise = session.exercises.find((e) => e.key === key);
+  if (!exercise || exercise.skipped) return session;
+  const next = mapExercise(session, key, (e) => ({ ...e, completed }));
+  const rests = completed && now !== undefined && exercise.sets.some((s) => s.done);
+  return { ...next, restEndsAt: rests ? now + restSeconds * 1000 : null };
 }
 
 export function addExercise(session: ActiveSession, exercise: PlanExercise): ActiveSession {
