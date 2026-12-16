@@ -1,3 +1,4 @@
+import { useClaimsStore } from '@/store/claims';
 import { useOutboxStore } from '@/features/sync/outbox';
 import { usePlanStore } from '@/store/plan';
 import { useSessionStore } from '@/store/session';
@@ -13,6 +14,7 @@ import { useVotesStore } from '@/store/votes';
 export function resetUserStores(): void {
   usePlanStore.getState().reset();
   useSessionsStore.getState().reset();
+  useClaimsStore.getState().reset();
   useVotesStore.getState().reset();
   useSplitDraft.getState().reset();
 }

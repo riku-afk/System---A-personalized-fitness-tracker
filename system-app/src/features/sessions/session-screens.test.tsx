@@ -251,7 +251,7 @@ describe('workout session screen', () => {
     const reward = mockSave.mock.calls[0][2];
     // One set (10) plus the finish bonus (50); the plan was not completed.
     expect(reward?.breakdown.total).toBe(60);
-    expect(reward?.patch.xp).toBe(60);
+    expect(reward?.patch?.xp).toBe(60);
     await waitFor(() => expect(useRewardStore.getState().reward).toBe(reward));
   });
 

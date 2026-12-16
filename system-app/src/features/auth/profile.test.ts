@@ -30,6 +30,9 @@ describe('profileFromData', () => {
       settings: { theme: 'dark', notifications: true, reminderTime: '07:30' },
       totals: { workouts: 0, sets: 0, volume: 0, seconds: 0 },
       achievements: {},
+      coins: 0,
+      lastRewardDay: 0,
+      pet: null,
     });
   });
 

@@ -30,6 +30,8 @@ const reward = (over: Partial<Reward> = {}): Reward => ({
     streakBonus: 21,
     total: 126,
   },
+  rewarded: true,
+  coinsEarned: 0,
   xpBefore: 0,
   xpAfter: 126,
   levelBefore: 1,
@@ -39,6 +41,8 @@ const reward = (over: Partial<Reward> = {}): Reward => ({
   patch: {
     xp: 126,
     level: 1,
+    coins: 0,
+    lastRewardDay: 20261216,
     streak: { current: 3, best: 3, lastWorkoutDate: '2026-12-16' },
     totals: { workouts: 1, sets: 3, volume: 0, seconds: 0 },
     achievements: {},

@@ -14,6 +14,22 @@ export const XP_PLAN_BONUS = 25;
 export const STREAK_BONUS_STEP_PERCENT = 10;
 export const STREAK_BONUS_CAP_PERCENT = 50;
 
+/** Most sets that can earn XP in one workout, however many are ticked. */
+export const MAX_XP_SETS = 40;
+/** Seconds of training each XP-earning set needs, with some slack for the first sets. */
+export const SECONDS_PER_XP_SET = 10;
+export const XP_SET_SLACK_SECONDS = 120;
+
+/**
+ * Sets that count towards XP: at most 40, and no more than the time spent allows (one per 10
+ * seconds, plus two minutes of slack), so ticking a long list of sets in a few seconds earns
+ * nothing extra. The rules check the same limit against the server's clock.
+ */
+export function xpSets(totalSets: number, seconds: number): number {
+  const byTime = Math.floor((Math.max(0, seconds) + XP_SET_SLACK_SECONDS) / SECONDS_PER_XP_SET);
+  return Math.max(0, Math.min(totalSets, MAX_XP_SETS, byTime));
+}
+
 /**
  * Most XP one workout can award for `totalSets` sets: every bonus, at the full streak bonus.
  * `firestore.rules` enforces the same formula on `xpEarned`.
@@ -51,9 +67,17 @@ export interface XpBreakdown {
   total: number;
 }
 
-/** XP for this workout. `priorStreakDays` is the streak as it stood before today. */
-export function computeXp(session: ActiveSession, priorStreakDays: number): XpBreakdown {
-  const { totalSets } = liveTotals(session);
+/**
+ * XP for this workout. `priorStreakDays` is the streak as it stood before today. `seconds` is how
+ * long the workout took; leave it out to count every set (the caps on sets still apply).
+ */
+export function computeXp(
+  session: ActiveSession,
+  priorStreakDays: number,
+  seconds: number = Number.POSITIVE_INFINITY,
+): XpBreakdown {
+  const { totalSets: ticked } = liveTotals(session);
+  const totalSets = xpSets(ticked, seconds);
   const all = hitAllPlanned(session);
   const setsXp = totalSets * XP_PER_SET;
   const sessionBonus = totalSets > 0 ? XP_SESSION_BONUS : 0;

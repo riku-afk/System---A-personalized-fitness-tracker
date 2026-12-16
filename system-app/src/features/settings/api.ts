@@ -109,6 +109,7 @@ export async function deleteAccountData(uid: string, options: DeleteDataOptions)
   if (isGuestUid(uid)) return eraseGuestData();
   await deleteAllDocs(collection(db, 'users', uid, 'sessions'));
   await deleteAllDocs(collection(db, 'users', uid, 'planBackups'));
+  await deleteAllDocs(collection(db, 'users', uid, 'claims'));
 
   const plan = writeBatch(db);
   for (const day of DAY_KEYS) plan.delete(doc(db, 'users', uid, 'plan', day));

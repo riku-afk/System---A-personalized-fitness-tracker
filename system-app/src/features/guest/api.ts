@@ -37,6 +37,7 @@ const userRef = (uid: string) => doc(db, 'users', uid);
 const sessionsCollection = (uid: string) => collection(db, 'users', uid, 'sessions');
 const backupsCollection = (uid: string) => collection(db, 'users', uid, 'planBackups');
 const planCollection = (uid: string) => collection(db, 'users', uid, 'plan');
+const claimsCollection = (uid: string) => collection(db, 'users', uid, 'claims');
 
 /** What the account already holds, to decide whether the user has to choose. */
 export interface CloudSummary {
@@ -129,6 +130,7 @@ function importedSessionData(session: Session, now: number) {
 export async function wipeAccountProgress(uid: string): Promise<void> {
   await deleteAllDocs(sessionsCollection(uid));
   await deleteAllDocs(backupsCollection(uid));
+  await deleteAllDocs(claimsCollection(uid));
   const plan = writeBatch(db);
   for (const day of DAY_KEYS) plan.delete(planDocRef(uid, day));
   await plan.commit();
@@ -253,4 +255,33 @@ export async function importGuestData(
           totals,
         };
   await writeBatch(db).update(userRef(uid), final).commit();
+
+  // 5. Pip and coins, once. The rules let this one write set them, and never again.
+  const carry = petImport(cloudProfile, guest.profile, mode);
+  if (carry) await writeBatch(db).update(userRef(uid), carry).commit();
+}
+
+/**
+ * What to write so Pip and the coins from the phone arrive in the account, or null when there
+ * is nothing to bring. A new or replaced account takes the phone's Pip and coins. An account
+ * that already has data keeps its own Pip, and gets the phone's coins added to its own.
+ */
+export function petImport(
+  cloud: UserProfile,
+  guest: GuestProfile,
+  mode: 'replace' | 'merge',
+): Record<string, unknown> | null {
+  const pet = mode === 'replace' ? guest.pet : (cloud.pet ?? guest.pet);
+  const coins = mode === 'replace' ? guest.coins : cloud.coins + guest.coins;
+  const lastRewardDay =
+    mode === 'replace' ? guest.lastRewardDay : Math.max(cloud.lastRewardDay, guest.lastRewardDay);
+  // Nothing on the phone to bring, and nothing to change on the account.
+  if (!guest.pet && guest.coins === 0 && lastRewardDay === cloud.lastRewardDay) return null;
+  const fields: Record<string, unknown> = {
+    coins,
+    lastRewardDay,
+    coinsImportedAt: serverTimestamp(),
+  };
+  if (pet) fields.pet = pet;
+  return fields;
 }

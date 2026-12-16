@@ -1,5 +1,7 @@
 module.exports = {
   preset: 'jest-expo',
+  // Reanimated runs its JS implementation under Jest (no native module).
+  resolver: 'react-native-reanimated/jest/resolver',
   setupFiles: ['<rootDir>/jest.setup.js'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',

@@ -34,7 +34,7 @@ export function QuestsCard({
         </Pressable>
       </View>
       {daily ? (
-        <QuestRow quest={daily} />
+        <QuestRow quest={daily} claim="daily" />
       ) : (
         <Text color="textSecondary">No quest today. Rest up.</Text>
       )}

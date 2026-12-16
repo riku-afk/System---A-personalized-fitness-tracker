@@ -81,6 +81,9 @@ const setPlatform = (os: string) => {
 
 const profile = (settings: Partial<UserProfile['settings']> = {}): UserProfile => ({
   uid: 'u1',
+  coins: 0,
+  lastRewardDay: 0,
+  pet: null,
   username: 'jane',
   email: 'jane@example.com',
   sex: 'female',
@@ -627,6 +630,9 @@ describe('Guest account screens', () => {
       sex: 'female',
       birthday: '1995-06-15T00:00:00.000Z',
       createdAt: 1,
+      coins: 0,
+      lastRewardDay: 0,
+      pet: null,
       xp: 10,
       level: 1,
       streak: { current: 0, best: 0, lastWorkoutDate: null },

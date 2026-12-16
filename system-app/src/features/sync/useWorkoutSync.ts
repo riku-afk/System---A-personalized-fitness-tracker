@@ -22,9 +22,13 @@ function announce(summary: SyncSummary): void {
   const count = summary.synced.length;
   if (count === 0) return;
   const xp = summary.synced.reduce((sum, s) => sum + s.reward.breakdown.total, 0);
+  const coins = summary.synced.reduce((sum, s) => sum + s.reward.coinsEarned, 0);
+  const earned = [xp > 0 ? `+${xp} XP` : '', coins > 0 ? `+${coins} coins` : '']
+    .filter(Boolean)
+    .join(' and ');
   showSuccess(
     count === 1 ? 'Workout synced' : `${count} workouts synced`,
-    xp > 0 ? `+${xp} XP added to your profile.` : undefined,
+    earned ? `${earned} added to your profile.` : undefined,
   );
 }
 

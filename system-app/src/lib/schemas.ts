@@ -92,6 +92,18 @@ export const loginSchema = z.object({
 });
 export type LoginValues = z.infer<typeof loginSchema>;
 
+/** What Pip may be called: 1 to 16 letters, digits, spaces, apostrophes, hyphens or underscores. */
+export const PET_NAME_MAX = 16;
+export const petNameSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Give Pip a name')
+    .max(PET_NAME_MAX, `Up to ${PET_NAME_MAX} characters`)
+    .regex(/^[\p{L}\p{N} '_-]+$/u, "Letters, numbers, spaces, ' - and _ only"),
+});
+export type PetNameValues = z.infer<typeof petNameSchema>;
+
 export const forgotPasswordSchema = z.object({ email: emailSchema });
 export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
 

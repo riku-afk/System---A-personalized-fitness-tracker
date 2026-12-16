@@ -35,6 +35,8 @@ interface GuestState {
   sessions: Session[];
   /** Saved copies of earlier plans, newest first. */
   backups: GuestBackup[];
+  /** Quest rewards already collected: claim id -> coins. */
+  claims: Record<string, number>;
   /** Connecting to an account is in progress; the app keeps showing the guest meanwhile. Not stored. */
   upgrading: boolean;
 
@@ -48,6 +50,7 @@ interface GuestState {
   addSession: (session: Session) => void;
   removeSession: (id: string) => void;
   setBackups: (backups: GuestBackup[]) => void;
+  addClaim: (id: string, coins: number) => void;
   /** Removes every trace of the guest account from this phone. */
   setUpgrading: (upgrading: boolean) => void;
   erase: () => void;
@@ -61,6 +64,7 @@ const blank = () => ({
   plan: emptyWeekPlan(),
   sessions: [] as Session[],
   backups: [] as GuestBackup[],
+  claims: {} as Record<string, number>,
   upgrading: false,
 });
 
@@ -85,6 +89,7 @@ export const useGuestStore = create<GuestState>()(
         })),
       removeSession: (id) => set((s) => ({ sessions: s.sessions.filter((x) => x.id !== id) })),
       setBackups: (backups) => set({ backups }),
+      addClaim: (id, coins) => set((s) => ({ claims: { ...s.claims, [id]: coins } })),
       setUpgrading: (upgrading) => set({ upgrading }),
       erase: () => set({ ...blank() }),
     }),
@@ -97,6 +102,7 @@ export const useGuestStore = create<GuestState>()(
         plan: s.plan,
         sessions: s.sessions,
         backups: s.backups,
+        claims: s.claims,
       }),
       // A plan saved by an older build may lack a day: fill it in rather than crash.
       merge: (stored, current) => {
@@ -107,6 +113,16 @@ export const useGuestStore = create<GuestState>()(
           plan: { ...emptyWeekPlan(), ...(saved.plan ?? {}) },
           sessions: saved.sessions ?? [],
           backups: saved.backups ?? [],
+          claims: saved.claims ?? {},
+          // A profile saved before coins and Pip existed has neither yet.
+          profile: saved.profile
+            ? {
+                ...saved.profile,
+                coins: saved.profile.coins ?? 0,
+                lastRewardDay: saved.profile.lastRewardDay ?? 0,
+                pet: saved.profile.pet ?? null,
+              }
+            : null,
         };
       },
     },

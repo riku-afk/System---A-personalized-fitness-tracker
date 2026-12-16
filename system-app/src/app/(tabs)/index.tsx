@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { DataCard, Segments } from '@/components/ui/DataCard';
 import { Pip } from '@/components/Pip';
 import { Button, Card, Screen, ScreenHeader, Text } from '@/components/ui';
+import { PipCard } from '@/features/pet/PipCard';
 import { MyAvatar } from '@/features/avatars/components/MyAvatar';
 import { QuestsCard } from '@/features/gamification/components/QuestsCard';
 import { XpBar } from '@/features/gamification/components/XpBar';
@@ -26,7 +27,7 @@ import {
 } from '@/features/sessions/stats';
 import { useStartWorkout } from '@/features/sessions/useStartWorkout';
 import { dayKeyFromDate } from '@/lib/dates';
-import { PROGRESS_HREF, WORKOUTS_HREF } from '@/lib/routes';
+import { PIP_HREF, PROGRESS_HREF, WORKOUTS_HREF } from '@/lib/routes';
 import { useNow } from '@/lib/useNow';
 import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
@@ -110,6 +111,8 @@ export default function HomeScreen() {
           }
         />
       )}
+
+      <PipCard onOpen={() => router.push(PIP_HREF)} />
 
       <View style={styles.week}>
         <Text variant="heading" accessibilityRole="header">

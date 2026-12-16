@@ -85,6 +85,9 @@ export function createGuestProfile(input: {
     streak: { current: 0, best: 0, lastWorkoutDate: null },
     totals: { workouts: 0, sets: 0, volume: 0, seconds: 0 },
     achievements: {},
+    coins: 0,
+    lastRewardDay: 0,
+    pet: null,
     settings: { theme: 'system', notifications: false, reminderTime: '18:00' },
   });
 }
@@ -186,4 +189,28 @@ export function eraseGuestData(): void {
   useAvatarStore.getState().remove(GUEST_UID);
   useOnboardingStore.getState().remove(GUEST_UID);
   useGuestStore.getState().erase();
+}
+
+// ---- Pip and quest rewards -----------------------------------------------------------
+
+/** Changes the guest's coins or Pip. */
+export function patchGuestProfile(patch: Partial<Pick<GuestProfile, 'coins' | 'pet'>>): void {
+  useGuestStore.getState().patchProfile(patch);
+}
+
+/** Collects a quest reward: the claim and the coins are written together, once. */
+export function claimGuestQuest(id: string, amount: number, coins: number): void {
+  const store = useGuestStore.getState();
+  if (id in store.claims) return;
+  store.addClaim(id, amount);
+  store.patchProfile({ coins });
+}
+
+export function subscribeToGuestClaims(
+  onClaims: (claimed: Record<string, number>) => void,
+): () => void {
+  onClaims(useGuestStore.getState().claims);
+  return useGuestStore.subscribe((state, previous) => {
+    if (state.claims !== previous.claims) onClaims(state.claims);
+  });
 }

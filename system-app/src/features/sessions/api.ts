@@ -105,7 +105,12 @@ export async function saveSession(
 
   if (isGuestUid(uid)) {
     // On this phone: no network, no timeout, nothing to retry.
-    const saved = saveGuestSession(active, content.xpEarned, reward?.patch, finishedAt);
+    const saved = saveGuestSession(
+      active,
+      content.xpEarned,
+      reward?.patch ?? undefined,
+      finishedAt,
+    );
     if (!saved) throw new SessionSaveError('nothing-logged');
     return saved;
   }
@@ -119,12 +124,13 @@ export async function saveSession(
     endedAt: delayed ? Timestamp.fromMillis(endedAtMs) : serverTimestamp(),
   };
   let write: Promise<void>;
-  if (reward) {
+  if (reward?.patch) {
     const batch = writeBatch(db);
     batch.set(sessionDocRef(uid, active.id), sessionData);
     batch.update(userDocRef(uid), { ...reward.patch, lastSessionId: active.id });
     write = batch.commit();
   } else {
+    // No reward, or none left for today: the workout alone is saved, and the profile stays as it is.
     write = setDoc(sessionDocRef(uid, active.id), sessionData);
   }
 

@@ -86,6 +86,8 @@ async function syncPass(uid: string, { force = false }: SyncOptions): Promise<Sy
           streak: profile.streak,
           totals: profile.totals,
           achievements: profile.achievements,
+          coins: profile.coins,
+          lastRewardDay: profile.lastRewardDay,
         },
         plan: usePlanStore.getState().plan,
         sessions: useSessionsStore.getState().sessions.filter((s) => s.startedAt <= job.finishedAt),
@@ -99,7 +101,9 @@ async function syncPass(uid: string, { force = false }: SyncOptions): Promise<Sy
       // The profile snapshot will confirm these values; applying them now keeps the next
       // queued workout building on this one.
       const current = useAuthStore.getState().profile;
-      if (current) useAuthStore.getState().setProfile({ ...current, ...reward.patch });
+      if (current && reward.patch) {
+        useAuthStore.getState().setProfile({ ...current, ...reward.patch });
+      }
       synced.push({ job, session, reward });
     } catch (error) {
       fail(error);

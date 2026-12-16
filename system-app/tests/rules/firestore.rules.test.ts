@@ -36,6 +36,12 @@ const asGuest = () => env.unauthenticatedContext().firestore();
 
 type Db = ReturnType<typeof asGuest>;
 
+/** Today as the rules see it (the server's UTC date), as yyyymmdd. */
+const utcDay = (offsetDays = 0) => {
+  const d = new Date(Date.now() + offsetDays * 86_400_000);
+  return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+};
+
 /** A valid `users/{uid}` document. Override fields to build invalid ones. */
 function userDoc(
   u: { email: string },
@@ -283,7 +289,7 @@ describe('users', () => {
         const db = asUser(ALICE);
         const batch = writeBatch(db);
         batch.set(sessionRef(db, id), workout(sessionOver));
-        batch.update(userRef(db), { lastSessionId: id, ...userOver });
+        batch.update(userRef(db), { lastSessionId: id, lastRewardDay: utcDay(), ...userOver });
         return batch.commit();
       };
 
@@ -344,12 +350,21 @@ describe('users', () => {
       });
 
       it.each([
-        ['a best streak below the current one', { streak: { current: 5, best: 2, lastWorkoutDate: null } }],
+        [
+          'a best streak below the current one',
+          { streak: { current: 5, best: 2, lastWorkoutDate: null } },
+        ],
         ['a negative streak', { streak: { current: -1, best: 0, lastWorkoutDate: null } }],
         ['streak that is not a map', { streak: 7 }],
-        ['totals with an unknown field', { totals: { workouts: 1, sets: 1, volume: 1, seconds: 1, gems: 9 } }],
+        [
+          'totals with an unknown field',
+          { totals: { workouts: 1, sets: 1, volume: 1, seconds: 1, gems: 9 } },
+        ],
         ['negative totals', { totals: { workouts: -1, sets: 0, volume: 0, seconds: 0 } }],
-        ['fractional workout counts', { totals: { workouts: 1.5, sets: 0, volume: 0, seconds: 0 } }],
+        [
+          'fractional workout counts',
+          { totals: { workouts: 1.5, sets: 0, volume: 0, seconds: 0 } },
+        ],
         ['achievements that are not a map', { achievements: ['first-workout'] }],
       ])('rejects %s', async (_label, over) => {
         await assertFails(updateDoc(userRef(asUser(ALICE)), over));
@@ -549,7 +564,10 @@ describe('users/{uid}/sessions/{id}', () => {
 
   it('keeps other users and guests out', async () => {
     await seed((db) =>
-      setDoc(sessionDoc(db, 'alice', 's3'), { ...session(), endedAt: Timestamp.fromDate(new Date()) }),
+      setDoc(sessionDoc(db, 'alice', 's3'), {
+        ...session(),
+        endedAt: Timestamp.fromDate(new Date()),
+      }),
     );
     await assertFails(getDoc(sessionDoc(asUser(BOB), 'alice', 's3')));
     await assertFails(getDoc(sessionDoc(asGuest(), 'alice', 's3')));
@@ -578,10 +596,19 @@ describe('users/{uid}/sessions/{id}', () => {
     ['negative XP', { xpEarned: -1 }],
     ['fractional XP', { xpEarned: 10.5 }],
     ['an end time long in the past', { endedAt: Timestamp.fromDate(new Date('2000-01-01')) }],
-    ['an end time in the future', { endedAt: Timestamp.fromDate(new Date(Date.now() + 3_600_000)) }],
-    ['an end time before the start', { endedAt: Timestamp.fromDate(new Date(Date.now() - 3 * 3_600_000)) }],
+    [
+      'an end time in the future',
+      { endedAt: Timestamp.fromDate(new Date(Date.now() + 3_600_000)) },
+    ],
+    [
+      'an end time before the start',
+      { endedAt: Timestamp.fromDate(new Date(Date.now() - 3 * 3_600_000)) },
+    ],
     ['an end time that is not a timestamp', { endedAt: 'later' }],
-    ['a start time in the future', { startedAt: Timestamp.fromDate(new Date(Date.now() + 3_600_000)) }],
+    [
+      'a start time in the future',
+      { startedAt: Timestamp.fromDate(new Date(Date.now() + 3_600_000)) },
+    ],
     ['a start time that is not a timestamp', { startedAt: 'now' }],
     ['unknown fields', { isPublic: true }],
   ])('rejects %s', async (_label, over) => {
@@ -675,6 +702,335 @@ describe('users/{uid}/sessions/{id}', () => {
   });
 });
 
+describe('rewards, coins and Pip', () => {
+  const userRef = (db: Db) => doc(db, 'users', 'alice');
+  const sessionRef = (db: Db, id: string) => doc(db, 'users', 'alice', 'sessions', id);
+  const claimRef = (db: Db, id: string) => doc(db, 'users', 'alice', 'claims', id);
+  const now = () => Date.now();
+  const pet = (over: Record<string, unknown> = {}) => ({
+    name: 'Pip',
+    fullness: 60,
+    fullnessAt: now(),
+    happiness: 60,
+    happinessAt: now(),
+    used: {},
+    lastItem: null,
+    guideSeen: false,
+    hints: [],
+    ...over,
+  });
+  const workout = (over: Record<string, unknown> = {}) => ({
+    title: 'Push',
+    dayOfWeek: 'mon',
+    exercises: [
+      {
+        exerciseId: 'e1',
+        name: 'Bench Press',
+        primaryMuscles: ['chest'],
+        secondaryMuscles: [],
+        sets: [{ reps: 10, weight: 60, done: true }],
+      },
+    ],
+    totalVolume: 600,
+    totalSets: 1,
+    xpEarned: 60,
+    startedAt: Timestamp.fromDate(new Date(Date.now() - 45 * 60 * 1000)),
+    endedAt: serverTimestamp(),
+    ...over,
+  });
+  const finish = (
+    userOver: Record<string, unknown>,
+    sessionOver: Record<string, unknown> = {},
+    id = 'w1',
+  ) => {
+    const db = asUser(ALICE);
+    const batch = writeBatch(db);
+    batch.set(sessionRef(db, id), workout(sessionOver));
+    batch.update(userRef(db), { lastSessionId: id, ...userOver });
+    return batch.commit();
+  };
+
+  beforeEach(async () => {
+    await seed((db) => register(db, ALICE, 'alice'));
+  });
+
+  describe('one rewarded workout a day', () => {
+    it('lets a workout set today as the reward day', async () => {
+      await assertSucceeds(finish({ xp: 60, lastRewardDay: utcDay() }));
+    });
+
+    it('lets tomorrow in (time zones) but not later', async () => {
+      await assertSucceeds(finish({ xp: 60, lastRewardDay: utcDay(1) }));
+      await assertFails(finish({ xp: 60, lastRewardDay: utcDay(3) }, {}, 'w2'));
+    });
+
+    it('rejects a second rewarded workout on the same day', async () => {
+      await seed((db) => updateDoc(userRef(db), { xp: 60, lastRewardDay: utcDay() }));
+      await assertFails(finish({ xp: 120, lastRewardDay: utcDay() }));
+      await assertFails(finish({ xp: 120 }));
+    });
+
+    it('rejects XP that rises without moving the reward day', async () => {
+      await assertFails(finish({ xp: 60 }));
+    });
+
+    it('rejects moving the reward day back, or forward with no workout', async () => {
+      await seed((db) => updateDoc(userRef(db), { xp: 60, lastRewardDay: utcDay() }));
+      await assertFails(updateDoc(userRef(asUser(ALICE)), { lastRewardDay: utcDay(-5) }));
+      await assertFails(updateDoc(userRef(asUser(ALICE)), { lastRewardDay: utcDay(1) }));
+    });
+  });
+
+  describe('workout XP ceiling', () => {
+    const place = (over: Record<string, unknown>) =>
+      setDoc(sessionRef(asUser(ALICE), 'cap'), workout(over));
+
+    it('counts at most 40 sets', async () => {
+      // 40 sets: (400 + 75) * 1.5 = 712.
+      await assertSucceeds(place({ totalSets: 60, xpEarned: 712 }));
+      await assertFails(
+        setDoc(sessionRef(asUser(ALICE), 'cap2'), workout({ totalSets: 60, xpEarned: 713 })),
+      );
+    });
+
+    it('counts one set per 10 seconds of the workout, plus two minutes', async () => {
+      const startedAt = Timestamp.fromDate(new Date(Date.now() - 60_000));
+      // 60 s + 120 s = 18 sets: (180 + 75) * 1.5 = 382.
+      await assertSucceeds(place({ totalSets: 30, xpEarned: 382, startedAt }));
+      await assertFails(
+        setDoc(
+          sessionRef(asUser(ALICE), 'cap3'),
+          workout({ totalSets: 30, xpEarned: 383, startedAt }),
+        ),
+      );
+    });
+
+    it('does not apply to workouts moved over from the guest account', async () => {
+      const old = Timestamp.fromDate(new Date(Date.now() - 400 * 86_400_000));
+      await assertSucceeds(
+        place({ startedAt: old, endedAt: old, imported: true, totalSets: 60, xpEarned: 1000 }),
+      );
+    });
+  });
+
+  describe('coins', () => {
+    it('starts at none, and cannot be set on a new profile', async () => {
+      await assertFails(register(asUser(BOB), BOB, 'bob', { coins: 500 }));
+    });
+
+    it('rejects coins out of thin air', async () => {
+      await assertFails(updateDoc(userRef(asUser(ALICE)), { coins: 500 }));
+    });
+
+    it('pays 50 coins when Pip hatches, and not a coin more', async () => {
+      await assertFails(updateDoc(userRef(asUser(ALICE)), { pet: pet(), coins: 51 }));
+      await assertSucceeds(updateDoc(userRef(asUser(ALICE)), { pet: pet(), coins: 50 }));
+    });
+
+    it('does not pay the welcome gift twice', async () => {
+      await seed((db) => updateDoc(userRef(db), { pet: pet(), coins: 50 }));
+      await assertFails(updateDoc(userRef(asUser(ALICE)), { pet: pet(), coins: 100 }));
+    });
+
+    it('pays level-up coins with a workout, up to 100 a level', async () => {
+      await assertSucceeds(
+        finish({ xp: 100, level: 2, lastRewardDay: utcDay(), coins: 100 }, { xpEarned: 100 }),
+      );
+    });
+
+    it('rejects coins from a workout that gained no level, or too many', async () => {
+      await assertFails(finish({ xp: 60, lastRewardDay: utcDay(), coins: 5 }));
+      await assertFails(
+        finish({ xp: 100, level: 2, lastRewardDay: utcDay(), coins: 101 }, { xpEarned: 100 }, 'w2'),
+      );
+    });
+  });
+
+  describe('using an item', () => {
+    beforeEach(async () => {
+      await seed((db) => updateDoc(userRef(db), { pet: pet(), coins: 50 }));
+    });
+
+    const use = (item: string, over: Record<string, unknown>, coins: number) =>
+      updateDoc(userRef(asUser(ALICE)), {
+        pet: pet({ lastItem: item, used: { [item]: now() }, ...over }),
+        coins,
+      });
+
+    it('takes the price and feeds Pip', async () => {
+      await assertSucceeds(use('pear', { fullness: 80 }, 40));
+      await assertSucceeds(use('oats', { fullness: 100, fullnessAt: now() }, 30));
+    });
+
+    it('takes the price and plays with Pip', async () => {
+      await assertSucceeds(use('ball', { happiness: 85 }, 40));
+    });
+
+    it('rejects paying less than the price, or being paid', async () => {
+      await assertFails(use('oats', { fullness: 100 }, 45));
+      await assertFails(use('pear', { fullness: 80 }, 50));
+      await assertFails(use('pear', { fullness: 80 }, 60));
+    });
+
+    it('rejects more than the item gives', async () => {
+      await assertFails(use('pear', { fullness: 100 }, 40));
+      await assertFails(use('brush', { happiness: 100 }, 44));
+    });
+
+    it('rejects an item that changes the wrong need', async () => {
+      await assertFails(use('pear', { happiness: 90 }, 40));
+    });
+
+    it('rejects an item that is not in the shop', async () => {
+      await assertFails(use('golden-bone', { fullness: 100 }, 49));
+    });
+
+    it('rejects changing Pip for free', async () => {
+      await assertFails(
+        updateDoc(userRef(asUser(ALICE)), { pet: pet({ fullness: 100, happiness: 100 }) }),
+      );
+    });
+  });
+
+  describe('renaming Pip and the care guide', () => {
+    beforeEach(async () => {
+      await seed((db) => updateDoc(userRef(db), { pet: pet(), coins: 50 }));
+    });
+
+    it('lets the owner rename Pip and keep track of the guide', async () => {
+      const ref = userRef(asUser(ALICE));
+      await assertSucceeds(updateDoc(ref, { 'pet.name': 'Mochi' }));
+      await assertSucceeds(updateDoc(ref, { 'pet.guideSeen': true }));
+      await assertSucceeds(updateDoc(ref, { 'pet.hints': ['shop', 'moods'] }));
+    });
+
+    it('rejects a name that is empty or too long', async () => {
+      const ref = userRef(asUser(ALICE));
+      await assertFails(updateDoc(ref, { 'pet.name': '' }));
+      await assertFails(updateDoc(ref, { 'pet.name': 'x'.repeat(17) }));
+    });
+
+    it('rejects extra fields on Pip', async () => {
+      await assertFails(updateDoc(userRef(asUser(ALICE)), { 'pet.superpower': true }));
+    });
+  });
+
+  describe('collecting quest rewards', () => {
+    const claim = (id: string, over: Record<string, unknown> = {}) => ({
+      kind: 'daily',
+      quest: 'finish-workout',
+      period: utcDay(),
+      amount: 15,
+      createdAt: serverTimestamp(),
+      ...over,
+    });
+    const collect = (id: string, amount: number, over: Record<string, unknown> = {}) => {
+      const db = asUser(ALICE);
+      const batch = writeBatch(db);
+      batch.set(claimRef(db, id), claim(id, { amount, ...over }));
+      batch.update(userRef(db), { coins: 20 + amount, lastClaimId: id });
+      return batch.commit();
+    };
+
+    beforeEach(async () => {
+      await seed((db) =>
+        updateDoc(userRef(db), { pet: pet(), coins: 20, xp: 60, lastRewardDay: utcDay() }),
+      );
+    });
+
+    it('pays the claim amount once', async () => {
+      await assertSucceeds(collect(`daily-${utcDay()}`, 15));
+    });
+
+    it('rejects collecting the same reward twice', async () => {
+      await seed((db) =>
+        setDoc(claimRef(db, `daily-${utcDay()}`), {
+          kind: 'daily',
+          quest: 'finish-workout',
+          period: utcDay(),
+          amount: 15,
+          createdAt: Timestamp.now(),
+        }),
+      );
+      await assertFails(collect(`daily-${utcDay()}`, 15));
+    });
+
+    it('rejects more than 30 coins a claim', async () => {
+      await assertFails(collect(`daily-${utcDay()}`, 31));
+    });
+
+    it('rejects coins that do not match the claim', async () => {
+      const db = asUser(ALICE);
+      const batch = writeBatch(db);
+      batch.set(claimRef(db, `daily-${utcDay()}`), claim('x', { amount: 15 }));
+      batch.update(userRef(db), { coins: 90, lastClaimId: `daily-${utcDay()}` });
+      await assertFails(batch.commit());
+    });
+
+    it('rejects a claim with no coins added, or coins with no claim', async () => {
+      await assertFails(setDoc(claimRef(asUser(ALICE), `daily-${utcDay()}`), claim('x')));
+      await assertFails(
+        updateDoc(userRef(asUser(ALICE)), { coins: 35, lastClaimId: `daily-${utcDay()}` }),
+      );
+    });
+
+    it('rejects a daily reward for a day with no rewarded workout', async () => {
+      await assertFails(collect(`daily-${utcDay(-1)}`, 15, { period: utcDay(-1) }));
+    });
+
+    it('allows a weekly reward whose id names the week and the quest', async () => {
+      await assertSucceeds(
+        collect('weekly-20261214-volume', 25, {
+          kind: 'weekly',
+          quest: 'volume',
+          period: 20261214,
+        }),
+      );
+      await assertFails(
+        collect('weekly-20261214-other', 25, { kind: 'weekly', quest: 'volume', period: 20261214 }),
+      );
+    });
+
+    it('is readable and removable only by its owner, and never editable', async () => {
+      await seed((db) =>
+        setDoc(claimRef(db, 'daily-1'), {
+          kind: 'daily',
+          quest: 'finish-workout',
+          period: 1,
+          amount: 15,
+          createdAt: Timestamp.now(),
+        }),
+      );
+      await assertSucceeds(getDoc(claimRef(asUser(ALICE), 'daily-1')));
+      await assertFails(getDoc(claimRef(asUser(BOB), 'daily-1')));
+      await assertFails(updateDoc(claimRef(asUser(ALICE), 'daily-1'), { amount: 30 }));
+      await assertFails(deleteDoc(claimRef(asUser(BOB), 'daily-1')));
+      await assertSucceeds(deleteDoc(claimRef(asUser(ALICE), 'daily-1')));
+    });
+  });
+
+  describe('moving Pip over from the guest account', () => {
+    it('brings coins and Pip once, when the account says so', async () => {
+      const ref = userRef(asUser(ALICE));
+      await assertSucceeds(
+        updateDoc(ref, {
+          pet: pet(),
+          coins: 400,
+          lastRewardDay: utcDay(-2),
+          coinsImportedAt: serverTimestamp(),
+        }),
+      );
+      await assertFails(updateDoc(ref, { coins: 800, coinsImportedAt: serverTimestamp() }));
+    });
+
+    it('caps what can be brought over', async () => {
+      await assertFails(
+        updateDoc(userRef(asUser(ALICE)), { coins: 1500, coinsImportedAt: serverTimestamp() }),
+      );
+    });
+  });
+});
+
 describe('users/{uid}/planBackups/{id}', () => {
   const backup = (over: Record<string, unknown> = {}) => ({
     source: 'Push / Pull / Legs',
@@ -764,11 +1120,14 @@ describe('splits', () => {
 
     it('lets a user keep a private split', async () => {
       await assertSucceeds(
-        setDoc(splitRef(asUser(ALICE), 's1'), newSplit('alice', 'alice_a', { visibility: 'private' })),
+        setDoc(
+          splitRef(asUser(ALICE), 's1'),
+          newSplit('alice', 'alice_a', { visibility: 'private' }),
+        ),
       );
     });
 
-    it('rejects guests, other authors and someone else\'s username', async () => {
+    it("rejects guests, other authors and someone else's username", async () => {
       await assertFails(setDoc(splitRef(asGuest(), 's1'), newSplit('alice', 'alice_a')));
       await assertFails(setDoc(splitRef(asUser(BOB), 's1'), newSplit('alice', 'alice_a')));
       await assertFails(setDoc(splitRef(asUser(BOB), 's1'), newSplit('bob', 'alice_a')));
@@ -834,7 +1193,9 @@ describe('splits', () => {
 
   describe('author edits and deletes', () => {
     beforeEach(async () => {
-      await seed((db) => setDoc(splitRef(db, 's1'), stored({ upvotes: 3, score: 3, reportCount: 2, hidden: true })));
+      await seed((db) =>
+        setDoc(splitRef(db, 's1'), stored({ upvotes: 3, score: 3, reportCount: 2, hidden: true })),
+      );
     });
 
     it('lets the author edit the content', async () => {
@@ -885,7 +1246,9 @@ describe('splits', () => {
         updateDoc(splitRef(asUser(ALICE), 's1'), { name: 'ab', updatedAt: serverTimestamp() }),
       );
       await assertFails(
-        updateDoc(splitRef(asUser(ALICE), 's1'), { updatedAt: Timestamp.fromDate(new Date('2001-01-01')) }),
+        updateDoc(splitRef(asUser(ALICE), 's1'), {
+          updatedAt: Timestamp.fromDate(new Date('2001-01-01')),
+        }),
       );
     });
 
@@ -895,13 +1258,17 @@ describe('splits', () => {
     });
 
     it('keeps other users from editing', async () => {
-      await assertFails(updateDoc(splitRef(asUser(BOB), 's1'), { name: 'Hijacked', updatedAt: serverTimestamp() }));
+      await assertFails(
+        updateDoc(splitRef(asUser(BOB), 's1'), { name: 'Hijacked', updatedAt: serverTimestamp() }),
+      );
     });
   });
 
   describe('voting', () => {
     beforeEach(async () => {
-      await seed((db) => setDoc(splitRef(db, 's1'), stored({ upvotes: 4, downvotes: 1, score: 3 })));
+      await seed((db) =>
+        setDoc(splitRef(db, 's1'), stored({ upvotes: 4, downvotes: 1, score: 3 })),
+      );
     });
 
     /** Mirrors the app: the vote doc and the counters change in one batch. */
@@ -925,7 +1292,9 @@ describe('splits', () => {
       await seed(async (db) => {
         await setDoc(voteRef(db, 's1', 'bob'), { value: 1 });
       });
-      await assertSucceeds(castVote(asUser(BOB), 'bob', -1, { upvotes: 3, downvotes: 2, score: 1 }));
+      await assertSucceeds(
+        castVote(asUser(BOB), 'bob', -1, { upvotes: 3, downvotes: 2, score: 1 }),
+      );
     });
 
     it('lets a user clear a vote', async () => {
@@ -1016,7 +1385,11 @@ describe('splits', () => {
 
     const report = (db: Db, uid: string, counts: Record<string, unknown>, over = {}) => {
       const batch = writeBatch(db);
-      batch.set(reportRef(db, 's1', uid), { reason: 'spam', createdAt: serverTimestamp(), ...over });
+      batch.set(reportRef(db, 's1', uid), {
+        reason: 'spam',
+        createdAt: serverTimestamp(),
+        ...over,
+      });
       batch.update(splitRef(db, 's1'), counts);
       return batch.commit();
     };
@@ -1026,7 +1399,9 @@ describe('splits', () => {
     });
 
     it('accepts optional details up to 200 characters', async () => {
-      await assertSucceeds(report(asUser(BOB), 'bob', { reportCount: 3 }, { details: 'x'.repeat(200) }));
+      await assertSucceeds(
+        report(asUser(BOB), 'bob', { reportCount: 3 }, { details: 'x'.repeat(200) }),
+      );
     });
 
     it('hides the split on the fifth report', async () => {
@@ -1041,7 +1416,9 @@ describe('splits', () => {
     });
 
     it('does not let the same user report twice', async () => {
-      await seed((db) => setDoc(reportRef(db, 's1', 'bob'), { reason: 'spam', createdAt: Timestamp.now() }));
+      await seed((db) =>
+        setDoc(reportRef(db, 's1', 'bob'), { reason: 'spam', createdAt: Timestamp.now() }),
+      );
       await assertFails(report(asUser(BOB), 'bob', { reportCount: 3 }));
     });
 
@@ -1056,15 +1433,25 @@ describe('splits', () => {
     it('rejects a counter bump with no report doc, and a report doc with no counter bump', async () => {
       await assertFails(updateDoc(splitRef(asUser(BOB), 's1'), { reportCount: 3 }));
       await assertFails(
-        setDoc(reportRef(asUser(BOB), 's1', 'bob'), { reason: 'spam', createdAt: serverTimestamp() }),
+        setDoc(reportRef(asUser(BOB), 's1', 'bob'), {
+          reason: 'spam',
+          createdAt: serverTimestamp(),
+        }),
       );
     });
 
     it('rejects an unknown reason, oversize details and a client-supplied time', async () => {
       await assertFails(report(asUser(BOB), 'bob', { reportCount: 3 }, { reason: 'dislike' }));
-      await assertFails(report(asUser(BOB), 'bob', { reportCount: 3 }, { details: 'x'.repeat(201) }));
       await assertFails(
-        report(asUser(BOB), 'bob', { reportCount: 3 }, { createdAt: Timestamp.fromDate(new Date('2000-01-01')) }),
+        report(asUser(BOB), 'bob', { reportCount: 3 }, { details: 'x'.repeat(201) }),
+      );
+      await assertFails(
+        report(
+          asUser(BOB),
+          'bob',
+          { reportCount: 3 },
+          { createdAt: Timestamp.fromDate(new Date('2000-01-01')) },
+        ),
       );
     });
 
@@ -1074,7 +1461,9 @@ describe('splits', () => {
     });
 
     it('keeps reports write-once and hides them from everyone but the reporter', async () => {
-      await seed((db) => setDoc(reportRef(db, 's1', 'bob'), { reason: 'spam', createdAt: Timestamp.now() }));
+      await seed((db) =>
+        setDoc(reportRef(db, 's1', 'bob'), { reason: 'spam', createdAt: Timestamp.now() }),
+      );
       await assertSucceeds(getDoc(reportRef(asUser(BOB), 's1', 'bob')));
       await assertFails(getDoc(reportRef(asUser(ALICE), 's1', 'bob')));
       await assertFails(getDocs(collection(asUser(ALICE), 'splits', 's1', 'reports')));

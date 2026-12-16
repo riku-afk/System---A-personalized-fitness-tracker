@@ -65,7 +65,169 @@ service cloud.firestore {
               && !exists(sessionPath(request.resource.data.lastSessionId))
               && existsAfter(sessionPath(request.resource.data.lastSessionId))
               && request.resource.data.xp - resource.data.xp
-                == getAfter(sessionPath(request.resource.data.lastSessionId)).data.xpEarned));
+                == getAfter(sessionPath(request.resource.data.lastSessionId)).data.xpEarned
+              // One rewarded workout a day, by the server's date: the day must be later than
+              // the last rewarded one and no later than tomorrow (time zones). A workout moved
+              // over from the guest account is the exception, because it was earned before.
+              && (getAfter(sessionPath(request.resource.data.lastSessionId))
+                    .data.get('imported', false) == true
+                  || rewardDayAdvances())));
+      }
+
+      // ---- Daily rewards, coins and Pip --------------------------------------
+      // `lastRewardDay` is the day (yyyymmdd) of the last workout that earned XP and coins.
+      function dayNumber(t) {
+        return t.year() * 10000 + t.month() * 100 + t.day();
+      }
+
+      function lastRewardBefore() {
+        return resource.data.get('lastRewardDay', 0);
+      }
+
+      function lastRewardAfter() {
+        return request.resource.data.get('lastRewardDay', 0);
+      }
+
+      function rewardDayAdvances() {
+        return lastRewardAfter() is int
+          && lastRewardAfter() > lastRewardBefore()
+          && lastRewardAfter() <= dayNumber(request.time + duration.value(1, 'd'));
+      }
+
+      // The write that moves Pip and the coins over from the guest account. It names itself
+      // with `coinsImportedAt`, which can be set only once.
+      function importWrite() {
+        return request.resource.data.get('coinsImportedAt', null) == request.time
+          && !('coinsImportedAt' in resource.data);
+      }
+
+      // A workout that is being saved in the same batch (and was not saved before).
+      function newSessionSaved() {
+        let id = request.resource.data.get('lastSessionId', '');
+        return id is string && id.matches('^[A-Za-z0-9]{1,40}$')
+          && id != resource.data.get('lastSessionId', '')
+          && !exists(sessionPath(id))
+          && existsAfter(sessionPath(id));
+      }
+
+      // The reward day moves only with a saved workout (or the one-time guest import). Without
+      // that, someone could mark today as rewarded and then collect the daily quest coins.
+      function lastRewardDayOk() {
+        return lastRewardAfter() == lastRewardBefore()
+          || (lastRewardAfter() is int
+            && (importWrite() || (newSessionSaved() && rewardDayAdvances())));
+      }
+
+      function coinsBefore() {
+        return resource.data.get('coins', 0);
+      }
+
+      function coinsAfter() {
+        return request.resource.data.get('coins', 0);
+      }
+
+      function petBefore() {
+        return resource.data.get('pet', null);
+      }
+
+      function petAfter() {
+        return request.resource.data.get('pet', null);
+      }
+
+      function claimPath(id) {
+        return /databases/$(database)/documents/users/$(uid)/claims/$(id);
+      }
+
+      // What each item costs and the most it can give. Keep in step with features/pet/items.ts.
+      function prices() {
+        return {'pear': 10, 'blueberries': 14, 'oats': 20, 'ball': 10, 'brush': 6, 'towel': 6};
+      }
+
+      function foods() {
+        return {'pear': 20, 'blueberries': 30, 'oats': 50};
+      }
+
+      function toys() {
+        return {'ball': 25, 'brush': 15, 'towel': 15};
+      }
+
+      function petShapeOk(p) {
+        return p is map
+          && p.keys().hasOnly([
+            'name', 'fullness', 'fullnessAt', 'happiness', 'happinessAt', 'used', 'lastItem',
+            'guideSeen', 'hints'
+          ])
+          && p.keys().hasAll(['name', 'fullness', 'fullnessAt', 'happiness', 'happinessAt'])
+          && p.name is string && p.name.size() >= 1 && p.name.size() <= 16
+          && p.fullness is int && p.fullness >= 0 && p.fullness <= 100
+          && p.happiness is int && p.happiness >= 0 && p.happiness <= 100
+          && p.fullnessAt is number && p.happinessAt is number
+          && (!('used' in p) || p.used is map)
+          && (!('guideSeen' in p) || p.guideSeen is bool)
+          && (!('hints' in p) || (p.hints is list && p.hints.size() <= 30));
+      }
+
+      // Renaming Pip and remembering what the guide showed cost nothing; nothing else about
+      // Pip may change without paying for it.
+      function petMetaOk() {
+        return petAfter() == petBefore()
+          || (petBefore() != null && petAfter() != null && petShapeOk(petAfter())
+            && petAfter().diff(petBefore()).affectedKeys().hasOnly(['name', 'guideSeen', 'hints']));
+      }
+
+      // Using an item: the coins fall by exactly its price, and only the need it feeds rises,
+      // by no more than the item gives.
+      function itemUseOk() {
+        return petBefore() != null && petAfter() != null && petShapeOk(petAfter())
+          && petAfter().get('lastItem', null) in prices()
+          && coinsBefore() - coinsAfter() == prices()[petAfter().lastItem]
+          && ((petAfter().lastItem in foods()
+              && petAfter().diff(petBefore()).affectedKeys()
+                .hasOnly(['fullness', 'fullnessAt', 'used', 'lastItem'])
+              && petAfter().fullness - petBefore().fullness <= foods()[petAfter().lastItem])
+            || (petAfter().lastItem in toys()
+              && petAfter().diff(petBefore()).affectedKeys()
+                .hasOnly(['happiness', 'happinessAt', 'used', 'lastItem'])
+              && petAfter().happiness - petBefore().happiness <= toys()[petAfter().lastItem]));
+      }
+
+      function welcomeGiftOk() {
+        return petBefore() == null && petAfter() != null && petShapeOk(petAfter())
+          && coinsAfter() - coinsBefore() == 50;
+      }
+
+      function coinsFromWorkoutOk() {
+        // No more than 100 coins for each level gained (coinsForLevel never exceeds 100).
+        return petAfter() == petBefore()
+          && coinsAfter() > coinsBefore()
+          && request.resource.data.xp > resource.data.xp
+          && coinsAfter() - coinsBefore()
+            <= 100 * (request.resource.data.level - resource.data.level);
+      }
+
+      function coinsFromClaimOk() {
+        return petAfter() == petBefore()
+          && coinsAfter() > coinsBefore()
+          && request.resource.data.get('lastClaimId', '') is string
+          && request.resource.data.lastClaimId.matches('^[a-z0-9-]{1,50}$')
+          && !exists(claimPath(request.resource.data.lastClaimId))
+          && existsAfter(claimPath(request.resource.data.lastClaimId))
+          && coinsAfter() - coinsBefore()
+            == getAfter(claimPath(request.resource.data.lastClaimId)).data.amount;
+      }
+
+      function petAndCoinsOk() {
+        return coinsAfter() is int && coinsAfter() >= 0
+          && (request.resource.data.get('lastClaimId', '') == resource.data.get('lastClaimId', '')
+            || coinsFromClaimOk())
+          && ((coinsAfter() == coinsBefore() && petMetaOk())
+            || coinsFromWorkoutOk()
+            || coinsFromClaimOk()
+            || (coinsAfter() < coinsBefore() && itemUseOk())
+            || welcomeGiftOk()
+            || (importWrite()
+              && coinsAfter() <= coinsBefore() + 1000
+              && (petAfter() == null || petShapeOk(petAfter()))));
       }
 
       // Shape checks for the counters a workout updates. The values themselves are
@@ -114,7 +276,8 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly([
             'username', 'sex', 'birthday', 'profileComplete', 'xp', 'level', 'streak',
-            'totals', 'achievements', 'lastSessionId', 'settings'
+            'totals', 'achievements', 'lastSessionId', 'settings', 'coins', 'lastRewardDay',
+            'pet', 'lastClaimId', 'coinsImportedAt'
           ])
         && request.resource.data.username.matches('^[a-z0-9_]{3,20}$')
         && (request.resource.data.username == resource.data.username
@@ -122,6 +285,8 @@ service cloud.firestore {
         && request.resource.data.sex in ['male', 'female']
         && oldEnough(request.resource.data.birthday)
         && xpChangeOk()
+        && lastRewardDayOk()
+        && petAndCoinsOk()
         && request.resource.data.level is int
         && request.resource.data.level >= 1
         && request.resource.data.level <= 1 + request.resource.data.xp / 100
@@ -157,6 +322,35 @@ service cloud.firestore {
         allow delete: if isOwner(uid);
       }
 
+      // ---- users/{uid}/claims/{id}: collected quest rewards ----------------
+      // Created once, in the same batch that adds the coins to the profile (the profile rule
+      // above names the claim in `lastClaimId` and checks the amount). A daily reward needs a
+      // workout that earned XP on that very day, which is what `lastRewardDay` says.
+      match /claims/{id} {
+        allow read: if isOwner(uid);
+
+        allow create: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['kind', 'quest', 'period', 'amount', 'createdAt'])
+          && request.resource.data.keys().hasAll(['kind', 'quest', 'period', 'amount', 'createdAt'])
+          && request.resource.data.kind in ['daily', 'weekly']
+          && request.resource.data.quest is string
+          && request.resource.data.quest.matches('^[a-z0-9-]{1,30}$')
+          && request.resource.data.period is int
+          && request.resource.data.amount is int
+          && request.resource.data.amount >= 1
+          && request.resource.data.amount <= 30
+          && request.resource.data.createdAt == request.time
+          && (request.resource.data.kind == 'daily'
+            ? (id == 'daily-' + string(request.resource.data.period)
+              && get(/databases/$(database)/documents/users/$(uid)).data.get('lastRewardDay', 0)
+                == request.resource.data.period)
+            : id == 'weekly-' + string(request.resource.data.period) + '-'
+                + request.resource.data.quest);
+
+        allow update: if false;
+        allow delete: if isOwner(uid);
+      }
+
       // ---- users/{uid}/sessions/{id}: finished workouts --------------------
       // Immutable history: created once, never edited. Exercises are validated
       // by the app (zod); rules check the shape and that the end time is the
@@ -171,6 +365,17 @@ service cloud.firestore {
         // saves the workout.
         function isImport() {
           return request.resource.data.get('imported', false) == true;
+        }
+
+        // The most XP a workout can earn: 10 a set, +75 of bonuses, +50% for a streak. Only 40
+        // sets count, and no more than one per 10 seconds of the workout plus two minutes (the
+        // app uses the same numbers, in features/gamification/xp.ts). A workout moved over from
+        // the guest account was earned before these limits and keeps the plain cap.
+        function xpCeiling(d) {
+          let byTime = ((d.endedAt - d.startedAt).seconds() + 120) / 10;
+          let sets = d.totalSets > 40 ? 40 : d.totalSets;
+          let counted = sets > byTime ? byTime : sets;
+          return isImport() ? (d.totalSets * 10 + 75) * 3 / 2 : (counted * 10 + 75) * 3 / 2;
         }
 
         allow create: if isOwner(uid)
@@ -196,7 +401,7 @@ service cloud.firestore {
           && request.resource.data.totalSets >= 1
           && request.resource.data.xpEarned is int
           && request.resource.data.xpEarned >= 0
-          && request.resource.data.xpEarned <= (request.resource.data.totalSets * 10 + 75) * 3 / 2
+          && request.resource.data.xpEarned <= xpCeiling(request.resource.data)
           && request.resource.data.startedAt is timestamp
           && request.resource.data.startedAt <= request.time
           // Normally the server's clock. A workout that was finished offline and synced later

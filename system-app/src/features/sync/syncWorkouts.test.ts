@@ -126,7 +126,7 @@ describe('syncPendingWorkouts', () => {
   it('works out the reward as of when the workout was finished', async () => {
     queue(T0);
     const { synced } = await syncPendingWorkouts('u1');
-    expect(synced[0].reward.patch.streak.lastWorkoutDate).toBe('2026-12-10');
+    expect(synced[0].reward.patch!.streak.lastWorkoutDate).toBe('2026-12-10');
   });
 
   it('waits for the profile instead of saving without XP', async () => {

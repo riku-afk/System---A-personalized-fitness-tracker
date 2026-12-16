@@ -27,5 +27,10 @@ export const SETTINGS_PASSWORD_HREF = '/settings/password' as Href;
 export const SETTINGS_CONNECT_HREF = '/settings/connect' as Href;
 export const TERMS_HREF = '/terms' as Href;
 
+/** Pip's own screen, opened from the Home card. Not a tab. */
+export const PIP_HREF = '/pip' as Href;
+/** Where a user without a Pip picks its name. */
+export const NAME_PIP_HREF = '/name-pip' as Href;
+
 /** Progress tab. */
 export const PROGRESS_HREF = '/progress' as Href;

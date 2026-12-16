@@ -122,9 +122,16 @@ export default function WorkoutSessionScreen() {
       // Without one, the workout stays queued and syncs by itself later.
       const { synced } = await syncPendingWorkouts(uid, { force: true });
       const done = synced.find((s) => s.job.id === session.id);
-      if (done) {
+      if (done && done.reward.rewarded) {
         useRewardStore.getState().show(done.reward);
         AccessibilityInfo.announceForAccessibility('Workout saved');
+      } else if (done) {
+        // Only the first workout of a day earns XP and coins; this one is kept in history.
+        showInfo(
+          'Workout saved',
+          'You already earned XP and coins today. This one is in your history.',
+        );
+        AccessibilityInfo.announceForAccessibility('Workout saved. No more XP or coins today.');
       } else {
         showInfo('Workout saved on this device', 'It will sync when you are back online.');
         AccessibilityInfo.announceForAccessibility(

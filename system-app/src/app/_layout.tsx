@@ -10,6 +10,7 @@ import { ErrorFallback } from '@/components/ErrorFallback';
 import { Button, Screen, Text } from '@/components/ui';
 import { signOutUser } from '@/features/auth/api';
 import { useAuthSession } from '@/features/auth/useAuthSession';
+import { NAME_PIP_HREF, PIP_HREF } from '@/lib/routes';
 import { useAuthStatus, useAuthStore } from '@/store/auth';
 import { useImagesPreloaded } from '@/lib/useImagesPreloaded';
 import { useOnboardingHydrated, useOnboardingStore } from '@/store/onboarding';
@@ -27,8 +28,11 @@ export default function RootLayout() {
   // A new account sees the walkthrough once, before the app proper.
   const onboardingLoaded = useOnboardingHydrated();
   const onboarding = useOnboardingStore((s) => s.awaiting);
+  // Everyone gets a Pip, so a user without one is asked to name it before the app proper.
+  const needsPet = useAuthStore((s) => s.profile !== null && s.profile.pet === null);
   const router = useRouter();
   const wasOnboarding = useRef(false);
+  const wasNeedingPet = useRef(false);
 
   // The guards below swap the app for the walkthrough, but the router does not pick the new
   // screen by itself: send it there, and back to Home once it is finished or skipped.
@@ -38,6 +42,15 @@ export default function RootLayout() {
     else if (wasOnboarding.current) router.replace('/');
     wasOnboarding.current = onboarding;
   }, [status, onboardingLoaded, onboarding, router]);
+
+  // The name step comes after the walkthrough; once Pip has hatched, its screen shows the guide.
+  const namingPet = status === 'ready' && !onboarding && needsPet;
+  useEffect(() => {
+    if (status !== 'ready' || !onboardingLoaded || onboarding) return;
+    if (namingPet) router.replace(NAME_PIP_HREF);
+    else if (wasNeedingPet.current) router.replace(PIP_HREF);
+    wasNeedingPet.current = namingPet;
+  }, [status, onboardingLoaded, onboarding, namingPet, router]);
   // The splash stays up until the pictures are decoded, so screens open with them already there.
   const imagesReady = useImagesPreloaded();
 
@@ -67,8 +80,11 @@ export default function RootLayout() {
         ) : (
           // Auth gate: signed out -> (auth), incomplete profile -> setup, otherwise -> (tabs).
           <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Protected guard={status === 'ready' && !onboarding}>
+            <Stack.Protected guard={status === 'ready' && !onboarding && !needsPet}>
               <Stack.Screen name="(tabs)" />
+            </Stack.Protected>
+            <Stack.Protected guard={namingPet}>
+              <Stack.Screen name="name-pip" />
             </Stack.Protected>
             <Stack.Protected guard={status === 'ready' && onboarding}>
               <Stack.Screen name="onboarding" />

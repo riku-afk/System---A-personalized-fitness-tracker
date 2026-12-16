@@ -41,6 +41,8 @@ const finished = (setsDone = 2) => {
 
 const profile = (over: Partial<RewardProfile> = {}): RewardProfile => ({
   xp: 0,
+  coins: 0,
+  lastRewardDay: 0,
   streak: { current: 0, best: 0, lastWorkoutDate: null },
   totals: EMPTY_TOTALS,
   achievements: {},
@@ -87,10 +89,94 @@ describe('buildReward', () => {
     expect(reward.patch).toEqual({
       xp: 95,
       level: 1,
+      coins: 0,
+      lastRewardDay: 20261216,
       streak: { current: 1, best: 1, lastWorkoutDate: '2026-12-16' },
       totals: { workouts: 1, sets: 2, volume: 800, seconds: 2700 },
       achievements: { 'first-workout': '2026-12-16', 'full-plan': '2026-12-16' },
     });
+  });
+
+  it('pays coins for the levels gained, and leaves them alone when there is no level-up', () => {
+    const { active, content } = finished();
+    const up = buildReward({
+      active,
+      content,
+      profile: profile({ xp: 50, coins: 5 }),
+      plan,
+      sessions: [],
+      now: NOW,
+    });
+    // 50 + 95 = 145 XP: level 2, worth 14 coins.
+    expect(up).toMatchObject({ rewarded: true, leveledUp: true, coinsEarned: 14 });
+    expect(up.patch).toMatchObject({ coins: 19, lastRewardDay: 20261216 });
+
+    const same = buildReward({ active, content, profile: profile(), plan, sessions: [], now: NOW });
+    expect(same.coinsEarned).toBe(0);
+    expect(same.patch).toMatchObject({ coins: 0 });
+  });
+
+  it('rewards a workout on a later day than the last rewarded one', () => {
+    const { active, content } = finished();
+    const reward = buildReward({
+      active,
+      content,
+      profile: profile({ lastRewardDay: 20261215 }),
+      plan,
+      sessions: [],
+      now: NOW,
+    });
+    expect(reward.rewarded).toBe(true);
+    expect(reward.patch?.lastRewardDay).toBe(20261216);
+  });
+
+  it('gives no XP, coins or progress for a second workout on the same day', () => {
+    const { active, content } = finished();
+    const reward = buildReward({
+      active,
+      content,
+      profile: profile({ xp: 300, coins: 40, lastRewardDay: 20261216 }),
+      plan,
+      sessions: [],
+      now: NOW,
+    });
+    expect(reward).toMatchObject({
+      rewarded: false,
+      coinsEarned: 0,
+      xpBefore: 300,
+      xpAfter: 300,
+      leveledUp: false,
+      patch: null,
+    });
+    expect(reward.breakdown.total).toBe(0);
+    expect(reward.unlocked).toEqual([]);
+  });
+
+  it('counts a workout finished before the last rewarded day as already rewarded', () => {
+    const { active, content } = finished();
+    const reward = buildReward({
+      active,
+      content,
+      profile: profile({ lastRewardDay: 20261217 }),
+      plan,
+      sessions: [],
+      now: NOW,
+    });
+    expect(reward.rewarded).toBe(false);
+  });
+
+  it('counts no more sets than the time allows', () => {
+    const { active, content } = finished();
+    // Both sets were ticked at START; finishing at START leaves 120 s of slack: 12 sets, so 2 count.
+    const fast = buildReward({
+      active,
+      content,
+      profile: profile(),
+      plan,
+      sessions: [],
+      now: START,
+    });
+    expect(fast.breakdown.sets).toBe(2);
   });
 
   it('adds a streak bonus for the consecutive planned days before today', () => {
@@ -105,7 +191,7 @@ describe('buildReward', () => {
       now: NOW,
     });
     expect(reward.breakdown).toMatchObject({ streakDays: 2, streakPercent: 20, total: 114 });
-    expect(reward.patch.streak).toEqual({ current: 3, best: 3, lastWorkoutDate: '2026-12-16' });
+    expect(reward.patch!.streak).toEqual({ current: 3, best: 3, lastWorkoutDate: '2026-12-16' });
     expect(reward.unlocked.map((b) => b.id)).toContain('streak-3');
   });
 
@@ -120,8 +206,8 @@ describe('buildReward', () => {
       now: NOW,
     });
     expect(reward).toMatchObject({ xpAfter: 145, levelBefore: 1, levelAfter: 2, leveledUp: true });
-    expect(reward.patch.level).toBe(2);
-    expect(reward.patch.streak.best).toBe(9);
+    expect(reward.patch!.level).toBe(2);
+    expect(reward.patch!.streak.best).toBe(9);
   });
 
   it('does not count the workout twice when a retry finds it already in history', () => {
@@ -149,7 +235,7 @@ describe('buildReward', () => {
       now: NOW,
     });
     expect(reward.unlocked.map((b) => b.id)).toEqual(['full-plan']);
-    expect(reward.patch.achievements['first-workout']).toBe('2026-11-01');
+    expect(reward.patch!.achievements['first-workout']).toBe('2026-11-01');
   });
 
   it('gives the early bird badge for a workout started before 7 AM', () => {

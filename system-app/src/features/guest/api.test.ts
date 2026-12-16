@@ -124,6 +124,9 @@ const guestProfile: GuestProfile = {
   sex: 'male',
   birthday: '1995-04-02T00:00:00.000Z',
   createdAt: 1,
+  coins: 0,
+  lastRewardDay: 0,
+  pet: null,
   xp: 150,
   level: 1,
   streak: { current: 1, best: 1, lastWorkoutDate: '2026-12-10' },
@@ -265,6 +268,9 @@ describe('importGuestData', () => {
       id: 'bk',
       source: 'PPL',
       createdAt: 1,
+      coins: 0,
+      lastRewardDay: 0,
+      pet: null,
       days: { ...emptyWeekPlan(), mon: planDay('Old') },
     };
     await importGuestData('u1', guest({ backups: [backup] }), 'replace', jest.fn());

@@ -4,6 +4,7 @@ import type { PlanDay } from '@/lib/schemas';
 import { useOutboxStore } from '@/features/sync/outbox';
 import { finishedWorkout } from '@/features/sync/testUtils';
 
+import { useClaimsStore } from './claims';
 import { usePlanStore } from './plan';
 import { clearActiveSessionFor, resetUserStores } from './reset';
 import { useSessionStore } from './session';
@@ -36,6 +37,7 @@ describe('resetUserStores', () => {
   it('forgets the plan, history, votes and split draft', () => {
     usePlanStore.setState({ loaded: true });
     useSessionsStore.setState({ loaded: true });
+    useClaimsStore.getState().setClaimed({ 'daily-1': 15 });
     useVotesStore.getState().setVote('s1', 1);
     useSplitDraft.getState().patch({ name: 'Mine' });
 
@@ -43,6 +45,8 @@ describe('resetUserStores', () => {
 
     expect(usePlanStore.getState().loaded).toBe(false);
     expect(useSessionsStore.getState().loaded).toBe(false);
+    expect(useClaimsStore.getState().claimed).toEqual({});
+    expect(useClaimsStore.getState().loaded).toBe(false);
     expect(useVotesStore.getState().votes).toEqual({});
     expect(useSplitDraft.getState().name).toBe('');
   });

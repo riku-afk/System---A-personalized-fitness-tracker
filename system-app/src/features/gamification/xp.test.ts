@@ -8,7 +8,7 @@ import {
 } from '@/features/sessions/logic';
 import type { PlanDay } from '@/lib/schemas';
 
-import { computeXp, hitAllPlanned, maxXpForSets, streakBonusPercent } from './xp';
+import { computeXp, hitAllPlanned, maxXpForSets, streakBonusPercent, xpSets } from './xp';
 
 const exercise = (id: string, sets: number) => ({
   id,
@@ -64,6 +64,28 @@ describe('hitAllPlanned', () => {
     const planned = tick(tick(createSession('u', 'mon', day, 1), 0, 2), 1, 1);
     const extended = addExercise(planned, exercise('curl', 3));
     expect(hitAllPlanned(extended)).toBe(true);
+  });
+});
+
+describe('xpSets', () => {
+  it('counts every set of a normal workout', () => {
+    expect(xpSets(20, 2700)).toBe(20);
+  });
+
+  it('stops at 40 sets', () => {
+    expect(xpSets(100, 10 * 3600)).toBe(40);
+  });
+
+  it('allows one set per 10 seconds plus two minutes of slack', () => {
+    expect(xpSets(30, 60)).toBe(18);
+    expect(xpSets(30, 0)).toBe(12);
+    expect(xpSets(30, 69)).toBe(18);
+    expect(xpSets(30, 70)).toBe(19);
+  });
+
+  it('copes with negative time and zero sets', () => {
+    expect(xpSets(5, -500)).toBe(5);
+    expect(xpSets(0, 100)).toBe(0);
   });
 });
 

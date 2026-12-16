@@ -1,4 +1,6 @@
 import { subscribeToProfile } from '@/features/auth/api';
+import type { UserProfile } from '@/features/auth/types';
+import { newPet } from '@/features/pet/pet';
 import { buildReward } from '@/features/gamification/award';
 import { subscribeToPlan, savePlanDay, deletePlanDay } from '@/features/plan/api';
 import { buildSessionContent, type Session } from '@/features/sessions/logic';
@@ -12,7 +14,7 @@ import { useOutboxStore } from '@/features/sync/outbox';
 import { syncPendingWorkouts } from '@/features/sync/syncWorkouts';
 import { useAuthStore } from '@/store/auth';
 import { useAvatarStore } from '@/store/avatar';
-import { GUEST_STORAGE_KEY, useGuestStore } from '@/store/guest';
+import { GUEST_STORAGE_KEY, useGuestStore, type GuestProfile } from '@/store/guest';
 
 import { GUEST_UID, isGuestUid } from './guestUser';
 import { createGuestProfile, toUserProfile } from './localApi';
@@ -84,6 +86,8 @@ async function finish(startedAt: number): Promise<Session> {
     content,
     profile: {
       xp: profile.xp,
+      coins: profile.coins,
+      lastRewardDay: profile.lastRewardDay,
       streak: profile.streak,
       totals: profile.totals,
       achievements: profile.achievements,
@@ -196,6 +200,8 @@ describe('guest workouts', () => {
       content,
       profile: {
         xp: 0,
+        coins: 0,
+        lastRewardDay: 0,
         streak: useGuestStore.getState().profile!.streak,
         totals: useGuestStore.getState().profile!.totals,
         achievements: {},
@@ -273,6 +279,20 @@ describe('persistence', () => {
     expect(state.sessions).toHaveLength(1);
   });
 
+  it('fills in coins, Pip and claims for an account saved before they existed', async () => {
+    const AsyncStorage = jest.requireMock('@react-native-async-storage/async-storage');
+    const { coins: _c, lastRewardDay: _l, pet: _p, ...old } = useGuestStore.getState().profile!;
+    await AsyncStorage.setItem(
+      GUEST_STORAGE_KEY,
+      JSON.stringify({ state: { active: true, profile: old, sessions: [] }, version: 0 }),
+    );
+    await useGuestStore.persist.rehydrate();
+
+    const state = useGuestStore.getState();
+    expect(state.profile).toMatchObject({ coins: 0, lastRewardDay: 0, pet: null });
+    expect(state.claims).toEqual({});
+  });
+
   it('only the guest uid is local', () => {
     expect(isGuestUid(GUEST_UID)).toBe(true);
     expect(isGuestUid('abc123')).toBe(false);
@@ -303,5 +323,57 @@ describe('finishing a workout as a guest', () => {
     expect(useGuestStore.getState().profile?.xp).toBe(synced[0].reward.breakdown.total);
     expect(useAuthStore.getState().profile?.xp).toBe(synced[0].reward.breakdown.total);
     expect(useOutboxStore.getState().jobs).toEqual([]);
+  });
+});
+
+describe('moving Pip and coins into an account', () => {
+  const { petImport } = jest.requireActual<typeof import('./api')>('./api');
+  const pet = { ...newPet('Mochi', 1), guideSeen: true };
+  const guest = (over: Partial<GuestProfile> = {}): GuestProfile => ({
+    ...useGuestStore.getState().profile!,
+    coins: 120,
+    lastRewardDay: 20261216,
+    pet,
+    ...over,
+  });
+  const cloud = (over: Partial<UserProfile> = {}): UserProfile => ({
+    ...toUserProfile(useGuestStore.getState().profile!),
+    coins: 30,
+    lastRewardDay: 20261201,
+    pet: null,
+    ...over,
+  });
+
+  it('gives a new or replaced account the phone Pip, coins and reward day', () => {
+    expect(petImport(cloud(), guest(), 'replace')).toMatchObject({
+      coins: 120,
+      lastRewardDay: 20261216,
+      pet,
+    });
+  });
+
+  it('keeps the account Pip when merging, and adds the coins', () => {
+    const own = newPet('Biscuit', 2);
+    const fields = petImport(cloud({ pet: own }), guest(), 'merge');
+    expect(fields).toMatchObject({ coins: 150, lastRewardDay: 20261216, pet: own });
+  });
+
+  it('hands the account the phone Pip when it has none', () => {
+    expect(petImport(cloud(), guest(), 'merge')).toMatchObject({ coins: 150, pet });
+  });
+
+  it('never moves the reward day back', () => {
+    const fields = petImport(cloud({ lastRewardDay: 20261230 }), guest(), 'merge');
+    expect(fields?.lastRewardDay).toBe(20261230);
+  });
+
+  it('marks the write so the rules allow it once', () => {
+    expect(petImport(cloud(), guest(), 'replace')).toHaveProperty('coinsImportedAt');
+  });
+
+  it('writes nothing when there is nothing to bring', () => {
+    expect(
+      petImport(cloud(), guest({ coins: 0, pet: null, lastRewardDay: 20261201 }), 'merge'),
+    ).toBeNull();
   });
 });

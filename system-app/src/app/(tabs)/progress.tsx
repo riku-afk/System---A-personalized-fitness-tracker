@@ -143,7 +143,7 @@ export default function ProgressScreen() {
               Today
             </Text>
             {daily ? (
-              <QuestRow quest={daily} />
+              <QuestRow quest={daily} claim="daily" />
             ) : (
               <Text color="textSecondary">No quest today. Rest up.</Text>
             )}
@@ -153,7 +153,7 @@ export default function ProgressScreen() {
               This week
             </Text>
             {weekly.map((quest) => (
-              <QuestRow key={quest.id} quest={quest} />
+              <QuestRow key={quest.id} quest={quest} claim="weekly" />
             ))}
           </Card>
 

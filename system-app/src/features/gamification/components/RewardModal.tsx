@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View, Image } from 'react-native';
 
 import { Pip } from '@/components/Pip';
 import { Button, Text } from '@/components/ui';
@@ -7,6 +7,7 @@ import type { Reward } from '@/features/gamification/award';
 import { AchievementGlyph } from '@/features/gamification/components/AchievementGlyph';
 import { XpBar } from '@/features/gamification/components/XpBar';
 import { levelProgress } from '@/features/gamification/levels';
+import { petArt } from '../../../../assets/system/pet';
 import { XP_PER_SET, XP_PLAN_BONUS, XP_SESSION_BONUS } from '@/features/gamification/xp';
 import { useRewardStore } from '@/store/reward';
 import { radius, spacing, useTheme } from '@/theme';
@@ -29,6 +30,19 @@ function Line({ label, value }: { label: string; value: string }) {
         {label}
       </Text>
       <Text variant="label">{value}</Text>
+    </View>
+  );
+}
+
+function CoinsEarned({ coins }: { coins: number }) {
+  return (
+    <View accessible accessibilityLabel={`${coins} coins earned for Pip`} style={styles.coins}>
+      <Image
+        source={petArt.currency.coin}
+        style={styles.coinIcon}
+        accessibilityIgnoresInvertColors
+      />
+      <Text variant="label">+{coins} coins for Pip</Text>
     </View>
   );
 }
@@ -82,6 +96,8 @@ function RewardDialog({ reward, onDone }: { reward: Reward; onDone: () => void }
 
               <XpBar progress={levelProgress(reward.xpAfter)} />
 
+              {reward.coinsEarned > 0 ? <CoinsEarned coins={reward.coinsEarned} /> : null}
+
               {reward.unlocked.length > 0 ? (
                 <View style={styles.badges}>
                   <Text variant="heading">
@@ -126,6 +142,7 @@ function RewardDialog({ reward, onDone }: { reward: Reward; onDone: () => void }
                 Keep going.
               </Text>
               <XpBar progress={levelProgress(reward.xpAfter)} />
+              {reward.coinsEarned > 0 ? <CoinsEarned coins={reward.coinsEarned} /> : null}
               <Button title="Continue" onPress={onDone} />
             </View>
           )}
@@ -151,6 +168,8 @@ const styles = StyleSheet.create({
   lineLabel: { flex: 1 },
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   topText: { flex: 1, gap: spacing.xs },
+  coins: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  coinIcon: { width: 28, height: 28 },
   badges: { gap: spacing.sm },
   badge: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   badgeText: { flex: 1, gap: 2 },

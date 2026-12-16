@@ -3,6 +3,7 @@ import { Tabs } from 'expo-router';
 import { ErrorFallback } from '@/components/ErrorFallback';
 import { FloatingTabBar } from '@/components/nav/FloatingTabBar';
 import { useClaimPendingAvatar } from '@/features/avatars/useClaimPendingAvatar';
+import { useClaimsSubscription } from '@/features/pet/useClaimsSubscription';
 import { RewardModal } from '@/features/gamification/components/RewardModal';
 import { usePlanSubscription } from '@/features/plan/usePlanSubscription';
 import { useSessionsSubscription } from '@/features/sessions/useSessionsSubscription';
@@ -23,6 +24,7 @@ export default function TabsLayout() {
   const uid = useAuthStore((s) => s.user?.uid);
   usePlanSubscription(uid);
   useSessionsSubscription(uid);
+  useClaimsSubscription(uid);
   useWorkoutSync(uid);
   useClaimPendingAvatar(uid);
 
@@ -51,6 +53,8 @@ export default function TabsLayout() {
         <Tabs.Screen name="splits" options={{ title: 'Splits' }} />
         <Tabs.Screen name="progress" options={{ title: 'Progress' }} />
         <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
+        {/* Opened from the Home card, so it has no tab of its own. */}
+        <Tabs.Screen name="pip" options={{ href: null }} />
       </Tabs>
       <RewardModal />
     </>

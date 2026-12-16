@@ -1,4 +1,5 @@
 import type { UserProfile, ThemePreference } from '@/features/auth/types';
+import { petFromData } from '@/features/pet/pet';
 import { sexSchema } from '@/lib/schemas';
 
 interface TimestampLike {
@@ -77,6 +78,9 @@ export function profileFromData(uid: string, data: unknown): UserProfile | null 
       seconds: count(totals.seconds),
     },
     achievements: parseAchievements(data.achievements),
+    coins: count(data.coins),
+    lastRewardDay: count(data.lastRewardDay),
+    pet: petFromData(data.pet),
     settings: {
       theme,
       notifications: settings.notifications === true,

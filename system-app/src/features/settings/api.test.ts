@@ -183,6 +183,7 @@ describe('deleteAccountData', () => {
     expect(order).toEqual([
       'users/u1/sessions',
       'users/u1/planBackups',
+      'users/u1/claims',
       'plan',
       'usernames/jane',
       'users/u1',
