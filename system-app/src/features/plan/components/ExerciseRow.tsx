@@ -4,7 +4,7 @@ import { useReorderableDrag } from 'react-native-reorderable-list';
 import { Button, Text } from '@/components/ui';
 import { formatMuscles, formatPrescription } from '@/features/plan/exercises';
 import type { PlanExercise } from '@/lib/schemas';
-import { compactTouchTarget, minTouchTarget, radius, spacing, useTheme } from '@/theme';
+import { minTouchTarget, radius, spacing, useTheme } from '@/theme';
 
 export interface ExerciseRowProps {
   exercise: PlanExercise;
@@ -17,8 +17,8 @@ export interface ExerciseRowProps {
 }
 
 /**
- * One exercise in the day editor. Drag the handle, use the screen-reader move actions, or
- * the up/down buttons.
+ * One exercise in the day editor. Drag the handle to reorder (screen readers get move
+ * actions instead) and use Edit to set the target weight, sets and reps.
  */
 export function ExerciseRow({
   exercise,
@@ -73,36 +73,21 @@ export function ExerciseRow({
         </Text>
       </Pressable>
 
-      {/* Plain buttons beside the drag handle: dragging is awkward while scrolling, and switch/keyboard users cannot drag. */}
-      <View style={styles.moveButtons}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Move ${exercise.name} up`}
-          accessibilityState={{ disabled: index === 0 }}
-          disabled={index === 0}
-          onPress={() => onMove(index - 1)}
-          style={[styles.moveButton, index === 0 && styles.moveDisabled]}
-        >
-          <Text color="textSecondary">▲</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Move ${exercise.name} down`}
-          accessibilityState={{ disabled: index >= count - 1 }}
-          disabled={index >= count - 1}
-          onPress={() => onMove(index + 1)}
-          style={[styles.moveButton, index >= count - 1 && styles.moveDisabled]}
-        >
-          <Text color="textSecondary">▼</Text>
-        </Pressable>
+      <View style={styles.actions}>
+        <Button
+          title="Edit"
+          variant="secondary"
+          accessibilityLabel={`Edit ${exercise.name}`}
+          accessibilityHint="Set the target weight, sets and reps"
+          onPress={onEdit}
+        />
+        <Button
+          title="Remove"
+          variant="ghost"
+          accessibilityLabel={`Remove ${exercise.name}`}
+          onPress={onRemove}
+        />
       </View>
-
-      <Button
-        title="Remove"
-        variant="ghost"
-        accessibilityLabel={`Remove ${exercise.name}`}
-        onPress={onRemove}
-      />
     </View>
   );
 }
@@ -122,8 +107,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   handleGlyph: { fontSize: 20 },
-  moveButtons: { width: compactTouchTarget },
-  moveButton: { height: compactTouchTarget, alignItems: 'center', justifyContent: 'center' },
-  moveDisabled: { opacity: 0.3 },
+  actions: { gap: spacing.xs, paddingRight: spacing.sm, paddingVertical: spacing.sm },
   body: { flex: 1, paddingVertical: spacing.md, gap: 2 },
 });
