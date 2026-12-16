@@ -108,6 +108,7 @@ export function FloatingTabBar({
                 source={icon}
                 tintColor={tint}
                 contentFit="contain"
+                cachePolicy="memory-disk"
                 style={styles.icon}
                 accessibilityElementsHidden
                 importantForAccessibility="no"

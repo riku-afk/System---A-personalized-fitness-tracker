@@ -4,13 +4,14 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import Toast from 'react-native-toast-message';
 
+import { AppToast } from '@/components/AppToast';
 import { ErrorFallback } from '@/components/ErrorFallback';
 import { Button, Screen, Text } from '@/components/ui';
 import { signOutUser } from '@/features/auth/api';
 import { useAuthSession } from '@/features/auth/useAuthSession';
 import { useAuthStatus, useAuthStore } from '@/store/auth';
+import { useImagesPreloaded } from '@/lib/useImagesPreloaded';
 import { useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -22,10 +23,12 @@ export default function RootLayout() {
   const { scheme, colors } = useTheme();
   useAuthSession();
   const status = useAuthStatus();
+  // The splash stays up until the pictures are decoded, so screens open with them already there.
+  const imagesReady = useImagesPreloaded();
 
   useEffect(() => {
-    if (status !== 'loading') void SplashScreen.hideAsync();
-  }, [status]);
+    if (status !== 'loading' && imagesReady) void SplashScreen.hideAsync();
+  }, [status, imagesReady]);
 
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const navTheme: Theme = {
@@ -70,7 +73,7 @@ export default function RootLayout() {
             />
           </Stack>
         )}
-        <Toast />
+        <AppToast />
       </ThemeProvider>
     </GestureHandlerRootView>
   );

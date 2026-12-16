@@ -33,6 +33,7 @@ export function Avatar({ id, size = 48, selected = false }: AvatarProps) {
         source={avatar.source}
         accessible={false}
         contentFit="contain"
+        cachePolicy="memory-disk"
         style={{ width: size * 0.82, height: size * 0.82 }}
       />
     </View>

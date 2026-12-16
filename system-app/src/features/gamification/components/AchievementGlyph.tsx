@@ -50,6 +50,7 @@ export function AchievementGlyph({
       <Image
         source={GLYPHS[glyphFor(id)]}
         contentFit="contain"
+        cachePolicy="memory-disk"
         tintColor={earned ? colors.primary : colors.textSecondary}
         style={{ width: size * 0.64, height: size * 0.64, opacity: earned ? 1 : 0.7 }}
       />
