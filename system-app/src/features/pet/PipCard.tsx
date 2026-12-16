@@ -27,12 +27,18 @@ export function PipCard({ onOpen }: { onOpen: () => void }) {
       onPress={onOpen}
     >
       <Card style={styles.card}>
-        <PetSprite name={pet.name} stage={stage} mood={mood} size={96} />
+        <View style={styles.sprite}>
+          <PetSprite name={pet.name} stage={stage} mood={mood} size={72} />
+        </View>
         <View style={styles.text}>
-          <Text variant="heading" numberOfLines={1}>
+          <Text variant="heading" numberOfLines={1} style={styles.right}>
             {pet.name}
           </Text>
-          <Text color={mood === 'hungry' || mood === 'sad' ? 'danger' : 'textSecondary'}>
+          <Text
+            variant="caption"
+            color={mood === 'hungry' || mood === 'sad' ? 'danger' : 'textSecondary'}
+            style={styles.right}
+          >
             {MOOD_LINE[mood]}
           </Text>
           <View style={styles.coins}>
@@ -51,13 +57,15 @@ export function PipCard({ onOpen }: { onOpen: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  text: { flex: 1, gap: spacing.xs },
+  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md },
+  text: { flex: 1, alignItems: 'flex-end', gap: spacing.xs },
+  // The artwork has empty margin around Pip; pull it in so the left gap matches the right one.
+  sprite: { marginLeft: -spacing.lg },
+  right: { textAlign: 'right' },
   coins: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   coin: { width: 18, height: 18 },
   visit: {
-    alignSelf: 'flex-start',
-    marginTop: spacing.xs,
+    alignSelf: 'flex-end',
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     borderWidth: 1,
