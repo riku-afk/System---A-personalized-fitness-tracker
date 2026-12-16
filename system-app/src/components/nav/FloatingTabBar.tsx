@@ -46,7 +46,7 @@ export function FloatingTabBar({
   navigateToTab,
   insets,
 }: TabBarProps) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const keyboardVisible = useKeyboardVisible();
   const reduceTransparency = useReduceTransparency();
   const setHeight = useTabBarStore((s) => s.setHeight);
@@ -73,7 +73,9 @@ export function FloatingTabBar({
           {
             // No blur library: a nearly opaque surface keeps labels readable over content.
             backgroundColor: reduceTransparency ? colors.surface : `${colors.surface}F2`,
-            borderColor: colors.borderStrong,
+            // A soft edge: the shadow, not an outline, lifts the bar off the screen.
+            borderColor: `${colors.border}B3`,
+            ...(scheme === 'dark' ? DARK_SHADOW : LIGHT_SHADOW),
           },
         ]}
       >
@@ -133,6 +135,20 @@ export function FloatingTabBar({
   );
 }
 
+/** Lighter and wider on a light screen, deeper on a dark one, so both read as raised. */
+const LIGHT_SHADOW = {
+  shadowColor: '#1B2A1C',
+  shadowOpacity: 0.16,
+  shadowRadius: 20,
+  shadowOffset: { width: 0, height: 8 },
+} as const;
+const DARK_SHADOW = {
+  shadowColor: '#000',
+  shadowOpacity: 0.55,
+  shadowRadius: 18,
+  shadowOffset: { width: 0, height: 8 },
+} as const;
+
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: spacing.md, right: spacing.md, bottom: 0 },
   bar: {
@@ -140,10 +156,6 @@ const styles = StyleSheet.create({
     padding: 5,
     borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth * 2,
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
     elevation: 8,
   },
   tab: {
