@@ -179,24 +179,26 @@ describe('share workout screen', () => {
     expect(screen.queryByText(/Pick a picture below/)).toBeNull();
   });
 
-  it('lets the user move and zoom a chosen photo, then go back to sharing', async () => {
+  it('lets the user crop a chosen photo, then go back to sharing', async () => {
     gallery.mockResolvedValue({ status: 'ok', photo: PHOTO });
     await render(<ShareWorkoutScreen />);
-    expect(screen.queryByRole('button', { name: 'Move and zoom photo' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Crop photo' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Choose photo' }));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Move and zoom photo' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Crop photo' }));
 
-    expect(screen.getByText('Move and zoom your photo')).toBeTruthy();
-    expect(screen.getByLabelText(/Photo position/)).toBeTruthy();
+    expect(screen.getByText('Crop your photo')).toBeTruthy();
+    expect(screen.getByLabelText(/Crop area/)).toBeTruthy();
     // Sharing is out of the way until the user is done.
     expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Zoom in' }));
+    // Zooming is done by pinching the photo, so there are no zoom buttons.
+    expect(screen.queryByRole('button', { name: 'Zoom in' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Zoom out' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Fit whole photo' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Fill the card' }));
 
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     expect(screen.getByRole('button', { name: 'Share' })).toBeTruthy();
-    expect(screen.queryByLabelText(/Photo position/)).toBeNull();
+    expect(screen.queryByLabelText(/Crop area/)).toBeNull();
   });
 
   it('asks for a picture when the photo background has none yet', async () => {

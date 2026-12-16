@@ -25,8 +25,6 @@ export interface PhotoView {
 
 export const DEFAULT_PHOTO_VIEW: PhotoView = { zoom: 1, fx: 0, fy: 0 };
 export const MAX_ZOOM = 4;
-/** One tap of the zoom buttons. */
-export const ZOOM_STEP = 1.25;
 
 /** The card in design units: 360 wide, as tall as the shape says. */
 const CARD_WIDTH = 360;

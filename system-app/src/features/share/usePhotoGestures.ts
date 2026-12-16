@@ -8,6 +8,9 @@ import {
 import type { CardShape } from '@/features/share/cardData';
 import { moveBy, zoomBy, type Photo, type PhotoView } from '@/features/share/photoFrame';
 
+/** How much one notch of the mouse wheel zooms. */
+const WHEEL_STEP = 1.1;
+
 interface Options {
   /** Gestures only count while the user is adjusting the photo. */
   enabled: boolean;
@@ -44,6 +47,14 @@ export function usePhotoGestures(options: Options) {
   });
 
   return useMemo(() => {
+    // A mouse has no pinch, so on the web the wheel zooms. Phones never send this event.
+    const onWheel = (event: { deltaY?: number; nativeEvent?: { deltaY?: number } }) => {
+      const { enabled, photo, view, shape, onChange } = latest.current;
+      const deltaY = event.deltaY ?? event.nativeEvent?.deltaY ?? 0;
+      if (!enabled || !photo || deltaY === 0) return;
+      onChange(zoomBy(photo, view, deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP, shape));
+    };
+
     const rebase = (event: GestureResponderEvent, gesture: PanResponderGestureState) => {
       base.current = {
         view: latest.current.view,
@@ -55,7 +66,7 @@ export function usePhotoGestures(options: Options) {
     };
     // The refs are only read when a finger moves, never while drawing.
     // eslint-disable-next-line react-hooks/refs
-    return PanResponder.create({
+    const handlers = PanResponder.create({
       onStartShouldSetPanResponder: () => latest.current.enabled && latest.current.photo !== null,
       onMoveShouldSetPanResponder: () => latest.current.enabled && latest.current.photo !== null,
       // Once the photo is being dragged, a scroll view behind must not take it over.
@@ -84,5 +95,6 @@ export function usePhotoGestures(options: Options) {
         onChange(next);
       },
     }).panHandlers;
+    return { ...handlers, onWheel };
   }, []);
 }

@@ -23,10 +23,8 @@ import { choosePhoto, takePhoto, type PhotoResult } from '@/features/share/backg
 import { saveCard, shareCard, type ExportResult } from '@/features/share/exportCard';
 import {
   DEFAULT_PHOTO_VIEW,
-  ZOOM_STEP,
   clampView,
   fitView,
-  zoomBy,
   type Photo,
   type PhotoView,
 } from '@/features/share/photoFrame';
@@ -197,7 +195,7 @@ export default function ShareWorkoutScreen() {
         {editing ? (
           <View
             {...gestures}
-            accessibilityLabel="Photo position. Drag to move, pinch to zoom."
+            accessibilityLabel="Crop area. Drag to move the photo, pinch to zoom."
             style={[StyleSheet.absoluteFill, WEB ? styles.dragSurface : null]}
           />
         ) : null}
@@ -212,27 +210,11 @@ export default function ShareWorkoutScreen() {
 
       {editing && photo ? (
         <Card>
-          <Text variant="label">Move and zoom your photo</Text>
+          <Text variant="label">Crop your photo</Text>
           <Text color="textSecondary">
-            Drag the picture to move it. Pinch, or use the buttons, to zoom. What you see here is
-            what gets shared.
+            Drag the photo on the card to move it, and pinch it to zoom in or out. What you see here
+            is what gets shared.
           </Text>
-          <View style={styles.actions}>
-            <View style={styles.flex}>
-              <Button
-                title="Zoom out"
-                variant="secondary"
-                onPress={() => setPhotoView(zoomBy(photo, photoView, 1 / ZOOM_STEP, options.shape))}
-              />
-            </View>
-            <View style={styles.flex}>
-              <Button
-                title="Zoom in"
-                variant="secondary"
-                onPress={() => setPhotoView(zoomBy(photo, photoView, ZOOM_STEP, options.shape))}
-              />
-            </View>
-          </View>
           <View style={styles.actions}>
             <View style={styles.flex}>
               <Button
@@ -324,11 +306,7 @@ export default function ShareWorkoutScreen() {
               </View>
             </View>
             {photoShown ? (
-              <Button
-                title="Move and zoom photo"
-                variant="secondary"
-                onPress={() => setAdjusting(true)}
-              />
+              <Button title="Crop photo" variant="secondary" onPress={() => setAdjusting(true)} />
             ) : null}
           </>
         )}
