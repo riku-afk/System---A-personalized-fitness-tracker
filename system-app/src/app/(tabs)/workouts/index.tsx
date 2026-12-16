@@ -28,11 +28,16 @@ import { useStartWorkout } from '@/features/sessions/useStartWorkout';
 import { DAY_LABELS, dayKeyFromDate, type DayKey } from '@/lib/dates';
 import { MUSCLES, MUSCLE_IDS, type MuscleId } from '@/lib/muscles';
 import { HISTORY_HREF } from '@/lib/routes';
+import type { PlanExercise } from '@/lib/schemas';
+import { useInfiniteList } from '@/lib/useInfiniteList';
 import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
 import { featurePanel, spacing, useTheme } from '@/theme';
 
 type ViewMode = 'day' | 'week';
+
+/** Exercises of a day revealed at a time as the screen scrolls. */
+const EXERCISES_PER_BATCH = 8;
 
 const MODE_OPTIONS = [
   { value: 'day', label: 'Day' },
@@ -303,18 +308,26 @@ function DayDetails({ loaded, dayKey, day, canStart, onStart, onEdit }: DayDetai
       <Text variant="heading" accessibilityRole="header">
         Exercises
       </Text>
-      <View>
-        {day.exercises.map((exercise, index) => (
-          <ExerciseLine
-            key={exercise.id}
-            title={exercise.name}
-            detail={`${formatPrescription(exercise)} · ${formatMuscles(exercise.primaryMuscles)}`}
-            last={index === day.exercises.length - 1}
-          />
-        ))}
-      </View>
+      <ExerciseLines exercises={day.exercises} />
       {canStart ? <Button title="Start workout" onPress={() => onStart(true)} /> : null}
       <Button title="Edit day" variant="secondary" onPress={onEdit} />
+    </View>
+  );
+}
+
+/** The day's exercises, loaded a batch at a time as the screen scrolls. */
+function ExerciseLines({ exercises }: { exercises: PlanExercise[] }) {
+  const list = useInfiniteList(exercises, EXERCISES_PER_BATCH);
+  return (
+    <View>
+      {list.visible.map((exercise, index) => (
+        <ExerciseLine
+          key={exercise.id}
+          title={exercise.name}
+          detail={`${formatPrescription(exercise)} · ${formatMuscles(exercise.primaryMuscles)}`}
+          last={!list.hasMore && index === list.visible.length - 1}
+        />
+      ))}
     </View>
   );
 }

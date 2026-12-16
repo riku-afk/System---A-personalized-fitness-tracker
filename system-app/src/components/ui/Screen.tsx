@@ -10,6 +10,7 @@ import {
 import {
   KeyboardAvoidingView,
   Platform,
+  type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   ScrollView,
@@ -44,6 +45,16 @@ export interface ScreenScroll {
    * Returns a function that stops listening.
    */
   onContentChange: (listener: () => void) => () => void;
+  /** The scroll offset, the visible height and the content height (0 until laid out). */
+  getMetrics: () => ScrollMetrics;
+  /** Calls `listener` on every scroll. Returns a function that stops listening. */
+  onScroll: (listener: () => void) => () => void;
+}
+
+export interface ScrollMetrics {
+  offset: number;
+  viewport: number;
+  content: number;
 }
 
 const NO_SCROLL: ScreenScroll = {
@@ -51,6 +62,8 @@ const NO_SCROLL: ScreenScroll = {
   measure: () => undefined,
   scrollTo: () => undefined,
   onContentChange: () => () => undefined,
+  getMetrics: () => ({ offset: 0, viewport: 0, content: 0 }),
+  onScroll: () => () => undefined,
 };
 
 /** Exported for tests, which stand in for a scrolling Screen. */
@@ -68,7 +81,10 @@ export const useScreenScroll = () => useContext(ScreenScrollContext);
 export function useScrollKeeper() {
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
   const offsetRef = useRef(0);
+  const viewportRef = useRef(0);
+  const contentRef = useRef(0);
   const [listeners] = useState(() => new Set<() => void>());
+  const [scrollListeners] = useState(() => new Set<() => void>());
 
   const [api] = useState<ScreenScroll>(() => ({
     getOffset: () => offsetRef.current,
@@ -87,6 +103,17 @@ export function useScrollKeeper() {
       }
     },
     scrollTo: (y) => ref.current?.scrollTo({ y: Math.max(0, y), animated: false }),
+    getMetrics: () => ({
+      offset: offsetRef.current,
+      viewport: viewportRef.current,
+      content: contentRef.current,
+    }),
+    onScroll: (listener) => {
+      scrollListeners.add(listener);
+      return () => {
+        scrollListeners.delete(listener);
+      };
+    },
     onContentChange: (listener) => {
       listeners.add(listener);
       return () => {
@@ -97,9 +124,21 @@ export function useScrollKeeper() {
 
   const [scrollProps] = useState(() => ({
     scrollEventThrottle: 16,
-    onContentSizeChange: () => listeners.forEach((listener) => listener()),
+    onLayout: (event: LayoutChangeEvent) => {
+      viewportRef.current = event.nativeEvent.layout.height;
+      scrollListeners.forEach((listener) => listener());
+    },
+    onContentSizeChange: (_width: number, height: number) => {
+      contentRef.current = height;
+      listeners.forEach((listener) => listener());
+    },
     onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      offsetRef.current = event.nativeEvent.contentOffset.y;
+      const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+      offsetRef.current = contentOffset.y;
+      // Scroll events carry the sizes too, which keeps them right if a layout event was missed.
+      if (contentSize) contentRef.current = contentSize.height;
+      if (layoutMeasurement) viewportRef.current = layoutMeasurement.height;
+      scrollListeners.forEach((listener) => listener());
     },
   }));
 

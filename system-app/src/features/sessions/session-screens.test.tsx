@@ -288,41 +288,26 @@ describe('workout session screen', () => {
   });
 
   describe('long workouts and completing exercises', () => {
-    /** A scroll event ${y} dp down a 5000 dp tall list on an 800 dp tall screen. */
-    const scrollTo = (y: number) => ({
-      nativeEvent: {
-        contentOffset: { x: 0, y },
-        contentSize: { width: 390, height: 5000 },
-        layoutMeasurement: { width: 390, height: 800 },
-      },
-    });
-
-    it('loads a long workout as you scroll instead of paging it', async () => {
-      startLongWorkout(9);
+    it('splits a long workout into pages of three exercises', async () => {
+      startLongWorkout(7);
       await render(<WorkoutSessionScreen />);
 
       expect(await screen.findByText('Exercise 1')).toBeTruthy();
+      expect(screen.getByText('Exercise 3')).toBeTruthy();
+      expect(screen.queryByText('Exercise 4')).toBeNull();
+      expect(screen.getByLabelText('Page 1 of 3')).toBeTruthy();
+
+      await fireEvent.press(screen.getByRole('button', { name: 'Next page of exercises' }));
       expect(screen.getByText('Exercise 4')).toBeTruthy();
-      expect(screen.queryByText('Exercise 5')).toBeNull();
-      expect(screen.queryByLabelText(/^Page /)).toBeNull();
-
-      // Far from the end: nothing more is loaded.
-      await fireEvent.scroll(screen.getByTestId('session-scroll'), scrollTo(0));
-      expect(screen.queryByText('Exercise 5')).toBeNull();
-
-      // Near the end: the next batch appears, then the rest.
-      await fireEvent.scroll(screen.getByTestId('session-scroll'), scrollTo(3700));
-      expect(screen.getByText('Exercise 8')).toBeTruthy();
-      expect(screen.queryByText('Exercise 9')).toBeNull();
-      await fireEvent.scroll(screen.getByTestId('session-scroll'), scrollTo(4200));
+      expect(screen.queryByText('Exercise 1')).toBeNull();
       // The position still counts the whole workout.
-      expect(screen.getByText('Exercise 9 of 9')).toBeTruthy();
+      expect(screen.getByText('Exercise 4 of 7')).toBeTruthy();
     });
 
-    it('shows a short workout in one go', async () => {
+    it('needs no page controls for a short workout', async () => {
       startLongWorkout(3);
       await render(<WorkoutSessionScreen />);
-      expect(await screen.findByText('Exercise 3')).toBeTruthy();
+      await screen.findByText('Exercise 1');
       expect(screen.queryByLabelText(/^Page /)).toBeNull();
     });
 
@@ -367,14 +352,15 @@ describe('workout session screen', () => {
       expect(screen.getByRole('checkbox', { name: 'Bench Press set 1 done' })).toBeChecked();
     });
 
-    it('keeps the next exercises coming as exercises are completed', async () => {
-      startLongWorkout(6);
+    it('pages through what is left as exercises are completed', async () => {
+      startLongWorkout(4);
       await render(<WorkoutSessionScreen />);
       await fireEvent.press(await screen.findByRole('checkbox', { name: 'Exercise 1 set 1 done' }));
       await fireEvent.press(screen.getByRole('button', { name: 'Complete Exercise 1' }));
 
-      expect(screen.queryByText('Exercise 1')).toBeNull();
+      // Three left: all on one page, no controls.
       expect(screen.getByText('Exercise 4')).toBeTruthy();
+      expect(screen.queryByLabelText(/^Page /)).toBeNull();
     });
 
     it('has one Complete workout button, under the exercises, that finishes the workout', async () => {
