@@ -1,0 +1,41 @@
+/* The canvas, navigation and typography inherit the original design. */
+.plate-card { isolation:isolate }
+.plate-card::before {
+  content:""; position:absolute; z-index:-1; right:-70px; top:-95px;
+  width:270px; height:270px; border-radius:50%;
+  background:repeating-radial-gradient(circle,transparent 0 15px,#506c221b 16px 17px,transparent 18px 26px);
+}
+.volume-card,.level-card,.live-measures,.stat-band {
+  position:relative; border:1px solid var(--line); border-radius:16px;
+  background:linear-gradient(120deg,color-mix(in srgb,var(--accent) 7%,var(--surface)),var(--surface) 72%);
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--fg) 7%,transparent);
+  margin-top:12px; padding:16px;
+}
+.volume-card { display:grid; grid-template-columns:1fr 40%; align-items:center; gap:3px 8px }
+.big-number { font-size:clamp(27px,3vw,36px); line-height:1.15; letter-spacing:-1.5px; font-variant-numeric:tabular-nums }
+.big-number small { color:var(--sub); font-weight:550; font-size:14px; letter-spacing:0 }
+.volume-plot { grid-area:1 / 2 / 3 / 3; height:61px; display:flex; align-items:stretch; gap:4px;
+  background:repeating-linear-gradient(to top,transparent 0 13px,var(--line) 14px,transparent 15px); }
+.volume-plot div { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:end; align-items:center }
+.volume-plot i { height:calc((100% - 16px)*var(--bar-ratio,1)); width:70%; flex-shrink:1; border-radius:3px 3px 0 0; background:var(--accent) }
+.volume-plot span { font:9px/16px ui-monospace,monospace; color:var(--sub); background:var(--surface); text-align:center; width:100% }
+.segments { display:flex; gap:4px; margin-top:10px }
+.segments i { flex:1; height:5px; border-radius:4px; background:var(--line) }
+.segments .filled { background:var(--accent) }
+.paired .metric { padding:12px 14px }.metric-note,.duration-strip { font-size:12px; color:var(--sub) }
+.duration-strip { display:flex; justify-content:space-between; align-items:center; padding:10px 2px; margin-bottom:6px }
+.duration-strip b { color:var(--fg); font-variant-numeric:tabular-nums }
+.level-card { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:18px 14px }
+.level-card .pet { margin-left:auto; width:24%; height:76px }
+.level-card h2 { font-size:26px; letter-spacing:-1px; margin:3px 0 }
+.level-ring { display:grid; place-items:center; width:66px; height:66px; border-radius:50%;
+  background:conic-gradient(var(--accent) var(--progress),var(--line) 0) }
+.level-ring strong { display:grid; place-items:center; border-radius:50%; width:54px; height:54px; background:var(--surface); font-size:26px }
+.next-level { margin:8px 4px 16px;font-size:13px }
+.stat-band,.live-measures { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0; padding:13px 4px }
+.stat-band .metric,.live-measures .metric { padding:0 5px; border:0; border-radius:0; text-align:center; background:transparent }
+.stat-band .metric+.metric,.live-measures .metric+.metric { border-left:1px solid var(--line) }
+.stat-band small,.live-measures small { font-size:10px; letter-spacing:0 }
+.live-measures b { font-size:19px }.logging-card .segments { margin:12px 0 18px }
+.quest h2 { margin:6px 0 }.quest .bar { background:var(--line) }
+@media(max-width:700px){.tools label{font-size:12px}.tools{flex-wrap:wrap}}
