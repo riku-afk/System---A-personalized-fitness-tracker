@@ -220,14 +220,19 @@ A shareable "workout card" after every workout, in the spirit of the share cards
 **Tests:** `buildCardData` (formatting, hidden fields, zero-XP and waiting-to-sync cases), the export hook with mocked `view-shot`/`expo-sharing`/`expo-media-library` (success, denied permission, cancel, failure), screen tests for the controls (template, shape, toggles, background choice), and a light and dark pass in Chrome.
 **Commit:** `feat(share): shareable workout cards with a photo background`
 
-### M10: Pip pet, coins and anti-cheat (priority 2; waits for the art)
-Extra gamification on top of M7. The user is having the art generated, so **do not start until the assets arrive**. Code can use placeholder slots (named image keys) so only the files change later. Shipping the anti-cheat in the same milestone is deliberate: coins make cheating worth more.
+### M10: Pip pet, coins, care guide and anti-cheat (priority 2; the art has arrived)
+Extra gamification on top of M7. The art is in `system-app/assets/system/pet/` (typed lookup in `index.ts`): Pip at four stages (`baby`, `child`, `teen`, `adult`), each with four moods (`neutral`, `happy`, `hungry`, `sad`) as 512 x 512 transparent sprites aligned at the feet; six items (`pear`, `blueberries`, `oats`, `ball`, `brush`, `towel`, 256 x 256); and the `coin`. Pip starts as a **baby**. Shipping the anti-cheat in the same milestone is deliberate: coins make cheating worth more.
 
 **Your own Pip**
 - Each user has one Pip with a custom **name** (same length and character rules as usernames, profanity and uniqueness not needed because it is not public).
 - Pip has a growth stage (egg or baby, then child, teen, adult, driven by lifetime workouts or level) and two needs: **hunger** and **happiness**. Both drop over real time and are worked out from timestamps when the app opens (`fedAt`, `playedAt`), with no background process. A neglected Pip looks sad and does not die or lose anything the user earned.
 - Feeding and caring cost **coins**. A fed, happy Pip gives a small bonus (for example +5% coins), never XP, so caring for Pip cannot be farmed into levels.
 - Data: `users/{uid}/pet/main` with `{ name, stage, hungerAt, happyAt, fedCount, createdAt }`, plus `coins` on `users/{uid}`. Guests keep the same data in `useGuestStore`, and `connect.ts` carries it over like the rest.
+
+**Items** (the six icons; the numbers are a first guess, tuned in `features/pet/items.ts`)
+- **Food** fills hunger: pear (small, cheap), blueberries (medium), oat bowl (large, the most coins per point is the best deal for a very hungry Pip).
+- **Play and care** raise happiness: the play ball (play), the shell brush and the gym towel (grooming). Each one has a short cool-down, so spamming one item gives nothing.
+- Every item shows its price, what it does and how long Pip stays full or happy, before and after buying it.
 
 **Coins**
 - Earned: level-ups (more coins at higher levels), each daily quest and each weekly quest.
@@ -246,8 +251,32 @@ Extra gamification on top of M7. The user is having the art generated, so **do n
 - Guests: the phone clock is the only clock, so a guest can cheat their own local numbers. That is accepted: nothing is shared, and on **Connect** the account's own limits (one rewarded day, caps) apply to what gets uploaded.
 - Rules tests for each of these in `tests/rules/` (run with the emulator).
 
-**Screens:** a Pip tab or a card on Home (decide with the art), a shop/feed sheet, a name Pip step after onboarding, coin balance in the header, claim buttons on the quest cards. Light and dark mode, with accessible labels for Pip's mood.
-**Tests:** pure logic (hunger and happiness decay, stages, coin amounts, price checks, one-reward-per-day, `doneAt` gates), screen tests, and the rules tests.
+**Growth stages:** baby at the start, child from level 5, teen from level 10, adult from level 20. Pip grows when you train (level), never by spending, so neither feeding nor buying can rush it. A short "Pip grew up" moment plays when a stage changes.
+
+**Pip is animated.** The art is one still picture per mood, so the motion is made in code with `react-native-reanimated` (already installed), with no extra frames needed. All of it lives in one `PetSprite` component (`features/pet/PetSprite.tsx`), pivoting at Pip's feet:
+- **Idle:** a slow breathing squash-and-stretch and a tiny sway, different speed per mood.
+- **Happy:** a bounce (hop with a small squash on landing). **Hungry:** a worried wobble and a pulsing outline on the food tray. **Sad:** a slow droop, lower and smaller, no bounce.
+- **Mood changes** cross-fade between the two pictures, so Pip never snaps.
+- **Feeding:** the item floats up to Pip's mouth and shrinks, Pip switches to happy and hops. **Playing:** the ball bounces around Pip. **Grooming:** the brush or towel sweeps across Pip with a few sparkles. **Coins:** the coin icon spins (a flip on its width) and a "+N" floats up when coins are earned.
+- **Growing up:** a quick flash and a pop in size when the stage changes.
+- Respects "reduce motion": with it on, Pip stays still and changes mood with a plain fade. It also pauses when the screen is not showing, so it costs no battery.
+- Limit: Pip's arms and legs do not move on their own, because there are no separate frames. If Astra later makes frame sets (for example a 4-frame wave or eat), `PetSprite` can play them with no other change.
+
+**Care guide ("How to look after Pip")** so nobody has to guess what anything is for:
+- **First visit:** a short walkthrough of five cards (swipe or Next, with Skip), shown once. It starts with naming Pip, then:
+  1. *Meet Pip.* Pip is your training buddy. It grows as you level up and never gets sick or dies.
+  2. *How Pip feels.* The four moods side by side (happy, neutral, hungry, sad) with what each means, and the two bars (hunger and happiness) that drive them.
+  3. *Coins.* What the coin is for, and the three ways to earn it: level up, finish the daily quest, finish the weekly quest. Coins are only for Pip, never for XP.
+  4. *The shop.* The three kinds of item (food, play, grooming), what each one raises, what it costs, and that items have a cool-down.
+  5. *Growing up.* The four stages and the level each one needs, and one sentence that spending coins never speeds it up.
+- **Always there:** a **?** button on the Pip screen reopens the same guide as a scrollable sheet, and tapping the coin balance opens the "Coins" card.
+- **Item detail:** tapping an item (before buying) opens a small card with its picture, price, what it does, and the cool-down. A button the user cannot use says why ("Not hungry right now", "Need 10 more coins").
+- **Hints at the right moment, each shown once:** an empty coin balance points to the quests ("Finish today's quest to earn coins"); a hungry Pip points at the food; the first time a quest can be claimed it says "Tap Claim to collect your coins"; the first stage change explains what happened.
+- Whether the guide was seen is kept with the pet data (`guideSeen`, plus the hints already shown), so it is not repeated on a new phone after signing in, and guests keep it locally.
+- Copy is short and plain, in the same voice as the rest of the app, and every card has screen-reader text. The images are decorative where the text already says it.
+
+**Screens:** a Pip screen opened from a card on Home (the tab bar already has five tabs): Pip on a plain scene, the two bars, the coin balance, the item tray, a **?** button; a name-your-Pip step after onboarding; claim buttons on the quest cards. Light and dark mode, with accessible labels for Pip's mood.
+**Tests:** pure logic (hunger and happiness decay, stages, item effects and cool-downs, coin amounts, price checks, one-reward-per-day, `doneAt` gates), the guide (shown once, reopened from the ? button, each hint once), the animation mapping (which motion per mood, reduce-motion turns it off), screen tests, and the rules tests. Animation is also checked by eye in Chrome.
 **Commit:** `feat(pet): custom Pip, coins, quest claims and anti-cheat`
 
 ### M11: Live workout notification (priority 3)
