@@ -7,16 +7,19 @@ import {
   Card,
   ConfirmDialog,
   LoadingCard,
+  Pagination,
   Screen,
   ScreenHeader,
   Text,
 } from '@/components/ui';
 import { MetricStrip } from '@/components/ui/DataCard';
+import { ScreenScrollContext, useScrollKeeper } from '@/components/ui/Screen';
 import { ExerciseEditorModal } from '@/features/plan/components/ExerciseEditorModal';
 import { ExercisePickerModal } from '@/features/plan/components/ExercisePickerModal';
 import { blankExercise, exerciseFromLibrary } from '@/features/plan/exercises';
 import { pendingSession, useOutboxStore } from '@/features/sync/outbox';
 import { syncPendingWorkouts } from '@/features/sync/syncWorkouts';
+import { CompletedExercises } from '@/features/sessions/components/CompletedExercises';
 import { ExerciseCard } from '@/features/sessions/components/ExerciseCard';
 import { RestTimerBar } from '@/features/sessions/components/RestTimerBar';
 import {
@@ -29,6 +32,7 @@ import {
   liveTotals,
   removeSet,
   restRemainingSeconds,
+  setCompleted,
   setSkipped,
   skipRest,
   toggleSetDone,
@@ -36,6 +40,7 @@ import {
 } from '@/features/sessions/logic';
 import { WORKOUTS_HREF } from '@/lib/routes';
 import { MAX_SESSION_EXERCISES } from '@/lib/schemas';
+import { usePagination } from '@/lib/usePagination';
 import { useNow } from '@/lib/useNow';
 import { showError, showInfo } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
@@ -45,6 +50,9 @@ import { useSessionsStore } from '@/store/sessions';
 import { spacing } from '@/theme';
 
 type Dialog = 'finish' | 'discard' | null;
+
+/** Exercises shown at once: each card is tall, so a long workout is split into pages. */
+const EXERCISES_PER_PAGE = 3;
 
 export default function WorkoutSessionScreen() {
   const router = useRouter();
@@ -59,6 +67,10 @@ export default function WorkoutSessionScreen() {
   const [saving, setSaving] = useState(false);
   const [picking, setPicking] = useState(false);
   const [custom, setCustom] = useState<ReturnType<typeof blankExercise> | null>(null);
+  const { ref: scrollRef, api: scrollApi, scrollProps } = useScrollKeeper();
+  const toDo = (session?.exercises ?? []).filter((e) => !e.completed);
+  const completed = (session?.exercises ?? []).filter((e) => e.completed);
+  const paging = usePagination(toDo, EXERCISES_PER_PAGE);
 
   if (!hydrated) {
     return (
@@ -153,37 +165,72 @@ export default function WorkoutSessionScreen() {
         />
       </View>
 
-      <ScrollView
-        style={styles.flex}
-        contentContainerStyle={styles.list}
-        keyboardShouldPersistTaps="handled"
-      >
-        {session.exercises.length === 0 ? (
-          <Card>
-            <Text variant="heading">Empty workout</Text>
-            <Text color="textSecondary">Add an exercise to start logging sets.</Text>
-          </Card>
-        ) : null}
+      <ScreenScrollContext.Provider value={scrollApi}>
+        <ScrollView
+          ref={scrollRef}
+          style={styles.flex}
+          contentContainerStyle={styles.list}
+          keyboardShouldPersistTaps="handled"
+          {...scrollProps}
+        >
+          {session.exercises.length === 0 ? (
+            <Card>
+              <Text variant="heading">Empty workout</Text>
+              <Text color="textSecondary">Add an exercise to start logging sets.</Text>
+            </Card>
+          ) : null}
 
-        {session.exercises.map((exercise, position) => (
-          <ExerciseCard
-            key={exercise.key}
-            exercise={exercise}
-            position={position + 1}
-            count={session.exercises.length}
-            onChangeSet={(index, patch) => update((s) => updateSet(s, exercise.key, index, patch))}
-            onToggleSet={(index) =>
-              update((s) => toggleSetDone(s, exercise.key, index, Date.now()))
-            }
-            onAddSet={() => update((s) => addSet(s, exercise.key))}
-            onRemoveSet={(index) => update((s) => removeSet(s, exercise.key, index))}
-            onToggleSkip={() => update((s) => setSkipped(s, exercise.key, !exercise.skipped))}
+          {toDo.length === 0 && session.exercises.length > 0 ? (
+            <Card accessibilityLiveRegion="polite">
+              <Text variant="heading">All exercises completed</Text>
+              <Text color="textSecondary">
+                Add another exercise, or complete your workout below.
+              </Text>
+            </Card>
+          ) : null}
+
+          {paging.pageItems.map((exercise) => (
+            <ExerciseCard
+              key={exercise.key}
+              exercise={exercise}
+              position={session.exercises.indexOf(exercise) + 1}
+              count={session.exercises.length}
+              onChangeSet={(index, patch) =>
+                update((s) => updateSet(s, exercise.key, index, patch))
+              }
+              onToggleSet={(index) =>
+                update((s) => toggleSetDone(s, exercise.key, index, Date.now()))
+              }
+              onAddSet={() => update((s) => addSet(s, exercise.key))}
+              onRemoveSet={(index) => update((s) => removeSet(s, exercise.key, index))}
+              onToggleSkip={() => update((s) => setSkipped(s, exercise.key, !exercise.skipped))}
+              onComplete={() => update((s) => setCompleted(s, exercise.key, true))}
+            />
+          ))}
+
+          <Pagination
+            page={paging.page}
+            pageCount={paging.pageCount}
+            onChange={paging.setPage}
+            noun="exercises"
           />
-        ))}
 
-        <Button title="Add exercise" variant="secondary" onPress={() => setPicking(true)} />
-        <Button title="Discard workout" variant="ghost" onPress={() => setDialog('discard')} />
-      </ScrollView>
+          <CompletedExercises
+            exercises={completed}
+            onReopen={(key) => update((s) => setCompleted(s, key, false))}
+          />
+
+          <Button title="Add exercise" variant="secondary" onPress={() => setPicking(true)} />
+          <Button
+            title="Complete workout"
+            variant={toDo.length === 0 && totals.totalSets > 0 ? 'primary' : 'secondary'}
+            onPress={() => setDialog('finish')}
+            disabled={totals.totalSets === 0}
+            accessibilityHint={totals.totalSets === 0 ? 'Tick at least one set first' : undefined}
+          />
+          <Button title="Discard workout" variant="ghost" onPress={() => setDialog('discard')} />
+        </ScrollView>
+      </ScreenScrollContext.Provider>
 
       {resting ? (
         <RestTimerBar
@@ -192,13 +239,6 @@ export default function WorkoutSessionScreen() {
           onDismiss={() => update(skipRest)}
         />
       ) : null}
-
-      <Button
-        title="Finish workout"
-        onPress={() => setDialog('finish')}
-        disabled={totals.totalSets === 0}
-        accessibilityHint={totals.totalSets === 0 ? 'Tick at least one set first' : undefined}
-      />
 
       <ExercisePickerModal
         visible={picking}
@@ -230,9 +270,9 @@ export default function WorkoutSessionScreen() {
 
       <ConfirmDialog
         visible={dialog === 'finish'}
-        title="Finish workout?"
+        title="Complete workout?"
         message={`${totals.totalSets} ${totals.totalSets === 1 ? 'set' : 'sets'} · ${formatVolume(totals.totalVolume)} · ${formatClock(elapsed)}. Sets you have not ticked are not counted.`}
-        confirmLabel="Finish and save"
+        confirmLabel="Complete and save"
         cancelLabel="Keep going"
         loading={saving}
         onConfirm={() => void finish()}

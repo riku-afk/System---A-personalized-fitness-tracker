@@ -39,6 +39,11 @@ export interface LiveExercise {
   /** Came from the plan day this workout started from, rather than being added on the fly. */
   fromPlan?: boolean;
   skipped: boolean;
+  /**
+   * The user is done with this exercise and it has left the list of exercises still to do.
+   * Optional because workouts saved on a device before this existed do not have it.
+   */
+  completed?: boolean;
   sets: SessionSet[];
 }
 
@@ -173,6 +178,18 @@ export function removeSet(session: ActiveSession, key: string, index: number): A
 
 export function setSkipped(session: ActiveSession, key: string, skipped: boolean): ActiveSession {
   return mapExercise(session, key, (e) => ({ ...e, skipped }));
+}
+
+/**
+ * Marks an exercise as finished (or brings it back). Its done sets still count; sets that were
+ * never ticked stay uncounted. A skipped exercise cannot be completed.
+ */
+export function setCompleted(
+  session: ActiveSession,
+  key: string,
+  completed: boolean,
+): ActiveSession {
+  return mapExercise(session, key, (e) => (e.skipped ? e : { ...e, completed }));
 }
 
 export function addExercise(session: ActiveSession, exercise: PlanExercise): ActiveSession {

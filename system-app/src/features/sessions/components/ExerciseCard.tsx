@@ -15,6 +15,8 @@ export interface ExerciseCardProps {
   onAddSet: () => void;
   onRemoveSet: (index: number) => void;
   onToggleSkip: () => void;
+  /** Marks the exercise as done: it leaves the list of exercises still to do. */
+  onComplete: () => void;
   /** 1-based place in the workout, for "Exercise 1 of 3". */
   position?: number;
   count?: number;
@@ -27,6 +29,7 @@ export function ExerciseCard({
   onAddSet,
   onRemoveSet,
   onToggleSkip,
+  onComplete,
   position,
   count,
 }: ExerciseCardProps) {
@@ -119,6 +122,19 @@ export function ExerciseCard({
           />
         </View>
       </View>
+      {!skipped ? (
+        <Button
+          title="Complete exercise"
+          variant={doneCount === sets.length ? 'primary' : 'secondary'}
+          disabled={doneCount === 0}
+          onPress={() => {
+            AccessibilityInfo.announceForAccessibility(`${name} completed`);
+            onComplete();
+          }}
+          accessibilityLabel={`Complete ${name}`}
+          accessibilityHint={doneCount === 0 ? 'Tick at least one set first' : undefined}
+        />
+      ) : null}
     </Card>
   );
 }

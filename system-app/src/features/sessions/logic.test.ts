@@ -16,6 +16,7 @@ import {
   removeSet,
   restRemainingSeconds,
   sessionTotals,
+  setCompleted,
   setSkipped,
   skipRest,
   toggleSetDone,
@@ -139,6 +140,30 @@ describe('editing sets', () => {
     const skipped = setSkipped(s, keyOf(s, 0), true);
     expect(skipped.exercises[0].skipped).toBe(true);
     expect(setSkipped(skipped, keyOf(s, 0), false).exercises[0].skipped).toBe(false);
+  });
+
+  it('completes and reopens an exercise without touching its sets', () => {
+    let s = start();
+    s = toggleSetDone(s, keyOf(s, 0), 0, NOW);
+    const done = setCompleted(s, keyOf(s, 0), true);
+    expect(done.exercises[0].completed).toBe(true);
+    expect(done.exercises[0].sets).toEqual(s.exercises[0].sets);
+    expect(setCompleted(done, keyOf(s, 0), false).exercises[0].completed).toBe(false);
+    expect(done.exercises[1].completed).toBeUndefined();
+  });
+
+  it('still counts a completed exercise in the totals and the saved workout', () => {
+    let s = start();
+    s = toggleSetDone(s, keyOf(s, 0), 0, NOW);
+    s = setCompleted(s, keyOf(s, 0), true);
+    expect(liveTotals(s).totalSets).toBe(1);
+    expect(buildSessionContent(s)?.exercises).toHaveLength(1);
+  });
+
+  it('does not complete a skipped exercise', () => {
+    const s = start();
+    const skipped = setSkipped(s, keyOf(s, 0), true);
+    expect(setCompleted(skipped, keyOf(s, 0), true).exercises[0].completed).toBeUndefined();
   });
 
   it('adds several exercises at once, in order', () => {

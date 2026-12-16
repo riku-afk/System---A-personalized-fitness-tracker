@@ -10,6 +10,8 @@ import {
 import {
   KeyboardAvoidingView,
   Platform,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   ScrollView,
   StyleSheet,
   View,
@@ -57,27 +59,21 @@ export const ScreenScrollContext = createContext<ScreenScroll>(NO_SCROLL);
 /** The surrounding Screen's scroll position. Does nothing outside a scrolling Screen. */
 export const useScreenScroll = () => useContext(ScreenScrollContext);
 
-/** Base screen: safe area, themed background, padding and keyboard handling. */
-export function Screen({ children, scroll = true }: ScreenProps) {
-  const { colors } = useTheme();
-  const { width } = useWindowDimensions();
-  const tabBarHeight = useTabBarStore((s) => s.height);
-  // 16 dp gutters on small phones, 20 dp from 360 dp wide. Leave room for the floating tab bar.
-  const gutter = width >= 360 ? spacing.screen : spacing.lg;
-  const contentStyle = {
-    padding: gutter,
-    gap: spacing.xl,
-    paddingBottom: tabBarHeight > 0 ? tabBarHeight + 18 : gutter,
-  };
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-
+/**
+ * Gives a ScrollView an API for its content to read and set the scroll position (see
+ * `useScreenScroll`). Spread `scrollProps` onto the ScrollView, give it `ref`, and provide
+ * `api` through `ScreenScrollContext`. `Screen` does this itself; use it directly only for a
+ * screen that lays out its own ScrollView.
+ */
+export function useScrollKeeper() {
+  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
   const offsetRef = useRef(0);
   const [listeners] = useState(() => new Set<() => void>());
 
-  const [scrollApi] = useState<ScreenScroll>(() => ({
+  const [api] = useState<ScreenScroll>(() => ({
     getOffset: () => offsetRef.current,
     measure: (anchor, onMeasured) => {
-      const scrollView = scrollRef.current;
+      const scrollView = ref.current;
       const target = anchor.current;
       if (!scrollView || !target) return;
       try {
@@ -90,7 +86,7 @@ export function Screen({ children, scroll = true }: ScreenProps) {
         // Not measurable (for example in tests): leave the scroll position alone.
       }
     },
-    scrollTo: (y) => scrollRef.current?.scrollTo({ y: Math.max(0, y), animated: false }),
+    scrollTo: (y) => ref.current?.scrollTo({ y: Math.max(0, y), animated: false }),
     onContentChange: (listener) => {
       listeners.add(listener);
       return () => {
@@ -98,6 +94,31 @@ export function Screen({ children, scroll = true }: ScreenProps) {
       };
     },
   }));
+
+  const [scrollProps] = useState(() => ({
+    scrollEventThrottle: 16,
+    onContentSizeChange: () => listeners.forEach((listener) => listener()),
+    onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      offsetRef.current = event.nativeEvent.contentOffset.y;
+    },
+  }));
+
+  return { ref, api, scrollProps };
+}
+
+/** Base screen: safe area, themed background, padding and keyboard handling. */
+export function Screen({ children, scroll = true }: ScreenProps) {
+  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const tabBarHeight = useTabBarStore((s) => s.height);
+  // 16 dp gutters on small phones, 20 dp from 360 dp wide. Leave room for the floating tab bar.
+  const gutter = width >= 360 ? spacing.screen : spacing.lg;
+  const contentStyle = {
+    padding: gutter,
+    gap: spacing.xl,
+    paddingBottom: tabBarHeight > 0 ? tabBarHeight + 18 : gutter,
+  };
+  const { ref: scrollRef, api: scrollApi, scrollProps } = useScrollKeeper();
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: colors.background }]}>
@@ -112,11 +133,7 @@ export function Screen({ children, scroll = true }: ScreenProps) {
               ref={scrollRef}
               contentContainerStyle={contentStyle}
               keyboardShouldPersistTaps="handled"
-              scrollEventThrottle={16}
-              onContentSizeChange={() => listeners.forEach((listener) => listener())}
-              onScroll={(event) => {
-                offsetRef.current = event.nativeEvent.contentOffset.y;
-              }}
+              {...scrollProps}
             >
               {children}
             </ScrollView>
