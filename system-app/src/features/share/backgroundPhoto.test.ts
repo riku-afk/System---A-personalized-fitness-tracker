@@ -9,7 +9,8 @@ jest.mock('expo-image-picker', () => ({
 }));
 
 const picker = jest.mocked(ImagePicker);
-const picked = { canceled: false, assets: [{ uri: 'file:///photo.jpg' }] } as never;
+const photo = { uri: 'file:///photo.jpg', width: 4000, height: 3000 };
+const picked = { canceled: false, assets: [photo] } as never;
 const cancelled = { canceled: true, assets: null } as never;
 
 beforeEach(() => jest.clearAllMocks());
@@ -18,7 +19,7 @@ describe('takePhoto', () => {
   it('returns the picture that was taken', async () => {
     picker.requestCameraPermissionsAsync.mockResolvedValue({ granted: true } as never);
     picker.launchCameraAsync.mockResolvedValue(picked);
-    expect(await takePhoto()).toEqual({ status: 'ok', uri: 'file:///photo.jpg' });
+    expect(await takePhoto()).toEqual({ status: 'ok', photo });
   });
 
   it('does not open the camera without permission', async () => {
@@ -39,8 +40,16 @@ describe('takePhoto', () => {
 describe('choosePhoto', () => {
   it('returns the chosen picture without asking for any permission', async () => {
     picker.launchImageLibraryAsync.mockResolvedValue(picked);
-    expect(await choosePhoto()).toEqual({ status: 'ok', uri: 'file:///photo.jpg' });
+    expect(await choosePhoto()).toEqual({ status: 'ok', photo });
     expect(picker.requestCameraPermissionsAsync).not.toHaveBeenCalled();
+  });
+
+  it('treats a picture without a size as cancelled, since it cannot be placed', async () => {
+    picker.launchImageLibraryAsync.mockResolvedValueOnce({
+      canceled: false,
+      assets: [{ uri: 'file:///x.jpg' }],
+    } as never);
+    expect(await choosePhoto()).toEqual({ status: 'cancelled' });
   });
 
   it('reports a cancelled choice and a picker that fails', async () => {

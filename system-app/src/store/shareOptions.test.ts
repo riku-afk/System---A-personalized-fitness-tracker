@@ -38,6 +38,13 @@ describe('parseCardOptions', () => {
   });
 });
 
+describe('defaults', () => {
+  it('starts on the Minimal layout', () => {
+    expect(DEFAULT_CARD_OPTIONS.template).toBe('minimal');
+    expect(parseCardOptions({}).template).toBe('minimal');
+  });
+});
+
 describe('useShareOptionsStore', () => {
   it('changes one option or one field at a time', () => {
     useShareOptionsStore.getState().setOption('template', 'minimal');

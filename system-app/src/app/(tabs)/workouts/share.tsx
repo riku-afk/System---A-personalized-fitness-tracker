@@ -21,7 +21,17 @@ import {
 } from '@/features/share/cardData';
 import { choosePhoto, takePhoto, type PhotoResult } from '@/features/share/backgroundPhoto';
 import { saveCard, shareCard, type ExportResult } from '@/features/share/exportCard';
+import {
+  DEFAULT_PHOTO_VIEW,
+  ZOOM_STEP,
+  clampView,
+  fitView,
+  zoomBy,
+  type Photo,
+  type PhotoView,
+} from '@/features/share/photoFrame';
 import { ShareCard } from '@/features/share/ShareCard';
+import { usePhotoGestures } from '@/features/share/usePhotoGestures';
 import { HISTORY_HREF } from '@/lib/routes';
 import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
@@ -79,8 +89,25 @@ export default function ShareWorkoutScreen() {
   const setField = useShareOptionsStore((s) => s.setField);
 
   const cardRef = useRef<ViewHandle>(null);
-  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<Photo | null>(null);
+  const [photoView, setPhotoView] = useState<PhotoView>(DEFAULT_PHOTO_VIEW);
+  const [adjusting, setAdjusting] = useState(false);
   const [busy, setBusy] = useState<'share' | 'save' | null>(null);
+
+  const previewWidth = Math.max(
+    MIN_PREVIEW,
+    Math.min(MAX_PREVIEW, windowWidth - 2 * spacing.screen),
+  );
+  const photoShown = options.background === 'photo' && !options.sticker && photo !== null;
+  const editing = adjusting && photoShown;
+  const gestures = usePhotoGestures({
+    enabled: editing,
+    photo,
+    view: photoView,
+    shape: options.shape,
+    previewWidth,
+    onChange: setPhotoView,
+  });
 
   if (!session) {
     return (
@@ -100,11 +127,7 @@ export default function ShareWorkoutScreen() {
   }
 
   const data = buildCardData(session, profile, options, { waiting });
-  const previewWidth = Math.max(
-    MIN_PREVIEW,
-    Math.min(MAX_PREVIEW, windowWidth - 2 * spacing.screen),
-  );
-  const needsPhoto = options.background === 'photo' && !options.sticker && !photoUri;
+  const needsPhoto = options.background === 'photo' && !options.sticker && !photo;
 
   const report = (result: ExportResult, success?: string) => {
     if (result === 'done') {
@@ -137,7 +160,8 @@ export default function ShareWorkoutScreen() {
   const pick = async (source: () => Promise<PhotoResult>) => {
     const result = await source();
     if (result.status === 'ok') {
-      setPhotoUri(result.uri);
+      setPhoto(result.photo);
+      setPhotoView(DEFAULT_PHOTO_VIEW);
       setOption('background', 'photo');
     } else if (result.status === 'denied') {
       showError(
@@ -157,7 +181,7 @@ export default function ShareWorkoutScreen() {
         style={[
           styles.stage,
           options.sticker ? { backgroundColor: STICKER_BACKDROP } : null,
-          { borderColor: colors.border },
+          { borderColor: editing ? colors.primary : colors.border },
         ]}
       >
         <View ref={cardRef} collapsable={false} testID="share-card" style={styles.card}>
@@ -165,10 +189,18 @@ export default function ShareWorkoutScreen() {
             data={data}
             options={options}
             width={previewWidth}
-            photoUri={photoUri}
+            photo={photo}
+            photoView={photoView}
             sex={profile?.sex ?? 'male'}
           />
         </View>
+        {editing ? (
+          <View
+            {...gestures}
+            accessibilityLabel="Photo position. Drag to move, pinch to zoom."
+            style={[StyleSheet.absoluteFill, WEB ? styles.dragSurface : null]}
+          />
+        ) : null}
       </View>
 
       {needsPhoto ? (
@@ -178,27 +210,70 @@ export default function ShareWorkoutScreen() {
         </Text>
       ) : null}
 
-      <View style={styles.actions}>
-        <View style={styles.flex}>
-          <Button
-            title={WEB ? 'Download picture' : 'Share'}
-            loading={busy === 'share'}
-            disabled={busy !== null}
-            onPress={() => void run('share')}
-          />
-        </View>
-        {WEB ? null : (
+      {editing && photo ? (
+        <Card>
+          <Text variant="label">Move and zoom your photo</Text>
+          <Text color="textSecondary">
+            Drag the picture to move it. Pinch, or use the buttons, to zoom. What you see here is
+            what gets shared.
+          </Text>
+          <View style={styles.actions}>
+            <View style={styles.flex}>
+              <Button
+                title="Zoom out"
+                variant="secondary"
+                onPress={() => setPhotoView(zoomBy(photo, photoView, 1 / ZOOM_STEP, options.shape))}
+              />
+            </View>
+            <View style={styles.flex}>
+              <Button
+                title="Zoom in"
+                variant="secondary"
+                onPress={() => setPhotoView(zoomBy(photo, photoView, ZOOM_STEP, options.shape))}
+              />
+            </View>
+          </View>
+          <View style={styles.actions}>
+            <View style={styles.flex}>
+              <Button
+                title="Fit whole photo"
+                variant="secondary"
+                onPress={() => setPhotoView(fitView(photo, options.shape))}
+              />
+            </View>
+            <View style={styles.flex}>
+              <Button
+                title="Fill the card"
+                variant="secondary"
+                onPress={() => setPhotoView(DEFAULT_PHOTO_VIEW)}
+              />
+            </View>
+          </View>
+          <Button title="Done" onPress={() => setAdjusting(false)} />
+        </Card>
+      ) : (
+        <View style={styles.actions}>
           <View style={styles.flex}>
             <Button
-              title="Save to photos"
-              variant="secondary"
-              loading={busy === 'save'}
+              title={WEB ? 'Download picture' : 'Share'}
+              loading={busy === 'share'}
               disabled={busy !== null}
-              onPress={() => void run('save')}
+              onPress={() => void run('share')}
             />
           </View>
-        )}
-      </View>
+          {WEB ? null : (
+            <View style={styles.flex}>
+              <Button
+                title="Save to photos"
+                variant="secondary"
+                loading={busy === 'save'}
+                disabled={busy !== null}
+                onPress={() => void run('save')}
+              />
+            </View>
+          )}
+        </View>
+      )}
 
       <Card>
         <SegmentedControl
@@ -211,7 +286,11 @@ export default function ShareWorkoutScreen() {
           label="Shape"
           options={SHAPES}
           value={options.shape}
-          onChange={(value) => setOption('shape', value)}
+          onChange={(value) => {
+            setOption('shape', value);
+            // Keep the photo inside the new shape, so the next drag does not jump.
+            if (photo) setPhotoView(clampView(photo, photoView, value));
+          }}
         />
         <Checkbox
           checked={options.sticker}
@@ -244,6 +323,13 @@ export default function ShareWorkoutScreen() {
                 />
               </View>
             </View>
+            {photoShown ? (
+              <Button
+                title="Move and zoom photo"
+                variant="secondary"
+                onPress={() => setAdjusting(true)}
+              />
+            ) : null}
           </>
         )}
       </Card>
@@ -279,5 +365,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   card: { alignSelf: 'center' },
+  // On the web a finger or mouse drag would otherwise scroll the page instead of moving the photo.
+  dragSurface: { touchAction: 'none', cursor: 'grab' } as object,
   actions: { flexDirection: 'row', gap: spacing.sm },
 });

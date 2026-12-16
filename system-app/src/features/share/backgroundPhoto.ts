@@ -1,8 +1,10 @@
 import * as ImagePicker from 'expo-image-picker';
 
+import type { Photo } from '@/features/share/photoFrame';
+
 /** What happened when the user tried to pick a picture for the card. */
 export type PhotoResult =
-  | { status: 'ok'; uri: string }
+  | { status: 'ok'; photo: Photo }
   | { status: 'cancelled' }
   | { status: 'denied' }
   | { status: 'unavailable' };
@@ -14,8 +16,9 @@ const OPTIONS: ImagePicker.ImagePickerOptions = {
 
 function fromResult(result: ImagePicker.ImagePickerResult): PhotoResult {
   if (result.canceled) return { status: 'cancelled' };
-  const uri = result.assets[0]?.uri;
-  return uri ? { status: 'ok', uri } : { status: 'cancelled' };
+  const asset = result.assets[0];
+  if (!asset?.uri || !asset.width || !asset.height) return { status: 'cancelled' };
+  return { status: 'ok', photo: { uri: asset.uri, width: asset.width, height: asset.height } };
 }
 
 /** Opens the camera. The permission is asked the first time, when the button is tapped. */

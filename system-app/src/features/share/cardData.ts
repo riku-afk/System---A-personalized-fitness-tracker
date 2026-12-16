@@ -37,7 +37,7 @@ export interface CardOptions {
 }
 
 export const DEFAULT_CARD_OPTIONS: CardOptions = {
-  template: 'summary',
+  template: 'minimal',
   shape: 'story',
   background: 'dark',
   sticker: false,

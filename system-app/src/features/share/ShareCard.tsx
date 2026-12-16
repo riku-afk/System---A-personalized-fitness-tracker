@@ -6,6 +6,12 @@ import Body, { type ExtendedBodyPart } from 'react-native-body-highlighter';
 
 import { Pip } from '@/components/Pip';
 import {
+  DEFAULT_PHOTO_VIEW,
+  photoPlacement,
+  type Photo,
+  type PhotoView,
+} from '@/features/share/photoFrame';
+import {
   SHAPE_RATIO,
   type CardBackground,
   type CardData,
@@ -131,15 +137,17 @@ export interface ShareCardProps {
   /** Width on screen in dp. The height follows the shape. */
   width: number;
   /** The picked picture, used when the background is `photo`. */
-  photoUri?: string | null;
+  photo?: Photo | null;
+  /** How the picture is moved and zoomed. Defaults to covering the card. */
+  photoView?: PhotoView;
   sex: Sex;
 }
 
-export function ShareCard({ data, options, width, photoUri, sex }: ShareCardProps) {
+export function ShareCard({ data, options, width, photo, photoView, sex }: ShareCardProps) {
   const { template, shape, background, sticker } = options;
   const u = width / DESIGN_WIDTH;
   const colors = COLORS[sticker ? 'sticker' : background];
-  const usePhoto = !sticker && background === 'photo' && Boolean(photoUri);
+  const usePhoto = !sticker && background === 'photo' && Boolean(photo);
   const shadow: TextStyle | undefined = sticker
     ? {
         textShadowColor: 'rgba(0,0,0,0.6)',
@@ -266,11 +274,7 @@ export function ShareCard({ data, options, width, photoUri, sex }: ShareCardProp
     >
       {usePhoto ? (
         <>
-          <Image
-            source={{ uri: photoUri ?? undefined }}
-            contentFit="cover"
-            style={StyleSheet.absoluteFill}
-          />
+          {photo ? <PlacedPhoto photo={photo} view={photoView} shape={shape} u={u} /> : null}
           <LinearGradient
             colors={['rgba(0,0,0,0.6)', 'rgba(0,0,0,0.18)', 'rgba(0,0,0,0.7)']}
             style={StyleSheet.absoluteFill}
@@ -310,6 +314,34 @@ export function ShareCard({ data, options, width, photoUri, sex }: ShareCardProp
         </View>
       </View>
     </View>
+  );
+}
+
+/** The photo at the size and place the user chose. Anything outside the card is cut off. */
+function PlacedPhoto({
+  photo,
+  view,
+  shape,
+  u,
+}: {
+  photo: Photo;
+  view: PhotoView | undefined;
+  shape: CardShape;
+  u: number;
+}) {
+  const { width, height, left, top } = photoPlacement(photo, view ?? DEFAULT_PHOTO_VIEW, shape);
+  return (
+    <Image
+      source={{ uri: photo.uri }}
+      contentFit="fill"
+      style={{
+        position: 'absolute',
+        width: width * u,
+        height: height * u,
+        left: left * u,
+        top: top * u,
+      }}
+    />
   );
 }
 

@@ -59,6 +59,8 @@ const session: Session = {
   ],
 };
 
+const PHOTO = { uri: 'file:///photo.jpg', width: 4000, height: 3000 };
+
 const cardLabel = () => screen.getByLabelText(/^Workout card:/).props.accessibilityLabel as string;
 
 beforeEach(() => {
@@ -170,11 +172,31 @@ describe('share workout screen', () => {
   });
 
   it('uses a chosen picture as the background', async () => {
-    gallery.mockResolvedValue({ status: 'ok', uri: 'file:///photo.jpg' });
+    gallery.mockResolvedValue({ status: 'ok', photo: PHOTO });
     await render(<ShareWorkoutScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Choose photo' }));
     await waitFor(() => expect(useShareOptionsStore.getState().options.background).toBe('photo'));
     expect(screen.queryByText(/Pick a picture below/)).toBeNull();
+  });
+
+  it('lets the user move and zoom a chosen photo, then go back to sharing', async () => {
+    gallery.mockResolvedValue({ status: 'ok', photo: PHOTO });
+    await render(<ShareWorkoutScreen />);
+    expect(screen.queryByRole('button', { name: 'Move and zoom photo' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Choose photo' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Move and zoom photo' }));
+
+    expect(screen.getByText('Move and zoom your photo')).toBeTruthy();
+    expect(screen.getByLabelText(/Photo position/)).toBeTruthy();
+    // Sharing is out of the way until the user is done.
+    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Zoom in' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Fit whole photo' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Fill the card' }));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('button', { name: 'Share' })).toBeTruthy();
+    expect(screen.queryByLabelText(/Photo position/)).toBeNull();
   });
 
   it('asks for a picture when the photo background has none yet', async () => {

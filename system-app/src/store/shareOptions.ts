@@ -64,6 +64,12 @@ export const useShareOptionsStore = create<ShareOptionsState>()(
       name: SHARE_OPTIONS_STORAGE_KEY,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (s) => ({ options: s.options }),
+      // 2: Minimal became the default layout, so choices saved before that start from it once.
+      version: 2,
+      migrate: (stored, version) => {
+        const options = parseCardOptions((stored as { options?: unknown } | undefined)?.options);
+        return { options: version < 2 ? { ...options, template: 'minimal' as const } : options };
+      },
       merge: (stored, current) => ({
         ...current,
         options: parseCardOptions((stored as { options?: unknown } | undefined)?.options),
