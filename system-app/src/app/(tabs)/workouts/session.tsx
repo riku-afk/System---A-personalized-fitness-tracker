@@ -1,13 +1,18 @@
 import { Stack, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { AccessibilityInfo, ScrollView, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  ScrollView,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 
 import {
   Button,
   Card,
   ConfirmDialog,
   LoadingCard,
-  Pagination,
   Screen,
   ScreenHeader,
   Text,
@@ -40,7 +45,7 @@ import {
 } from '@/features/sessions/logic';
 import { WORKOUTS_HREF } from '@/lib/routes';
 import { MAX_SESSION_EXERCISES } from '@/lib/schemas';
-import { usePagination } from '@/lib/usePagination';
+import { LOAD_MORE_DISTANCE, useInfiniteList, type ScrollEvent } from '@/lib/useInfiniteList';
 import { useNow } from '@/lib/useNow';
 import { showError, showInfo } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
@@ -51,8 +56,8 @@ import { spacing } from '@/theme';
 
 type Dialog = 'finish' | 'discard' | null;
 
-/** Exercises shown at once: each card is tall, so a long workout is split into pages. */
-const EXERCISES_PER_PAGE = 3;
+/** Exercises revealed at a time: each card is tall, so a long workout loads as you scroll. */
+const EXERCISES_PER_BATCH = 4;
 
 export default function WorkoutSessionScreen() {
   const router = useRouter();
@@ -70,7 +75,8 @@ export default function WorkoutSessionScreen() {
   const { ref: scrollRef, api: scrollApi, scrollProps } = useScrollKeeper();
   const toDo = (session?.exercises ?? []).filter((e) => !e.completed);
   const completed = (session?.exercises ?? []).filter((e) => e.completed);
-  const paging = usePagination(toDo, EXERCISES_PER_PAGE);
+  const list = useInfiniteList(toDo, EXERCISES_PER_BATCH);
+  const viewportHeight = useRef(0);
 
   if (!hydrated) {
     return (
@@ -168,10 +174,23 @@ export default function WorkoutSessionScreen() {
       <ScreenScrollContext.Provider value={scrollApi}>
         <ScrollView
           ref={scrollRef}
+          testID="session-scroll"
           style={styles.flex}
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
           {...scrollProps}
+          onLayout={(event: LayoutChangeEvent) => {
+            viewportHeight.current = event.nativeEvent.layout.height;
+          }}
+          onScroll={(event: ScrollEvent) => {
+            scrollProps.onScroll(event);
+            if (list.isNearEnd(event.nativeEvent)) list.loadMore();
+          }}
+          onContentSizeChange={(_width, height) => {
+            scrollProps.onContentSizeChange();
+            // Too short to scroll yet: keep loading until the screen is full.
+            if (height < viewportHeight.current + LOAD_MORE_DISTANCE) list.loadMore();
+          }}
         >
           {session.exercises.length === 0 ? (
             <Card>
@@ -189,7 +208,7 @@ export default function WorkoutSessionScreen() {
             </Card>
           ) : null}
 
-          {paging.pageItems.map((exercise) => (
+          {list.visible.map((exercise) => (
             <ExerciseCard
               key={exercise.key}
               exercise={exercise}
@@ -207,13 +226,6 @@ export default function WorkoutSessionScreen() {
               onComplete={() => update((s) => setCompleted(s, exercise.key, true))}
             />
           ))}
-
-          <Pagination
-            page={paging.page}
-            pageCount={paging.pageCount}
-            onChange={paging.setPage}
-            noun="exercises"
-          />
 
           <CompletedExercises
             exercises={completed}
