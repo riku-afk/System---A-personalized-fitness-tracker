@@ -139,17 +139,67 @@ describe('Progress screen', () => {
     expect(screen.getByText('Log a workout today')).toBeTruthy();
     expect(screen.getByText('Train every muscle group')).toBeTruthy();
 
-    expect(screen.getByText(`Badges · 2/${ACHIEVEMENTS.length}`)).toBeTruthy();
-    expect(screen.getByLabelText(/^First Steps\. .* Earned /)).toBeTruthy();
-    // Badges are shown six to a page.
-    expect(screen.getByLabelText(/^Hundred Sets\. .* 90 of 100$/)).toBeTruthy();
-    expect(screen.queryByLabelText(/^Five Hundred Sets\./)).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Next page of badges' }));
-    expect(screen.getByLabelText(/^Five Hundred Sets\./)).toBeTruthy();
+    // Badges already earned leave this list; the rest are still to earn.
+    const toEarn = ACHIEVEMENTS.length - 2;
+    expect(screen.getByText(`Badges to earn · ${toEarn}`)).toBeTruthy();
     expect(screen.queryByLabelText(/^First Steps\./)).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Next page of badges' }));
+    expect(screen.queryByLabelText(/^Getting Serious\./)).toBeNull();
+    expect(screen.getByLabelText(/^Hundred Sets\. .* 90 of 100$/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /page of badges/ })).toBeNull();
+  });
+
+  it('loads the badges to earn as the list is scrolled, six at first', async () => {
+    useAuthStore.setState({ profile: profile() });
+    await render(<ProgressScreen />);
+    await screen.findByRole('header', { name: 'Level 2' });
+
+    const box = screen.getByLabelText(`Badges to earn, ${ACHIEVEMENTS.length - 2} in total`);
+    // Centurion is the third to earn, Early Bird the last.
+    expect(screen.getByLabelText(/^Centurion\./)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Early Bird\./)).toBeNull();
+
+    const scrollTo = (y: number) => ({
+      nativeEvent: {
+        contentOffset: { x: 0, y },
+        contentSize: { width: 390, height: 2000 },
+        layoutMeasurement: { width: 390, height: 380 },
+      },
+    });
+    // Near the end of the box each time: the next six load, then the rest.
+    await fireEvent.scroll(box, scrollTo(1600));
+    expect(screen.queryByLabelText(/^Early Bird\./)).toBeNull();
+    await fireEvent.scroll(box, scrollTo(1600));
+    await fireEvent.scroll(box, scrollTo(1600));
     expect(screen.getByLabelText(/^Early Bird\. .* Not earned yet$/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Next page of badges' })).toBeDisabled();
+  });
+
+  it('puts earned badges in the Achievements tab, newest first', async () => {
+    useAuthStore.setState({ profile: profile() });
+    await render(<ProgressScreen />);
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Achievements' }));
+
+    expect(screen.getByText(`Achievements · 2/${ACHIEVEMENTS.length}`)).toBeTruthy();
+    const earned = screen.getAllByLabelText(/\. Earned [A-Z][a-z]{2} \d/);
+    expect(earned).toHaveLength(2);
+    expect(earned[0].props.accessibilityLabel).toMatch(/^Getting Serious\./);
+    expect(earned[1].props.accessibilityLabel).toMatch(/^First Steps\./);
+    // Nothing unearned, and none of the level or quest content.
+    expect(screen.queryByLabelText(/^Hundred Sets\./)).toBeNull();
+    expect(screen.queryByText('Quests')).toBeNull();
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Progress' }));
+    expect(screen.getByText('Quests')).toBeTruthy();
+  });
+
+  it('says so when every badge is earned', async () => {
+    useAuthStore.setState({
+      profile: profile({
+        achievements: Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, '2026-12-01'])),
+      }),
+    });
+    await render(<ProgressScreen />);
+    expect(await screen.findByText('Every badge earned')).toBeTruthy();
+    expect(screen.getByText('Badges to earn · 0')).toBeTruthy();
   });
 
   it('works for a brand-new profile', async () => {
@@ -164,7 +214,10 @@ describe('Progress screen', () => {
     });
     await render(<ProgressScreen />);
     expect(await screen.findByRole('header', { name: 'Level 1' })).toBeTruthy();
-    expect(screen.getByText(`Badges · 0/${ACHIEVEMENTS.length}`)).toBeTruthy();
+    expect(screen.getByText(`Badges to earn · ${ACHIEVEMENTS.length}`)).toBeTruthy();
     expect(screen.getByLabelText('Strength: 0')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Achievements' }));
+    expect(screen.getByText('No achievements yet')).toBeTruthy();
   });
 });
