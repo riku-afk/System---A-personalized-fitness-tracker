@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { View } from 'react-native';
 
-import { AuthHero } from '@/components/AuthHero';
+import { LoginFrame } from '@/components/LoginFrame';
 import { Button, Input, Screen, Text } from '@/components/ui';
 import { signInWithGoogle, signInWithIdentifier } from '@/features/auth/api';
 import { authErrorMessage } from '@/features/auth/errors';
@@ -46,82 +46,80 @@ export default function LoginScreen() {
   const busy = isSubmitting || googleLoading;
 
   return (
-    <Screen>
-      <AuthHero pose="ready" />
-      <View style={{ gap: spacing.xs }}>
-        <Text variant="eyebrow" color="textSecondary">
-          System
-        </Text>
-        <Text variant="display" accessibilityRole="header">
-          Log in
-        </Text>
-        <Text color="textSecondary">Continue your training with Pip.</Text>
-      </View>
+    <Screen centered backgroundImage={require('../../../assets/system/login-trailhead.webp')}>
+      <LoginFrame>
+        <View style={{ gap: spacing.xs }}>
+          <Text variant="display" accessibilityRole="header">
+            Log in
+          </Text>
+          <Text color="textSecondary">Continue your training with Pip.</Text>
+        </View>
 
-      <Controller
-        control={control}
-        name="identifier"
-        render={({ field, fieldState }) => (
-          <Input
-            label="Username or email"
-            value={field.value}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-            error={fieldState.error?.message}
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="username"
-            textContentType="username"
-          />
-        )}
-      />
-      <Controller
-        control={control}
-        name="password"
-        render={({ field, fieldState }) => (
-          <Input
-            label="Password"
-            value={field.value}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-            error={fieldState.error?.message}
-            secureTextEntry
-            autoCapitalize="none"
-            autoComplete="current-password"
-            textContentType="password"
-            onSubmitEditing={() => void onSubmit()}
-          />
-        )}
-      />
+        <Controller
+          control={control}
+          name="identifier"
+          render={({ field, fieldState }) => (
+            <Input
+              label="Username or email"
+              value={field.value}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              error={fieldState.error?.message}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="username"
+              textContentType="username"
+            />
+          )}
+        />
+        <Controller
+          control={control}
+          name="password"
+          render={({ field, fieldState }) => (
+            <Input
+              label="Password"
+              value={field.value}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              error={fieldState.error?.message}
+              secureTextEntry
+              autoCapitalize="none"
+              autoComplete="current-password"
+              textContentType="password"
+              onSubmitEditing={() => void onSubmit()}
+            />
+          )}
+        />
 
-      <Link href="/forgot-password" accessibilityRole="link">
-        <Text color="primary" variant="label">
-          Forgot password?
-        </Text>
-      </Link>
-
-      <Button
-        title="Log in"
-        onPress={() => void onSubmit()}
-        loading={isSubmitting}
-        disabled={busy}
-      />
-      <Button
-        title="Continue with Google"
-        variant="secondary"
-        onPress={onGoogle}
-        loading={googleLoading}
-        disabled={busy}
-      />
-
-      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.xs }}>
-        <Text color="textSecondary">No account?</Text>
-        <Link href="/register" accessibilityRole="link">
+        <Link href="/forgot-password" accessibilityRole="link">
           <Text color="primary" variant="label">
-            Create one
+            Forgot password?
           </Text>
         </Link>
-      </View>
+
+        <Button
+          title="Log in"
+          onPress={() => void onSubmit()}
+          loading={isSubmitting}
+          disabled={busy}
+        />
+        <Button
+          title="Continue with Google"
+          variant="secondary"
+          onPress={onGoogle}
+          loading={googleLoading}
+          disabled={busy}
+        />
+
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.xs }}>
+          <Text color="textSecondary">No account?</Text>
+          <Link href="/register" accessibilityRole="link">
+            <Text color="primary" variant="label">
+              Create one
+            </Text>
+          </Link>
+        </View>
+      </LoginFrame>
     </Screen>
   );
 }

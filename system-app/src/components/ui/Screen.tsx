@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import {
   createContext,
   useContext,
@@ -28,6 +29,10 @@ export interface ScreenProps {
   children: ReactNode;
   /** Wrap content in a ScrollView (default true). */
   scroll?: boolean;
+  /** Center the content in the available safe area when it fits. */
+  centered?: boolean;
+  /** Optional bundled artwork behind the entire page. */
+  backgroundImage?: number;
 }
 
 /** What a ref to a `View` holds. */
@@ -146,8 +151,13 @@ export function useScrollKeeper() {
 }
 
 /** Base screen: safe area, themed background, padding and keyboard handling. */
-export function Screen({ children, scroll = true }: ScreenProps) {
-  const { colors } = useTheme();
+export function Screen({
+  children,
+  scroll = true,
+  centered = false,
+  backgroundImage,
+}: ScreenProps) {
+  const { colors, scheme } = useTheme();
   const { width } = useWindowDimensions();
   const tabBarHeight = useTabBarStore((s) => s.height);
   // 16 dp gutters on small phones, 20 dp from 360 dp wide. Leave room for the floating tab bar.
@@ -161,6 +171,17 @@ export function Screen({ children, scroll = true }: ScreenProps) {
 
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: colors.background }]}>
+      {backgroundImage !== undefined && (
+        <Image
+          source={backgroundImage}
+          contentFit="cover"
+          style={[StyleSheet.absoluteFill, scheme === 'dark' && styles.dimArtwork]}
+          pointerEvents="none"
+          accessible={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        />
+      )}
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -170,7 +191,7 @@ export function Screen({ children, scroll = true }: ScreenProps) {
           <ScreenScrollContext.Provider value={scrollApi}>
             <ScrollView
               ref={scrollRef}
-              contentContainerStyle={contentStyle}
+              contentContainerStyle={[contentStyle, centered && styles.centered]}
               keyboardShouldPersistTaps="handled"
               {...scrollProps}
             >
@@ -178,7 +199,7 @@ export function Screen({ children, scroll = true }: ScreenProps) {
             </ScrollView>
           </ScreenScrollContext.Provider>
         ) : (
-          <View style={[styles.flex, contentStyle]}>{children}</View>
+          <View style={[styles.flex, contentStyle, centered && styles.centered]}>{children}</View>
         )}
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -187,4 +208,6 @@ export function Screen({ children, scroll = true }: ScreenProps) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  dimArtwork: { opacity: 0.55 },
+  centered: { flexGrow: 1, justifyContent: 'center', alignItems: 'center' },
 });

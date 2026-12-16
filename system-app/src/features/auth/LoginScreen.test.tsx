@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 
 import { signInWithGoogle, signInWithIdentifier } from '@/features/auth/api';
 import { showError, showSuccess } from '@/lib/toast';
+import * as theme from '@/theme';
 
 import LoginScreen from '@/app/(auth)/login';
 
@@ -27,6 +28,22 @@ async function fillAndSubmit(identifier: string, password: string) {
 }
 
 describe('LoginScreen', () => {
+  it.each(['light', 'dark'] as const)('uses the %s palette for the banner', async (scheme) => {
+    const colors = theme.palettes[scheme];
+    const currentTheme = jest.spyOn(theme, 'useTheme').mockReturnValue({ scheme, colors });
+    try {
+      await render(<LoginScreen />);
+      const wordmark = screen.getByText('System');
+      expect(wordmark).toHaveStyle({ color: colors.primary });
+      expect(wordmark.parent).toHaveStyle({
+        backgroundColor: colors.background,
+        borderBottomColor: colors.primary,
+      });
+    } finally {
+      currentTheme.mockRestore();
+    }
+  });
+
   it('shows validation errors and does not call the API when empty', async () => {
     await render(<LoginScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Log in' }));
