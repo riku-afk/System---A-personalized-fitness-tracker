@@ -3,8 +3,8 @@ import DateTimePicker, {
   type DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
 import { format, isValid, parse, subYears } from 'date-fns';
-import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { createElement, useState } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
 import { minTouchTarget, radius, spacing, typography, useTheme } from '@/theme';
@@ -30,7 +30,6 @@ export function DateField({
 }: DateFieldProps) {
   const { colors, scheme } = useTheme();
   const [showIos, setShowIos] = useState(false);
-  const [webText, setWebText] = useState(value ? format(value, 'yyyy-MM-dd') : '');
 
   const handleChange = (event: DateTimePickerEvent, date?: Date) => {
     if (event.type === 'set' && date) onChange(date);
@@ -50,35 +49,41 @@ export function DateField({
   };
 
   if (Platform.OS === 'web') {
-    // The native picker has no web implementation, so type the date instead.
-    const onWebText = (typed: string) => {
-      setWebText(typed);
-      const parsed = parse(typed, 'yyyy-MM-dd', new Date());
-      if (/^\d{4}-\d{2}-\d{2}$/.test(typed) && isValid(parsed)) onChange(parsed);
+    // The native picker has no web implementation: use the browser's own date picker.
+    const onWebChange = (event: { target: { value: string } }) => {
+      const parsed = parse(event.target.value, 'yyyy-MM-dd', new Date());
+      if (event.target.value && isValid(parsed)) onChange(parsed);
     };
     return (
       <View style={styles.wrapper}>
         <Text variant="label" color="textSecondary">
           {label}
         </Text>
-        <TextInput
-          accessibilityLabel={label}
-          value={webText}
-          onChangeText={onWebText}
-          placeholder="YYYY-MM-DD"
-          placeholderTextColor={colors.textSecondary}
-          keyboardType="numbers-and-punctuation"
-          maxLength={10}
-          style={[
-            styles.field,
-            typography.body,
-            {
-              color: colors.text,
-              backgroundColor: colors.surface,
-              borderColor: error ? colors.danger : colors.borderStrong,
-            },
-          ]}
-        />
+        {createElement('input', {
+          type: 'date',
+          'aria-label': label,
+          'aria-invalid': error ? true : undefined,
+          value: value ? format(value, 'yyyy-MM-dd') : '',
+          min: '1900-01-01',
+          max: format(maximumDate, 'yyyy-MM-dd'),
+          onChange: onWebChange,
+          style: {
+            minHeight: minTouchTarget,
+            boxSizing: 'border-box',
+            width: '100%',
+            padding: `0 ${spacing.md}px`,
+            borderWidth: 1,
+            borderStyle: 'solid',
+            borderColor: error ? colors.danger : colors.borderStrong,
+            borderRadius: radius.md,
+            backgroundColor: colors.surface,
+            color: colors.text,
+            fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+            fontSize: typography.body.fontSize,
+            // Draws the browser's calendar icon and popup in the app's light or dark theme.
+            colorScheme: scheme,
+          },
+        })}
         {error ? (
           <Text variant="caption" color="danger" accessibilityLiveRegion="polite">
             {error}
