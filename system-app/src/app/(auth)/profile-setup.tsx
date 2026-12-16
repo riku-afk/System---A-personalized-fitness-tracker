@@ -22,6 +22,7 @@ import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
 import { useAvatarStore } from '@/store/avatar';
 import { useGuestStore } from '@/store/guest';
+import { useOnboardingStore } from '@/store/onboarding';
 import { spacing } from '@/theme';
 
 /** Shown after the first Google sign-in, or when a profile was never finished. */
@@ -43,10 +44,12 @@ export default function ProfileSetupScreen() {
     if (guest) {
       // Nothing leaves the phone: the profile, and the picture, are stored right here.
       useAvatarStore.getState().setPending(avatar);
+      useOnboardingStore.getState().begin();
       try {
         createGuestProfile({ username, sex, birthday });
         showSuccess('Profile saved', 'Welcome to System.');
       } catch (error) {
+        useOnboardingStore.getState().cancel();
         showError('Could not save profile', authErrorMessage(error));
       }
       return;
@@ -55,10 +58,12 @@ export default function ProfileSetupScreen() {
     if (!user) return;
     // Kept on this device and handed to the account once the profile is saved.
     useAvatarStore.getState().setPending(avatar);
+    useOnboardingStore.getState().begin();
     try {
       await createProfile(user, { username, sex, birthday });
       showSuccess('Profile saved', 'Welcome to System.');
     } catch (error) {
+      useOnboardingStore.getState().cancel();
       if (error instanceof AppAuthError && error.code === 'username-taken') {
         setError('username', { message: authErrorMessage(error) });
       } else {

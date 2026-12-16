@@ -23,6 +23,7 @@ import { SPLIT_EDIT_HREF, WORKOUTS_HREF } from '@/lib/routes';
 import { showError, showSuccess } from '@/lib/toast';
 import { GUEST_UID } from '@/features/guest/guestUser';
 import { useAuthStore } from '@/store/auth';
+import { useOnboardingStore } from '@/store/onboarding';
 import { usePlanStore } from '@/store/plan';
 import { useSplitDraft } from '@/store/splitDraft';
 import { useVotesStore } from '@/store/votes';
@@ -534,4 +535,25 @@ describe('SplitsScreen as a guest', () => {
       expect(mockMine).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('SplitsScreen recommendations', () => {
+  afterEach(() => useOnboardingStore.setState({ levelByUid: {} }));
+
+  it('lists the splits that fit the user level first and tags them', async () => {
+    useOnboardingStore.setState({ levelByUid: { alice: 'beginner' } });
+    await render(<SplitsScreen />);
+    expect(screen.getAllByText(/Recommended for you/)).toHaveLength(2);
+    expect(screen.getByRole('button', { name: /^Full Body 3x\./ })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /^Upper \/ Lower\./ })).toBeOnTheScreen();
+    const cards = screen.getAllByRole('button', { name: / exercises$/ });
+    expect(cards[0].props.accessibilityLabel).toMatch(/^Full Body 3x\./);
+    expect(cards[1].props.accessibilityLabel).toMatch(/^Upper \/ Lower\./);
+  });
+
+  it('keeps the usual order for someone who never said', async () => {
+    await render(<SplitsScreen />);
+    expect(screen.queryByText(/Recommended for you/)).toBeNull();
+    expect(screen.getByRole('button', { name: /^Push \/ Pull \/ Legs\./ })).toBeOnTheScreen();
+  });
 });

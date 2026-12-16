@@ -20,6 +20,7 @@ import { registerSchema, type ProfileSetupValues, type RegisterValues } from '@/
 import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
 import { useAvatarStore } from '@/store/avatar';
+import { useOnboardingStore } from '@/store/onboarding';
 import { spacing } from '@/theme';
 
 export default function RegisterScreen() {
@@ -48,10 +49,13 @@ export default function RegisterScreen() {
     useAuthStore.getState().setRegistering(true);
     // Kept on this device and handed to the account once it is signed in.
     useAvatarStore.getState().setPending(avatar);
+    // The walkthrough opens as soon as the profile exists.
+    useOnboardingStore.getState().begin();
     try {
       await registerWithEmail(values);
       showSuccess('Account created', 'Welcome to System.');
     } catch (error) {
+      useOnboardingStore.getState().cancel();
       if (error instanceof AppAuthError && error.code === 'username-taken') {
         setError('username', { message: authErrorMessage(error) });
       } else {

@@ -2,12 +2,15 @@ import DateTimePicker, {
   DateTimePickerAndroid,
   type DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
-import { format, isValid, parse, subYears } from 'date-fns';
-import { createElement, useState } from 'react';
+import { format, subYears } from 'date-fns';
+import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/ui/Button';
+import { ModalSheet } from '@/components/ui/ModalSheet';
 import { Text } from '@/components/ui/Text';
-import { minTouchTarget, radius, spacing, typography, useTheme } from '@/theme';
+import { WheelDatePicker } from '@/components/ui/WheelDatePicker';
+import { minTouchTarget, radius, spacing, useTheme } from '@/theme';
 
 export interface DateFieldProps {
   label: string;
@@ -30,13 +33,19 @@ export function DateField({
 }: DateFieldProps) {
   const { colors, scheme } = useTheme();
   const [showIos, setShowIos] = useState(false);
+  // Web only: the wheel picker's sheet and the date being turned to before Done is pressed.
+  const [showWeb, setShowWeb] = useState(false);
+  const [draft, setDraft] = useState<Date | undefined>(undefined);
 
   const handleChange = (event: DateTimePickerEvent, date?: Date) => {
     if (event.type === 'set' && date) onChange(date);
   };
 
   const open = () => {
-    if (Platform.OS === 'android') {
+    if (Platform.OS === 'web') {
+      setDraft(value ?? initialDate);
+      setShowWeb(true);
+    } else if (Platform.OS === 'android') {
       DateTimePickerAndroid.open({
         value: value ?? initialDate,
         mode: 'date',
@@ -47,51 +56,6 @@ export function DateField({
       setShowIos((shown) => !shown);
     }
   };
-
-  if (Platform.OS === 'web') {
-    // The native picker has no web implementation: use the browser's own date picker.
-    const onWebChange = (event: { target: { value: string } }) => {
-      const parsed = parse(event.target.value, 'yyyy-MM-dd', new Date());
-      if (event.target.value && isValid(parsed)) onChange(parsed);
-    };
-    return (
-      <View style={styles.wrapper}>
-        <Text variant="label" color="textSecondary">
-          {label}
-        </Text>
-        {createElement('input', {
-          type: 'date',
-          'aria-label': label,
-          'aria-invalid': error ? true : undefined,
-          value: value ? format(value, 'yyyy-MM-dd') : '',
-          min: '1900-01-01',
-          max: format(maximumDate, 'yyyy-MM-dd'),
-          onChange: onWebChange,
-          style: {
-            minHeight: minTouchTarget,
-            boxSizing: 'border-box',
-            width: '100%',
-            padding: `0 ${spacing.md}px`,
-            borderWidth: 1,
-            borderStyle: 'solid',
-            borderColor: error ? colors.danger : colors.borderStrong,
-            borderRadius: radius.md,
-            backgroundColor: colors.surface,
-            color: colors.text,
-            fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-            fontSize: typography.body.fontSize,
-            // Draws the browser's calendar icon and popup in the app's light or dark theme.
-            colorScheme: scheme,
-          },
-        })}
-        {error ? (
-          <Text variant="caption" color="danger" accessibilityLiveRegion="polite">
-            {error}
-          </Text>
-        ) : null}
-      </View>
-    );
-  }
 
   const text = value ? format(value, 'MMMM d, yyyy') : 'Select date';
 
@@ -124,6 +88,22 @@ export function DateField({
           themeVariant={scheme}
           onChange={handleChange}
         />
+      ) : null}
+      {Platform.OS === 'web' ? (
+        <ModalSheet visible={showWeb} title={label} onClose={() => setShowWeb(false)}>
+          <WheelDatePicker
+            value={draft ?? value ?? initialDate}
+            onChange={setDraft}
+            maximumDate={maximumDate}
+          />
+          <Button
+            title="Done"
+            onPress={() => {
+              onChange(draft ?? value ?? initialDate);
+              setShowWeb(false);
+            }}
+          />
+        </ModalSheet>
       ) : null}
       {error ? (
         <Text variant="caption" color="danger" accessibilityLiveRegion="polite">

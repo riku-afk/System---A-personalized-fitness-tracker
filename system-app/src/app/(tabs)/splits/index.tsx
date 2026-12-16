@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -24,6 +24,7 @@ import {
   type PlanBackup,
 } from '@/features/splits/api';
 import { isGuestUid } from '@/features/guest/guestUser';
+import { isRecommended, sortForLevel } from '@/features/onboarding/experience';
 import { SplitCard } from '@/features/splits/components/SplitCard';
 import { sortSplits, voteOf, type Split, type SplitSort } from '@/features/splits/logic';
 import { PRESETS, presetDays } from '@/features/splits/presets';
@@ -32,6 +33,7 @@ import { SPLIT_EDIT_HREF, splitHref } from '@/lib/routes';
 import { showError, showSuccess } from '@/lib/toast';
 import { usePagination } from '@/lib/usePagination';
 import { useAuthStore } from '@/store/auth';
+import { useExperienceLevel } from '@/store/onboarding';
 import { useSplitDraft } from '@/store/splitDraft';
 import { useVotesStore } from '@/store/votes';
 import { spacing } from '@/theme';
@@ -55,6 +57,7 @@ export default function SplitsScreen() {
   const router = useRouter();
   const uid = useAuthStore((s) => s.user?.uid);
   const votes = useVotesStore((s) => s.votes);
+  const level = useExperienceLevel(uid);
   const startDraft = useSplitDraft((s) => s.load);
 
   const [tab, setTab] = useState<Tab>('presets');
@@ -99,7 +102,9 @@ export default function SplitsScreen() {
   const list = tab === 'community' ? community : mine;
 
   // Each tab and sort starts on its own first page.
-  const presetPaging = usePagination(PRESETS, PAGE_SIZE);
+  // The splits that fit the user's level come first.
+  const presets = useMemo(() => (level ? sortForLevel(PRESETS, level) : PRESETS), [level]);
+  const presetPaging = usePagination(presets, PAGE_SIZE);
   const listPaging = usePagination(list.splits, PAGE_SIZE, `${tab}:${sort}:${reload}`);
 
   const onVote = async (split: Split, next: -1 | 0 | 1) => {
@@ -170,7 +175,9 @@ export default function SplitsScreen() {
                 name={preset.name}
                 description={preset.description}
                 days={presetDays(preset)}
-                tags={['Preset']}
+                tags={
+                  isRecommended(level, preset.id) ? ['Preset', 'Recommended for you'] : ['Preset']
+                }
                 onPress={() => router.push(splitHref(preset.id))}
               />
             ))}

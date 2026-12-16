@@ -1,8 +1,8 @@
 import { backOptions } from '@/components/nav/BackButton';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRouter, type Theme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppToast } from '@/components/AppToast';
@@ -12,6 +12,7 @@ import { signOutUser } from '@/features/auth/api';
 import { useAuthSession } from '@/features/auth/useAuthSession';
 import { useAuthStatus, useAuthStore } from '@/store/auth';
 import { useImagesPreloaded } from '@/lib/useImagesPreloaded';
+import { useOnboardingHydrated, useOnboardingStore } from '@/store/onboarding';
 import { useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -23,12 +24,26 @@ export default function RootLayout() {
   const { scheme, colors } = useTheme();
   useAuthSession();
   const status = useAuthStatus();
+  // A new account sees the walkthrough once, before the app proper.
+  const onboardingLoaded = useOnboardingHydrated();
+  const onboarding = useOnboardingStore((s) => s.awaiting);
+  const router = useRouter();
+  const wasOnboarding = useRef(false);
+
+  // The guards below swap the app for the walkthrough, but the router does not pick the new
+  // screen by itself: send it there, and back to Home once it is finished or skipped.
+  useEffect(() => {
+    if (status !== 'ready' || !onboardingLoaded) return;
+    if (onboarding) router.replace('/onboarding');
+    else if (wasOnboarding.current) router.replace('/');
+    wasOnboarding.current = onboarding;
+  }, [status, onboardingLoaded, onboarding, router]);
   // The splash stays up until the pictures are decoded, so screens open with them already there.
   const imagesReady = useImagesPreloaded();
 
   useEffect(() => {
-    if (status !== 'loading' && imagesReady) void SplashScreen.hideAsync();
-  }, [status, imagesReady]);
+    if (status !== 'loading' && onboardingLoaded && imagesReady) void SplashScreen.hideAsync();
+  }, [status, onboardingLoaded, imagesReady]);
 
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const navTheme: Theme = {
@@ -47,13 +62,16 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={navTheme}>
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-        {status === 'loading' ? null : status === 'error' ? (
+        {status === 'loading' || !onboardingLoaded ? null : status === 'error' ? (
           <ProfileLoadError />
         ) : (
           // Auth gate: signed out -> (auth), incomplete profile -> setup, otherwise -> (tabs).
           <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Protected guard={status === 'ready'}>
+            <Stack.Protected guard={status === 'ready' && !onboarding}>
               <Stack.Screen name="(tabs)" />
+            </Stack.Protected>
+            <Stack.Protected guard={status === 'ready' && onboarding}>
+              <Stack.Screen name="onboarding" />
             </Stack.Protected>
             <Stack.Protected guard={status === 'signedOut'}>
               <Stack.Screen name="(auth)/login" />

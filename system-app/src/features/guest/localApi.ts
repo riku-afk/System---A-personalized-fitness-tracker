@@ -16,6 +16,7 @@ import {
   type SettingsPatch,
 } from '@/lib/schemas';
 import { useAvatarStore } from '@/store/avatar';
+import { useOnboardingStore } from '@/store/onboarding';
 import { useGuestStore, type GuestBackup, type GuestProfile } from '@/store/guest';
 
 /**
@@ -183,5 +184,6 @@ export function restoreGuestBackup(): GuestBackup | null {
 /** Wipes the guest account, its unsent workouts and its picture from this phone. */
 export function eraseGuestData(): void {
   useAvatarStore.getState().remove(GUEST_UID);
+  useOnboardingStore.getState().remove(GUEST_UID);
   useGuestStore.getState().erase();
 }

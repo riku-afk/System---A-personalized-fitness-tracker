@@ -23,6 +23,7 @@ import { useOutboxStore } from '@/features/sync/outbox';
 import { normalizeUsername } from '@/lib/schemas';
 import { useAvatarStore } from '@/store/avatar';
 import { useGuestStore } from '@/store/guest';
+import { useOnboardingStore } from '@/store/onboarding';
 import { useSessionStore } from '@/store/session';
 
 /**
@@ -208,6 +209,8 @@ function finish(user: User): ConnectStep {
   const picture = avatars.byUid[GUEST_UID];
   if (picture && !avatars.byUid[user.uid]) avatars.setAvatar(user.uid, picture);
   avatars.remove(GUEST_UID);
+  // They already answered as a guest: the account keeps the answer and is not asked again.
+  useOnboardingStore.getState().moveLevel(GUEST_UID, user.uid);
 
   // The guest is gone; the app now shows the signed-in user.
   guest.erase();
