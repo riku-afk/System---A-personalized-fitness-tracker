@@ -71,6 +71,20 @@ export const registerSchema = profileSetupSchema
   });
 export type RegisterValues = z.infer<typeof registerSchema>;
 
+/** Connecting a guest to a new email account: the guest's profile is reused, so only these. */
+export const connectCreateSchema = z
+  .object({
+    username: usernameSchema,
+    email: emailSchema,
+    password: passwordSchema,
+    confirmPassword: z.string().min(1, 'Confirm your password'),
+  })
+  .refine((v) => v.password === v.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Passwords do not match',
+  });
+export type ConnectCreateValues = z.infer<typeof connectCreateSchema>;
+
 export const loginSchema = z.object({
   /** Username or email. */
   identifier: z.string().trim().min(1, 'Enter your username or email'),

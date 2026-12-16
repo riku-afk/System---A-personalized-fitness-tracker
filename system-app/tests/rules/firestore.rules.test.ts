@@ -608,6 +608,67 @@ describe('users/{uid}/sessions/{id}', () => {
     );
   });
 
+  describe('workouts imported from a guest account', () => {
+    const days = (n: number) => Timestamp.fromDate(new Date(Date.now() - n * 86_400_000));
+
+    it('may be older than 90 days when flagged as imported', async () => {
+      const old = session({ startedAt: days(400), endedAt: days(400), imported: true });
+      await assertSucceeds(setDoc(sessionDoc(asUser(ALICE), 'alice', 'imp1'), old));
+    });
+
+    it('is still refused when old and not flagged', async () => {
+      const old = session({ startedAt: days(400), endedAt: days(400) });
+      await assertFails(setDoc(sessionDoc(asUser(ALICE), 'alice', 'imp2'), old));
+    });
+
+    it('cannot end in the future or before it started, flagged or not', async () => {
+      const future = Timestamp.fromDate(new Date(Date.now() + 3_600_000));
+      await assertFails(
+        setDoc(
+          sessionDoc(asUser(ALICE), 'alice', 'imp3'),
+          session({ startedAt: days(5), endedAt: future, imported: true }),
+        ),
+      );
+      await assertFails(
+        setDoc(
+          sessionDoc(asUser(ALICE), 'alice', 'imp4'),
+          session({ startedAt: days(5), endedAt: days(6), imported: true }),
+        ),
+      );
+    });
+
+    it('only accepts imported: true, and keeps the XP cap', async () => {
+      const db = asUser(ALICE);
+      await assertFails(
+        setDoc(sessionDoc(db, 'alice', 'imp5'), session({ endedAt: days(1), imported: false })),
+      );
+      await assertFails(
+        setDoc(
+          sessionDoc(db, 'alice', 'imp6'),
+          session({ startedAt: days(400), endedAt: days(400), imported: true, xpEarned: 128 }),
+        ),
+      );
+    });
+
+    it('moves XP only through the profile write that saves it, like any workout', async () => {
+      const db = asUser(ALICE);
+      await seed((admin) => register(admin, ALICE, 'alice'));
+      const old = session({
+        startedAt: days(400),
+        endedAt: days(400),
+        imported: true,
+        xpEarned: 60,
+      });
+      const batch = writeBatch(db);
+      batch.set(sessionDoc(db, 'alice', 'imp7'), old);
+      batch.update(doc(db, 'users', 'alice'), { xp: 60, lastSessionId: 'imp7' });
+      await assertSucceeds(batch.commit());
+
+      // Raising XP with no workout behind it is still refused.
+      await assertFails(updateDoc(doc(db, 'users', 'alice'), { xp: 500, lastSessionId: 'nope' }));
+    });
+  });
+
   it('rejects a workout with a missing field', async () => {
     const { totalSets: _omit, ...withoutSets } = session();
     await assertFails(setDoc(sessionDoc(asUser(ALICE), 'alice', 's10'), withoutSets));

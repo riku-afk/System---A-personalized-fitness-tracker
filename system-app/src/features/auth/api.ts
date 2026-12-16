@@ -94,6 +94,8 @@ export interface ProfileInput {
   username: string;
   sex: Sex;
   birthday: Date;
+  /** Starting settings; a new account normally gets the defaults. */
+  settings?: UserProfile['settings'];
 }
 
 /**
@@ -132,7 +134,7 @@ export async function createProfile(user: User, input: ProfileInput): Promise<vo
       streak: { current: 0, best: 0, lastWorkoutDate: null },
       totals: { workouts: 0, sets: 0, volume: 0, seconds: 0 },
       achievements: {},
-      settings: { theme: 'system', notifications: false, reminderTime: '18:00' },
+      settings: input.settings ?? { theme: 'system', notifications: false, reminderTime: '18:00' },
     });
   });
 }
@@ -153,6 +155,12 @@ export async function registerWithEmail(values: RegisterValues): Promise<void> {
     sex: values.sex,
     birthday: values.birthday,
   });
+}
+
+/** Creates the sign-in account only. The caller writes the profile (see `createProfile`). */
+export async function createEmailAccount(email: string, password: string): Promise<User> {
+  const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  return credential.user;
 }
 
 export async function signInWithGoogle(): Promise<'signed-in' | 'cancelled'> {

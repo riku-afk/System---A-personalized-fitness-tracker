@@ -6,7 +6,7 @@ import { Button, Screen, ScreenHeader, SegmentedControl, Text } from '@/componen
 import { getCurrentUser, hasPasswordLogin, signOutUser } from '@/features/auth/api';
 import { authErrorMessage } from '@/features/auth/errors';
 import type { ThemePreference } from '@/features/auth/types';
-import { GuestNotice } from '@/features/guest/components/GuestNotice';
+import { GuestLeftoverNotice, GuestNotice } from '@/features/guest/components/GuestNotice';
 import { isGuestUid } from '@/features/guest/guestUser';
 import { SettingsGroup, SettingsLink } from '@/features/settings/components/SettingsGroup';
 import { TimeField } from '@/features/settings/components/TimeField';
@@ -17,6 +17,7 @@ import { SyncGroup } from '@/features/sync/components/SyncGroup';
 import { SETTINGS_PASSWORD_HREF, SETTINGS_PROFILE_HREF, TERMS_HREF } from '@/lib/routes';
 import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
+import { useGuestStore } from '@/store/guest';
 import { resetUserStores } from '@/store/reset';
 import { useThemeStore } from '@/store/theme';
 import { useTheme, spacing } from '@/theme';
@@ -38,6 +39,7 @@ export default function SettingsScreen() {
   const notifications = profile?.settings.notifications ?? false;
   const reminderTime = profile?.settings.reminderTime ?? DEFAULT_REMINDER_TIME;
   const guest = isGuestUid(uid);
+  const guestLeftover = useGuestStore((s) => !guest && s.profile !== null);
   const canChangePassword = !guest && hasPasswordLogin(getCurrentUser());
   const remindersUnavailable = Platform.OS === 'web';
 
@@ -89,6 +91,7 @@ export default function SettingsScreen() {
       <ScreenHeader eyebrow="Preferences" title="Settings" trailing={<MyAvatar size={56} />} />
 
       {guest ? <GuestNotice /> : null}
+      {guestLeftover ? <GuestLeftoverNotice /> : null}
       <SyncGroup />
 
       <SettingsGroup title="Account">

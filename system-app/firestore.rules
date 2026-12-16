@@ -165,11 +165,19 @@ service cloud.firestore {
       match /sessions/{id} {
         allow read: if isOwner(uid);
 
+        // A workout moved over from the guest account on this phone (`imported: true`) may be
+        // older than 90 days, because guest history never expires. It is no way to gain XP:
+        // XP still only rises with `xpEarned` (capped by sets) in the profile write that
+        // saves the workout.
+        function isImport() {
+          return request.resource.data.get('imported', false) == true;
+        }
+
         allow create: if isOwner(uid)
           && id.matches('^[A-Za-z0-9]{1,40}$')
           && request.resource.data.keys().hasOnly([
             'title', 'dayOfWeek', 'exercises', 'totalVolume', 'totalSets',
-            'xpEarned', 'startedAt', 'endedAt'
+            'xpEarned', 'startedAt', 'endedAt', 'imported'
           ])
           && request.resource.data.keys().hasAll([
             'title', 'dayOfWeek', 'exercises', 'totalVolume', 'totalSets',
@@ -198,7 +206,9 @@ service cloud.firestore {
             || (request.resource.data.endedAt is timestamp
               && request.resource.data.endedAt >= request.resource.data.startedAt
               && request.resource.data.endedAt <= request.time
-              && request.resource.data.endedAt >= request.time - duration.value(90, 'd')));
+              && (request.resource.data.endedAt >= request.time - duration.value(90, 'd')
+                || isImport())))
+          && (!('imported' in request.resource.data) || request.resource.data.imported == true);
 
         allow update: if false;
         allow delete: if isOwner(uid);

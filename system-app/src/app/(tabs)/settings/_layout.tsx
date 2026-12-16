@@ -12,6 +12,10 @@ export default function SettingsLayout() {
         options={{ title: 'Edit profile', ...backOptions(SETTINGS_HREF) }}
       />
       <Stack.Screen
+        name="connect"
+        options={{ title: 'Connect an account', ...backOptions(SETTINGS_HREF) }}
+      />
+      <Stack.Screen
         name="password"
         options={{ title: 'Change password', ...backOptions(SETTINGS_HREF) }}
       />

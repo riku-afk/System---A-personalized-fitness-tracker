@@ -35,6 +35,8 @@ interface GuestState {
   sessions: Session[];
   /** Saved copies of earlier plans, newest first. */
   backups: GuestBackup[];
+  /** Connecting to an account is in progress; the app keeps showing the guest meanwhile. Not stored. */
+  upgrading: boolean;
 
   start: () => void;
   /** Back to the login screen without a profile (nothing to lose yet). */
@@ -47,6 +49,7 @@ interface GuestState {
   removeSession: (id: string) => void;
   setBackups: (backups: GuestBackup[]) => void;
   /** Removes every trace of the guest account from this phone. */
+  setUpgrading: (upgrading: boolean) => void;
   erase: () => void;
 }
 
@@ -58,6 +61,7 @@ const blank = () => ({
   plan: emptyWeekPlan(),
   sessions: [] as Session[],
   backups: [] as GuestBackup[],
+  upgrading: false,
 });
 
 /**
@@ -81,6 +85,7 @@ export const useGuestStore = create<GuestState>()(
         })),
       removeSession: (id) => set((s) => ({ sessions: s.sessions.filter((x) => x.id !== id) })),
       setBackups: (backups) => set({ backups }),
+      setUpgrading: (upgrading) => set({ upgrading }),
       erase: () => set({ ...blank() }),
     }),
     {

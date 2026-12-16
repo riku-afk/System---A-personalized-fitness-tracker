@@ -16,13 +16,19 @@ export function useAuthSession(): void {
   const attempt = useAuthStore((s) => s.attempt);
   const guestReady = useGuestHydrated();
   const guestActive = useGuestStore((s) => s.active);
+  // Connecting an account: a Firebase user exists but the guest is still being moved over.
+  const upgrading = useGuestStore((s) => s.upgrading);
   // `undefined` until Firebase has reported the initial auth state.
   const [firebaseUser, setFirebaseUser] = useState<User | null | undefined>(undefined);
 
   useEffect(() => subscribeToAuth(setFirebaseUser), [attempt]);
 
   const waiting = firebaseUser === undefined || !guestReady;
-  const user = waiting ? undefined : (firebaseUser ?? (guestActive ? GUEST_USER : null));
+  const user = waiting
+    ? undefined
+    : guestActive && (firebaseUser === null || upgrading)
+      ? GUEST_USER
+      : firebaseUser;
 
   useEffect(() => {
     if (user === undefined) return;

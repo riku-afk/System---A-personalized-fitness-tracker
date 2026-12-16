@@ -105,4 +105,19 @@ describe('useAuthSession with the guest account', () => {
     await renderHook(() => useAuthSession());
     expect(useAuthStore.getState().user?.uid).toBe('real');
   });
+
+  it('keeps showing the guest while an account is being connected, then switches over', async () => {
+    useGuestStore.setState({ active: true, upgrading: true });
+    mockSubscribe.mockImplementation((callback) => {
+      callback({ uid: 'real' } as never);
+      return () => undefined;
+    });
+    await renderHook(() => useAuthSession());
+    expect(useAuthStore.getState().user?.uid).toBe(GUEST_UID);
+
+    await act(async () => {
+      useGuestStore.getState().erase();
+    });
+    expect(useAuthStore.getState().user?.uid).toBe('real');
+  });
 });
