@@ -11,7 +11,7 @@ type Tone = 'success' | 'error' | 'info';
 const MAX_WIDTH = 480;
 
 function ToastCard({ tone, text1, text2, hide }: ToastConfigParams<unknown> & { tone: Tone }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const { width } = useWindowDimensions();
   // The same gutters as the screens: 16 dp on a small phone, 20 dp from 360 dp wide.
   const gutter = width >= 360 ? spacing.screen : spacing.lg;
@@ -30,23 +30,19 @@ function ToastCard({ tone, text1, text2, hide }: ToastConfigParams<unknown> & { 
         styles.card,
         {
           width: Math.min(width - gutter * 2, MAX_WIDTH),
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
+          // No outline: a lighter card in dark mode and the shadow in light mode lift it instead.
+          backgroundColor: scheme === 'dark' ? colors.surfaceAlt : colors.surface,
         },
         pressed && styles.pressed,
       ]}
     >
-      <View style={[styles.bar, { backgroundColor: accent }]} />
       <View
         accessible={false}
-        style={[styles.badge, { backgroundColor: accent }]}
+        // A soft tint of the tone's color behind its symbol.
+        style={[styles.badge, { backgroundColor: `${accent}29` }]}
         importantForAccessibility="no-hide-descendants"
       >
-        <Text
-          style={[styles.glyph, { color: tone === 'info' ? colors.onPrimary : colors.background }]}
-        >
-          {glyph}
-        </Text>
+        <Text style={[styles.glyph, { color: accent }]}>{glyph}</Text>
       </View>
       <View style={styles.text}>
         {text1 ? (
@@ -81,25 +77,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: 64,
+    minHeight: 68,
     paddingVertical: spacing.md,
-    paddingRight: spacing.lg,
-    paddingLeft: spacing.lg + 4,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    overflow: 'hidden',
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.xl,
     // Lifts it off the screen behind it.
     shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
+    shadowOpacity: 0.22,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 10,
   },
   pressed: { opacity: 0.9 },
-  bar: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 4 },
   badge: {
-    width: 32,
-    height: 32,
+    width: 36,
+    height: 36,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
