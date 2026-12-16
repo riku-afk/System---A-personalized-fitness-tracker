@@ -6,7 +6,7 @@ import WorkoutSessionScreen from '@/app/(tabs)/workouts/session';
 import { deleteSession, saveSession } from '@/features/sessions/api';
 import { createSession, type Session } from '@/features/sessions/logic';
 import type { PlanDay } from '@/lib/schemas';
-import { WORKOUTS_HREF } from '@/lib/routes';
+import { WORKOUTS_HREF, shareHref } from '@/lib/routes';
 import { showError, showInfo } from '@/lib/toast';
 import { useOutboxStore } from '@/features/sync/outbox';
 import { useAuthStore } from '@/store/auth';
@@ -514,6 +514,20 @@ describe('history', () => {
     expect(await screen.findByText('Workout complete')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
     expect(mockReplace).toHaveBeenCalledWith(WORKOUTS_HREF);
+  });
+
+  it('opens the share screen from a workout, right after finishing and later', async () => {
+    useSessionsStore.getState().setSessions([savedSession]);
+    mockParams = { id: 'abc123', finished: '1' };
+    await render(<HistoryDetailScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Share workout' }));
+    expect(mockPush).toHaveBeenLastCalledWith(shareHref('abc123'));
+    await screen.unmount();
+
+    mockParams = { id: 'abc123' };
+    await render(<HistoryDetailScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Share' }));
+    expect(mockPush).toHaveBeenLastCalledWith(shareHref('abc123'));
   });
 
   it('says so when the workout does not exist', async () => {

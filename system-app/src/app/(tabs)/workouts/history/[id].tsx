@@ -26,7 +26,7 @@ import {
   setVolume,
 } from '@/features/sessions/logic';
 import { MUSCLE_IDS } from '@/lib/muscles';
-import { HISTORY_HREF, WORKOUTS_HREF } from '@/lib/routes';
+import { HISTORY_HREF, WORKOUTS_HREF, shareHref } from '@/lib/routes';
 import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
 import { useSessionsStore } from '@/store/sessions';
@@ -162,8 +162,13 @@ export default function SessionDetailScreen() {
         </Card>
       ))}
 
+      <Button
+        title={finished ? 'Share workout' : 'Share'}
+        variant={finished ? 'primary' : 'secondary'}
+        onPress={() => router.push(shareHref(session.id))}
+      />
       {finished ? (
-        <Button title="Done" onPress={() => router.replace(WORKOUTS_HREF)} />
+        <Button title="Done" variant="secondary" onPress={() => router.replace(WORKOUTS_HREF)} />
       ) : (
         <Button title="Delete workout" variant="ghost" onPress={() => setConfirming(true)} />
       )}

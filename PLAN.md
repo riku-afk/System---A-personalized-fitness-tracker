@@ -173,7 +173,7 @@ Each milestone ends with a working app, passing lint/tests, and **one commit pus
 - EAS build for Android (internal testing) and iOS (TestFlight)
 - **Commit:** `chore: polish, accessibility and release configuration`
 
-### M9: Share your workout (priority 1)
+### M9: Share your workout (priority 1) ✅
 A shareable "workout card" after every workout, in the spirit of the share cards fitness apps make: a photo (or a plain background) with the workout's numbers on top, ready to post. It needs its own look that fits System (Pip, the lime accent, the existing type). Copy no art, layout, name or logo from any other app.
 
 **What the user sees**
@@ -205,6 +205,15 @@ A shareable "workout card" after every workout, in the spirit of the share cards
 - Sharing straight into Instagram Stories needs a Facebook app ID and an extra native step. Not in M9: the system share sheet covers it. Revisit if wanted.
 - Web: the share screen shows the preview and offers **Download PNG** (view-shot works on web); camera capture falls back to a file picker.
 - Accessibility: the preview has a text summary label, buttons have labels, and the controls work with a screen reader.
+
+**Built (differences from the plan above):**
+- Extra packages: `expo-linear-gradient` (the scrim over a photo) and `html2canvas-pro` (view-shot needs it on web). `app.json` has the `expo-image-picker` (camera text, no microphone) and `expo-media-library` (save-only text) plugins. **A new dev build is needed** for the camera, gallery and save buttons.
+- The card is drawn at a 360-wide design size and scaled with the preview width (`features/share/ShareCard.tsx`), then captured at 1080 px wide (1920, 1350 or 1080 tall). A photo background exports as a JPEG, everything else as a PNG.
+- Numbers show a big value plus a small unit ("3,140 kg", "4 days", "1h 02m"); the size is estimated from the text because "shrink to fit" does not exist on web.
+- The Muscles layout draws the front and the back body side by side, sized to the shape.
+- Last choices (layout, shape, color, sticker, what to show) are remembered on the device (`system.share.v1`). The photo is never remembered. The username is off by default.
+- Share is on the "Workout complete" screen and on every workout in History. On web the button downloads the picture.
+- Checked in Chrome only (dark and light, all layouts and shapes, photo from a file, real 1080 x 1920 download). Camera, the share sheet and Save to photos have not been run on a phone yet.
 
 **Tests:** `buildCardData` (formatting, hidden fields, zero-XP and waiting-to-sync cases), the export hook with mocked `view-shot`/`expo-sharing`/`expo-media-library` (success, denied permission, cancel, failure), screen tests for the controls (template, shape, toggles, background choice), and a light and dark pass in Chrome.
 **Commit:** `feat(share): shareable workout cards with a photo background`

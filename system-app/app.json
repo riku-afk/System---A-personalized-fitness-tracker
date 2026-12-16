@@ -51,6 +51,22 @@
           "color": "#345518"
         }
       ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow System to use the camera so you can take a picture for your workout card.",
+          "photosPermission": "Allow System to read your photos so you can pick a picture for your workout card.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "Allow System to save your workout cards to your photos.",
+          "photosPermission": false,
+          "granularPermissions": ["photo"]
+        }
+      ],
       "@react-native-community/datetimepicker"
     ],
     "experiments": {

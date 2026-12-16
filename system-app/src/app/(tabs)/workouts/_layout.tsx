@@ -17,6 +17,10 @@ export default function WorkoutsLayout() {
         name="history/[id]"
         options={{ title: 'Workout', ...backOptions(HISTORY_HREF) }}
       />
+      <Stack.Screen
+        name="share"
+        options={{ title: 'Share workout', ...backOptions(HISTORY_HREF) }}
+      />
     </Stack>
   );
 }

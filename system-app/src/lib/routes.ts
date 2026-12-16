@@ -10,6 +10,9 @@ import type { Href } from 'expo-router';
 export const WORKOUTS_HREF = '/workouts' as Href;
 export const HISTORY_HREF = '/workouts/history' as Href;
 
+/** The share card screen for one finished workout. */
+export const shareHref = (id: string) => `/workouts/share?id=${encodeURIComponent(id)}` as Href;
+
 /** Splits tab. Same index-route caveat as above. */
 export const SPLITS_HREF = '/splits' as Href;
 export const SPLIT_EDIT_HREF = '/splits/edit' as Href;
