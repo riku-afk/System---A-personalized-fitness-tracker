@@ -155,7 +155,7 @@ function LevelCard({
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ selected }}
-      accessibilityLabel={`${copy.title}. ${copy.summary}`}
+      accessibilityLabel={`${copy.label}. ${copy.tagline}. ${copy.summary}`}
       onPress={onSelect}
       style={[
         styles.levelCard,
@@ -167,7 +167,12 @@ function LevelCard({
       ]}
     >
       <View style={styles.levelHeader}>
-        <Text variant="heading">{copy.title}</Text>
+        <View style={styles.levelTitle}>
+          <Text variant="heading">{copy.label}</Text>
+          <Text variant="label" color="textSecondary">
+            {copy.tagline}
+          </Text>
+        </View>
         <View
           style={[
             styles.radio,
@@ -195,6 +200,7 @@ const styles = StyleSheet.create({
   cards: { gap: spacing.md },
   levelCard: { borderRadius: radius.lg, padding: spacing.lg, gap: spacing.xs },
   levelHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  levelTitle: { flex: 1, gap: 2 },
   radio: { width: 22, height: 22, borderRadius: radius.pill, borderWidth: 2 },
   points: { gap: 2, marginTop: spacing.xs },
 });

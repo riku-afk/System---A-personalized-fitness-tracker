@@ -541,7 +541,7 @@ describe('SplitsScreen recommendations', () => {
   afterEach(() => useOnboardingStore.setState({ levelByUid: {} }));
 
   it('lists the splits that fit the user level first and tags them', async () => {
-    useOnboardingStore.setState({ levelByUid: { alice: 'beginner' } });
+    useOnboardingStore.setState({ levelByUid: { alice: 'beginner-2' } });
     await render(<SplitsScreen />);
     expect(screen.getAllByText(/Recommended for you/)).toHaveLength(2);
     expect(screen.getByRole('button', { name: /^Full Body 3x\./ })).toBeOnTheScreen();

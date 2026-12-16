@@ -1,19 +1,23 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import OnboardingScreen from '@/app/onboarding';
 import { applyWeekToPlan } from '@/features/splits/api';
-import { PRESETS, beginnerPresetDays, presetDays } from '@/features/splits/presets';
+import { PRESETS, presetDays, tunedPresetDays } from '@/features/splits/presets';
 import { DAY_KEYS } from '@/lib/dates';
 import { planDaySchema } from '@/lib/schemas';
 import { showError } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
-import { useOnboardingStore } from '@/store/onboarding';
+import { ONBOARDING_STORAGE_KEY, useOnboardingStore } from '@/store/onboarding';
 
 import {
   daysForLevel,
+  EXPERIENCE_LEVELS,
   isRecommended,
+  parseExperienceLevel,
   recommendedPresets,
   RECOMMENDED_PRESETS,
+  TUNING,
   type ExperienceLevel,
 } from './experience';
 
@@ -23,9 +27,14 @@ jest.mock('@/features/splits/api', () => ({ applyWeekToPlan: jest.fn() }));
 
 const mockApply = jest.mocked(applyWeekToPlan);
 
-describe('the beginner version of a split', () => {
+type BeginnerLevel = keyof typeof TUNING;
+const BEGINNER_LEVELS = Object.keys(TUNING) as BeginnerLevel[];
+
+describe.each(BEGINNER_LEVELS)('the %s version of a split', (level) => {
+  const tuning = TUNING[level];
+
   describe.each(PRESETS)('$name', (preset) => {
-    const days = beginnerPresetDays(preset);
+    const days = tunedPresetDays(preset, tuning);
     const trained = DAY_KEYS.flatMap((key) => (days[key] ? [days[key]] : []));
 
     it('keeps the same training days and passes the schema', () => {
@@ -33,59 +42,74 @@ describe('the beginner version of a split', () => {
       for (const day of trained) expect(planDaySchema.safeParse(day).success).toBe(true);
     });
 
-    it('is low volume: at most five exercises of at most three sets', () => {
+    it('stays inside its volume and rep limits', () => {
       for (const day of trained) {
-        expect(day.exercises.length).toBeLessThanOrEqual(5);
-        for (const exercise of day.exercises) expect(exercise.sets).toBeLessThanOrEqual(3);
-      }
-    });
-
-    it('uses standard reps, 8 to 12', () => {
-      for (const day of trained) {
+        expect(day.exercises.length).toBeLessThanOrEqual(tuning.maxExercises);
         for (const exercise of day.exercises) {
-          expect(exercise.reps).toBeGreaterThanOrEqual(8);
-          expect(exercise.reps).toBeLessThanOrEqual(12);
+          expect(exercise.sets).toBeLessThanOrEqual(tuning.maxSets);
+          expect(exercise.reps).toBeGreaterThanOrEqual(tuning.minReps);
+          expect(exercise.reps).toBeLessThanOrEqual(tuning.maxReps);
         }
       }
     });
 
-    it('starts light: nothing over an empty bar, bodyweight work has no weight', () => {
+    it('gives every weighted exercise a starting weight and bodyweight work none', () => {
       for (const day of trained) {
         for (const exercise of day.exercises) {
-          expect(exercise.targetWeight ?? 0).toBeLessThanOrEqual(20);
+          const weight = exercise.targetWeight;
+          if (weight !== undefined) expect(weight).toBeGreaterThan(0);
         }
       }
+      expect(trained.some((d) => d.exercises.some((e) => e.targetWeight !== undefined))).toBe(true);
     });
   });
+});
 
-  it('turns heavy fives into eights and burnout fifteens into twelves', () => {
-    const phul = PRESETS.find((p) => p.id === 'preset-phul');
-    if (!phul) throw new Error('missing preset');
-    const power = beginnerPresetDays(phul).mon?.exercises ?? [];
-    expect(power[0]).toMatchObject({
-      name: 'Barbell Bench Press',
-      sets: 3,
-      reps: 8,
-      targetWeight: 20,
-    });
-    const normal = presetDays(phul).mon?.exercises ?? [];
-    expect(normal[0]).toMatchObject({ sets: 4, reps: 5 });
-    expect(normal[0].targetWeight).toBeUndefined();
+describe('the three beginner steps', () => {
+  const phul = PRESETS.find((p) => p.id === 'preset-phul');
+  if (!phul) throw new Error('missing preset');
+  const firstLift = (level: BeginnerLevel) =>
+    tunedPresetDays(phul, TUNING[level]).mon?.exercises[0];
+
+  it('step up in volume, rep range and weight', () => {
+    expect(firstLift('beginner-1')).toMatchObject({ sets: 2, reps: 10, targetWeight: 20 });
+    expect(firstLift('beginner-2')).toMatchObject({ sets: 3, reps: 8, targetWeight: 20 });
+    expect(firstLift('beginner-3')).toMatchObject({ sets: 4, reps: 6, targetWeight: 40 });
+  });
+
+  it('use more exercises and heavier weights the further along they are', () => {
+    const [one, two, three] = BEGINNER_LEVELS.map((l) => TUNING[l]);
+    expect(one.maxExercises).toBeLessThan(two.maxExercises);
+    expect(two.maxExercises).toBeLessThan(three.maxExercises);
+    expect(one.maxSets).toBeLessThan(two.maxSets);
+    expect(two.maxSets).toBeLessThan(three.maxSets);
+    expect(one.weightKg.dumbbell ?? 0).toBeLessThan(two.weightKg.dumbbell ?? 0);
+    expect(two.weightKg.dumbbell ?? 0).toBeLessThan(three.weightKg.dumbbell ?? 0);
+  });
+
+  it('all stay below the normal split, which is untouched', () => {
+    const normal = presetDays(phul).mon?.exercises[0];
+    expect(normal).toMatchObject({ sets: 4, reps: 5 });
+    expect(normal?.targetWeight).toBeUndefined();
+    expect(firstLift('beginner-3')?.reps).toBeGreaterThan(normal?.reps ?? 99);
   });
 });
 
 describe('what fits each level', () => {
-  it('recommends only splits that exist', () => {
-    for (const level of ['beginner', 'experienced'] as const) {
+  it('has four levels', () => {
+    expect(EXPERIENCE_LEVELS).toEqual(['beginner-1', 'beginner-2', 'beginner-3', 'experienced']);
+  });
+
+  it('recommends only splits that exist, and some for every level', () => {
+    for (const level of EXPERIENCE_LEVELS) {
+      expect(recommendedPresets(level).length).toBeGreaterThan(0);
       expect(recommendedPresets(level)).toHaveLength(RECOMMENDED_PRESETS[level].length);
     }
   });
 
-  it('puts beginners on the gentler splits and experienced lifters on the bigger ones', () => {
-    expect(recommendedPresets('beginner').map((p) => p.id)).toEqual([
-      'preset-full-body',
-      'preset-upper-lower',
-    ]);
+  it('puts the newest on the simplest split and a few months in on the upper / lower', () => {
+    expect(recommendedPresets('beginner-1').map((p) => p.id)).toEqual(['preset-full-body']);
+    expect(recommendedPresets('beginner-3')[0].id).toBe('preset-upper-lower');
     expect(isRecommended('experienced', 'preset-ppl')).toBe(true);
     expect(isRecommended('experienced', 'preset-full-body')).toBe(false);
     expect(isRecommended(undefined, 'preset-ppl')).toBe(false);
@@ -95,6 +119,13 @@ describe('what fits each level', () => {
     const ppl = PRESETS[0];
     const days = daysForLevel(ppl, 'experienced');
     expect(days.mon?.exercises).toHaveLength(presetDays(ppl).mon?.exercises.length ?? -1);
+    expect(days.mon?.exercises[0].targetWeight).toBeUndefined();
+  });
+
+  it('reads the single "beginner" an earlier version stored as Beginner 2', () => {
+    expect(parseExperienceLevel('beginner')).toBe('beginner-2');
+    expect(parseExperienceLevel('beginner-3')).toBe('beginner-3');
+    expect(parseExperienceLevel('wizard')).toBeUndefined();
   });
 });
 
@@ -104,11 +135,11 @@ describe('onboarding store', () => {
   it('stays open until finished, and remembers each account answer', () => {
     useOnboardingStore.getState().begin();
     expect(useOnboardingStore.getState().awaiting).toBe(true);
-    useOnboardingStore.getState().setLevel('a', 'beginner');
+    useOnboardingStore.getState().setLevel('a', 'beginner-3');
     useOnboardingStore.getState().finish();
     expect(useOnboardingStore.getState()).toMatchObject({
       awaiting: false,
-      levelByUid: { a: 'beginner' },
+      levelByUid: { a: 'beginner-3' },
     });
   });
 
@@ -118,9 +149,27 @@ describe('onboarding store', () => {
     store.moveLevel('guest-local', 'real');
     expect(useOnboardingStore.getState().levelByUid).toEqual({ real: 'experienced' });
 
-    store.setLevel('g2', 'beginner');
+    store.setLevel('g2', 'beginner-1');
     store.moveLevel('g2', 'real');
     expect(useOnboardingStore.getState().levelByUid).toEqual({ real: 'experienced' });
+  });
+
+  it('upgrades an answer saved before there were three beginner levels', async () => {
+    await AsyncStorage.setItem(
+      ONBOARDING_STORAGE_KEY,
+      JSON.stringify({
+        state: {
+          awaiting: false,
+          levelByUid: { old: 'beginner', gone: 'wizard', pro: 'experienced' },
+        },
+        version: 0,
+      }),
+    );
+    await useOnboardingStore.persist.rehydrate();
+    expect(useOnboardingStore.getState().levelByUid).toEqual({
+      old: 'beginner-2',
+      pro: 'experienced',
+    });
   });
 });
 
@@ -139,19 +188,22 @@ describe('OnboardingScreen', () => {
     await render(<OnboardingScreen />);
     expect(screen.getByText('pip_runner')).toBeOnTheScreen();
     expect(screen.getByText('What best describes you?')).toBeOnTheScreen();
-    expect(screen.getByRole('radio', { name: /^Beginner\./ })).toBeOnTheScreen();
-    expect(screen.getByRole('radio', { name: /^Experienced\./ })).toBeOnTheScreen();
+    for (const label of ['Beginner 1', 'Beginner 2', 'Beginner 3', 'Experienced']) {
+      expect(screen.getByRole('radio', { name: new RegExp(`^${label}\\.`) })).toBeOnTheScreen();
+    }
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
   });
 
   it.each([
-    ['Beginner', 'beginner', 'Full Body 3x'],
+    ['Beginner 1', 'beginner-1', 'Full Body 3x'],
+    ['Beginner 2', 'beginner-2', 'Full Body 3x'],
+    ['Beginner 3', 'beginner-3', 'Upper / Lower'],
     ['Experienced', 'experienced', 'Push / Pull / Legs'],
   ] as [string, ExperienceLevel, string][])(
-    'a %s picks a starting split and gets it as their plan',
-    async (title, level, firstSplit) => {
+    '%s picks a starting split and gets it as their plan',
+    async (label, level, firstSplit) => {
       await render(<OnboardingScreen />);
-      await fireEvent.press(screen.getByRole('radio', { name: new RegExp(`^${title}\\.`) }));
+      await fireEvent.press(screen.getByRole('radio', { name: new RegExp(`^${label}\\.`) }));
       await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
 
       expect(screen.getByText('Pick a starting split')).toBeOnTheScreen();
@@ -164,10 +216,15 @@ describe('OnboardingScreen', () => {
       expect(source).toBe(`${firstSplit} (${level})`);
       const exercises = Object.values(week).flatMap((day) => day?.exercises ?? []);
       expect(exercises.length).toBeGreaterThan(0);
-      if (level === 'beginner') {
-        expect(exercises.every((e) => e.sets <= 3 && e.reps >= 8 && e.reps <= 12)).toBe(true);
-      } else {
+      if (level === 'experienced') {
         expect(exercises.some((e) => e.sets === 4)).toBe(true);
+      } else {
+        const tuning = TUNING[level];
+        expect(
+          exercises.every(
+            (e) => e.sets <= tuning.maxSets && e.reps >= tuning.minReps && e.reps <= tuning.maxReps,
+          ),
+        ).toBe(true);
       }
       await waitFor(() => expect(useOnboardingStore.getState().awaiting).toBe(false));
       expect(useOnboardingStore.getState().levelByUid).toEqual({ u1: level });
@@ -176,12 +233,12 @@ describe('OnboardingScreen', () => {
 
   it('can be skipped, still remembering the level that was picked', async () => {
     await render(<OnboardingScreen />);
-    await fireEvent.press(screen.getByRole('radio', { name: /^Beginner\./ }));
+    await fireEvent.press(screen.getByRole('radio', { name: /^Beginner 3\./ }));
     await fireEvent.press(screen.getByRole('button', { name: 'Skip for now' }));
     expect(mockApply).not.toHaveBeenCalled();
     expect(useOnboardingStore.getState()).toMatchObject({
       awaiting: false,
-      levelByUid: { u1: 'beginner' },
+      levelByUid: { u1: 'beginner-3' },
     });
   });
 
@@ -195,7 +252,7 @@ describe('OnboardingScreen', () => {
   it('stays on the screen with the choice intact when saving the plan fails', async () => {
     mockApply.mockRejectedValue({ code: 'unavailable' });
     await render(<OnboardingScreen />);
-    await fireEvent.press(screen.getByRole('radio', { name: /^Beginner\./ }));
+    await fireEvent.press(screen.getByRole('radio', { name: /^Beginner 2\./ }));
     await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     await fireEvent.press(screen.getAllByRole('button', { name: 'Start with this' })[0]);
     await waitFor(() => expect(showError).toHaveBeenCalled());

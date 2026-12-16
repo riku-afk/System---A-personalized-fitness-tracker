@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import { isExperienceLevel, type ExperienceLevel } from '@/features/onboarding/experience';
+import { parseExperienceLevel, type ExperienceLevel } from '@/features/onboarding/experience';
 
 /** AsyncStorage key for the "what best describes you" answers. */
 export const ONBOARDING_STORAGE_KEY = 'system.onboarding.v1';
@@ -53,9 +53,11 @@ export const useOnboardingStore = create<OnboardingState>()(
       // Ignore anything in storage that is not a level we know.
       merge: (stored, current) => {
         const saved = (stored ?? {}) as Partial<Pick<OnboardingState, 'awaiting' | 'levelByUid'>>;
-        const levelByUid = Object.fromEntries(
-          Object.entries(saved.levelByUid ?? {}).filter(([, level]) => isExperienceLevel(level)),
-        ) as Record<string, ExperienceLevel>;
+        const levelByUid: Record<string, ExperienceLevel> = {};
+        for (const [uid, stored] of Object.entries(saved.levelByUid ?? {})) {
+          const level = parseExperienceLevel(stored);
+          if (level) levelByUid[uid] = level;
+        }
         return { ...current, awaiting: saved.awaiting === true, levelByUid };
       },
     },

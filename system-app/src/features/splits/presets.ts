@@ -274,8 +274,21 @@ export function findPreset(id: string): Preset | undefined {
 
 const LIBRARY_BY_ID = new Map(EXERCISE_LIBRARY.map((entry) => [entry.id, entry]));
 
-function buildDay(day: PresetDay, beginner = false): PlanDay {
-  const entries = beginner ? day.entries.slice(0, BEGINNER_MAX_EXERCISES) : day.entries;
+/**
+ * How to scale a preset down: fewer exercises and sets, reps kept in a range, and a light
+ * starting weight per kind of equipment (none for bodyweight work).
+ */
+export interface Tuning {
+  maxExercises: number;
+  maxSets: number;
+  minReps: number;
+  maxReps: number;
+  /** Starting weight in kg by equipment. */
+  weightKg: Partial<Record<Equipment, number>>;
+}
+
+function buildDay(day: PresetDay, tuning?: Tuning): PlanDay {
+  const entries = tuning ? day.entries.slice(0, tuning.maxExercises) : day.entries;
   return {
     title: day.title,
     restDay: false,
@@ -285,51 +298,32 @@ function buildDay(day: PresetDay, beginner = false): PlanDay {
       const exercise = {
         id: newId(),
         name: entry.name,
-        sets: beginner ? Math.min(sets, BEGINNER_MAX_SETS) : sets,
-        reps: beginner ? Math.min(BEGINNER_MAX_REPS, Math.max(BEGINNER_MIN_REPS, reps)) : reps,
+        sets: tuning ? Math.min(sets, tuning.maxSets) : sets,
+        reps: tuning ? Math.min(tuning.maxReps, Math.max(tuning.minReps, reps)) : reps,
         primaryMuscles: [...entry.primary],
         secondaryMuscles: [...entry.secondary],
         order,
       };
-      const weight = beginner ? BEGINNER_START_KG[entry.equipment] : undefined;
+      const weight = tuning ? tuning.weightKg[entry.equipment] : undefined;
       return weight === undefined ? exercise : { ...exercise, targetWeight: weight };
     }),
   };
 }
 
-/** A preset's days as plan days, with fresh exercise ids each call. */
-export function presetDays(preset: Preset): SplitDays {
+function build(preset: Preset, tuning?: Tuning): SplitDays {
   const days: SplitDays = {};
   for (const [key, day] of Object.entries(preset.days) as [DayKey, PresetDay][]) {
-    days[key] = buildDay(day);
+    days[key] = buildDay(day, tuning);
   }
   return days;
 }
 
-// ---- The beginner version of a preset ---------------------------------------------
+/** A preset's days as plan days, with fresh exercise ids each call. */
+export function presetDays(preset: Preset): SplitDays {
+  return build(preset);
+}
 
-/** Low volume: a handful of exercises a day and at most three sets of each. */
-const BEGINNER_MAX_EXERCISES = 5;
-const BEGINNER_MAX_SETS = 3;
-/** Standard reps: heavy fives become eights, high-rep burnouts become twelves. */
-const BEGINNER_MIN_REPS = 8;
-const BEGINNER_MAX_REPS = 12;
-/** Light starting weights in kg: an empty bar, small dumbbells, a low stack. Bodyweight has none. */
-const BEGINNER_START_KG: Partial<Record<Equipment, number>> = {
-  barbell: 20,
-  dumbbell: 5,
-  machine: 15,
-  cable: 10,
-};
-
-/**
- * The same split for someone new to lifting: low volume (at most five exercises of at most
- * three sets), standard 8 to 12 reps and light starting weights, across every workout.
- */
-export function beginnerPresetDays(preset: Preset): SplitDays {
-  const days: SplitDays = {};
-  for (const [key, day] of Object.entries(preset.days) as [DayKey, PresetDay][]) {
-    days[key] = buildDay(day, true);
-  }
-  return days;
+/** The same split scaled down by `tuning`, across every workout. */
+export function tunedPresetDays(preset: Preset, tuning: Tuning): SplitDays {
+  return build(preset, tuning);
 }
