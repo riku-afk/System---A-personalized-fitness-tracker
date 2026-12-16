@@ -189,15 +189,12 @@ describe('Pip screen', () => {
     ).toHaveLength(2);
   });
 
-  it('renames Pip', async () => {
+  it('has no rename button here; renaming lives in Settings', async () => {
     signIn();
     await render(<PipScreen />);
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Rename Mochi' }));
-    const input = await screen.findByLabelText('Name');
-    await fireEvent.changeText(input, 'Biscuit');
-    await fireEvent.press(screen.getByRole('button', { name: 'Save name' }));
-    await waitFor(() => expect(mockMeta).toHaveBeenCalledWith('u1', { name: 'Biscuit' }));
+    await screen.findByText('Mochi');
+    expect(screen.queryByRole('button', { name: /^Rename/ })).toBeNull();
   });
 });
 

@@ -1,6 +1,6 @@
-import { Image } from 'expo-image';
-import { useEffect, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { BundledImage } from '@/components/BundledImage';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -16,6 +16,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { getItem, type ItemId, type ItemKind } from '@/features/pet/items';
+import { PetFace, mouthHeight } from './PetFace';
 import { useReduceMotion } from '@/features/pet/useReduceMotion';
 import { usePetMotionStore } from '@/store/petMotion';
 import { useTheme } from '@/theme';
@@ -39,6 +40,7 @@ export interface PetSpriteProps {
   growKey?: number;
   /** Stops the idle motion, e.g. while the screen is not in front. */
   paused?: boolean;
+  interactive?: boolean;
 }
 
 const MOTION_FOR_KIND: Record<ItemKind, number> = { food: 0, play: 1, care: 2 };
@@ -65,12 +67,76 @@ export function PetSprite({
   action = null,
   growKey = 0,
   paused = false,
+  interactive = false,
 }: PetSpriteProps) {
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
   const alwaysAnimate = usePetMotionStore((s) => s.alwaysAnimate);
   const appActive = useAppActive();
   const still = reduceMotion || paused || !appActive;
+
+  const [reaction, setReaction] = useState<'tap' | 'hold' | null>(null);
+  const [blinking, setBlinking] = useState(false);
+  const [feedingFace, setFeedingFace] = useState<'bite' | 'satisfied' | null>(null);
+  const actionId = action?.id ?? null;
+  const [finishedAction, setFinishedAction] = useState<number | null>(null);
+  const itemPlaying = actionId !== null && actionId !== finishedAction && !paused && appActive;
+  if (actionId !== finishedAction && (paused || !appActive)) setFinishedAction(actionId);
+  if (reaction && (paused || !appActive || itemPlaying)) setReaction(null);
+  const lean = useSharedValue(0);
+  const touchHop = useSharedValue(0);
+  const direction = useRef(1);
+  const resting = !still && !reaction && !itemPlaying;
+
+  useEffect(() => {
+    if (!resting || mood === 'happy') return;
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      timer = setTimeout(
+        () => {
+          setBlinking(true);
+          timer = setTimeout(() => {
+            setBlinking(false);
+            schedule();
+          }, 145);
+        },
+        2300 + Math.random() * 3200,
+      );
+    };
+    schedule();
+    return () => {
+      clearTimeout(timer);
+      setBlinking(false);
+    };
+  }, [resting, mood]);
+
+  useEffect(() => {
+    if (!reaction) return;
+    const hold = reaction === 'hold';
+    const strength = hold ? 4 : { happy: 8, neutral: 5, hungry: 6, sad: 3 }[mood];
+    const duration = mood === 'sad' ? 360 : 170;
+    if (!still) {
+      lean.value = withDelay(
+        mood === 'sad' ? 140 : 0,
+        withTiming(direction.current * strength, { duration }),
+      );
+      if (!hold && mood === 'happy') {
+        touchHop.value = withSequence(
+          withTiming(-0.18, { duration: 85 }),
+          withTiming(1, { duration: 160 }),
+          withTiming(0, { duration: 200 }),
+        );
+      }
+    }
+    const timer = hold
+      ? undefined
+      : setTimeout(() => setReaction(null), duration + (mood === 'sad' ? 330 : 220));
+    return () => {
+      clearTimeout(timer);
+      lean.value = withTiming(0, { duration: still ? 0 : 180 });
+      touchHop.value = withTiming(0, { duration: still ? 0 : 140 });
+    };
+  }, [reaction, mood, still, lean, touchHop]);
 
   // The picture on show, and the one it is fading away from.
   const [layers, setLayers] = useState<{ now: Look; before: Look | null }>({
@@ -110,7 +176,7 @@ export function PetSprite({
       value.value = 0;
     }
     droop.value = withTiming(mood === 'sad' ? 1 : 0, { duration: reduceMotion ? 0 : 600 });
-    if (still) return;
+    if (!resting) return;
     breathe.value = withRepeat(
       withTiming(1, { duration: 1300, easing: Easing.inOut(Easing.sin) }),
       -1,
@@ -140,13 +206,22 @@ export function PetSprite({
     return () => {
       for (const value of [breathe, bounce, wobble]) cancelAnimation(value);
     };
-  }, [mood, still, reduceMotion, breathe, bounce, wobble, droop]);
+  }, [mood, resting, reduceMotion, breathe, bounce, wobble, droop]);
 
   // Food, toys and grooming.
-  const actionId = action?.id ?? null;
   const actionItem = action?.item ?? null;
   useEffect(() => {
-    if (actionId === null || actionItem === null) return;
+    if (!itemPlaying || actionItem === null) return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const after = (ms: number, fn: () => void) => timers.push(setTimeout(fn, ms));
+    const stop = () => {
+      timers.forEach(clearTimeout);
+      setFeedingFace(null);
+      for (const value of [itemT, chomp, hop, wiggle]) {
+        cancelAnimation(value);
+        value.value = 0;
+      }
+    };
     const kind = getItem(actionItem).kind;
     for (const value of [itemT, chomp, hop, wiggle]) {
       cancelAnimation(value);
@@ -155,11 +230,24 @@ export function PetSprite({
     if (reduceMotion) {
       motion.value = MOTION_FADE;
       itemT.value = withTiming(1, { duration: 900, ...FADES_STAY });
-      return;
+      after(900, () => setFinishedAction(actionId));
+      return stop;
     }
+    after(1540, () => {
+      setFinishedAction(actionId);
+      setFeedingFace(null);
+    });
     motion.value = MOTION_FOR_KIND[kind];
     if (kind === 'food') {
-      itemT.value = withTiming(1, { duration: 800, easing: Easing.in(Easing.quad) });
+      for (const ms of [680, 900, 1120]) {
+        after(ms, () => setFeedingFace('bite'));
+        after(ms + 115, () => setFeedingFace(null));
+      }
+      after(1280, () => setFeedingFace('satisfied'));
+      itemT.value = withTiming(1, {
+        duration: actionItem === 'oats' ? 1380 : 800,
+        easing: Easing.in(Easing.quad),
+      });
       chomp.value = withDelay(
         720,
         withSequence(
@@ -195,7 +283,8 @@ export function PetSprite({
         ),
       );
     }
-  }, [actionId, actionItem, reduceMotion, itemT, chomp, hop, wiggle, motion]);
+    return stop;
+  }, [actionId, actionItem, itemPlaying, reduceMotion, itemT, chomp, hop, wiggle, motion]);
 
   // Growing up: a flash of light and a pop.
   useEffect(() => {
@@ -215,11 +304,15 @@ export function PetSprite({
 
   const bodyStyle = useAnimatedStyle(() => ({
     transform: [
+      { translateX: lean.value * size * 0.004 },
       {
         translateY:
-          -bounce.value * size * 0.05 - hop.value * size * 0.12 + droop.value * size * 0.02,
+          -touchHop.value * size * 0.075 +
+          -bounce.value * size * 0.05 -
+          hop.value * size * 0.12 +
+          droop.value * size * 0.02,
       },
-      { rotate: `${wobble.value * 3 + wiggle.value * 4}deg` },
+      { rotate: `${lean.value + wobble.value * 3 + wiggle.value * 4}deg` },
       {
         scaleY:
           1 + breathe.value * 0.025 - droop.value * 0.04 - chomp.value * 0.06 + pop.value * 0.1,
@@ -235,18 +328,25 @@ export function PetSprite({
     transform: [{ scale: 0.8 + flash.value * 0.35 }],
   }));
 
+  const mouthY = mouthHeight(stage, mood);
   const itemStyle = useAnimatedStyle(() => {
     const t = itemT.value;
     const kind = motion.value;
     if (kind === MOTION_FADE) {
       return { opacity: t <= 0 ? 0 : Math.sin(t * Math.PI), transform: [{ scale: 1 }] };
     }
+    if (kind === 0 && actionItem === 'oats') {
+      return {
+        opacity: interpolate(t, [0, 0.08, 0.88, 1], [0, 1, 1, 0]),
+        transform: [{ translateY: size * (mouthY - 0.19) }, { scale: 0.65 }],
+      };
+    }
     if (kind === 0) {
       // Food drops towards Pip's mouth and shrinks away as it is eaten.
       return {
         opacity: t <= 0 ? 0 : interpolate(t, [0, 0.05, 0.8, 1], [0, 1, 1, 0]),
         transform: [
-          { translateY: interpolate(t, [0, 1], [-size * 0.1, size * 0.3]) },
+          { translateY: interpolate(t, [0, 1], [-size * 0.1, size * (mouthY - 0.27)]) },
           { scale: interpolate(t, [0, 0.6, 1], [1, 1, 0.35]) },
         ],
       };
@@ -276,9 +376,9 @@ export function PetSprite({
   const dim = { width: size, height: size };
   return (
     <View
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel={petArtLabel(name, stage, mood)}
+      accessible={!interactive}
+      accessibilityRole={interactive ? undefined : 'image'}
+      accessibilityLabel={interactive ? undefined : petArtLabel(name, stage, mood)}
       style={dim}
     >
       {/* Reanimated skips animations on its own while the phone asks for less motion. */}
@@ -295,7 +395,7 @@ export function PetSprite({
       <Animated.View style={[dim, styles.body, bodyStyle]}>
         {layers.before ? (
           <Animated.View style={[StyleSheet.absoluteFill, beforeStyle]}>
-            <Image
+            <BundledImage
               source={petArt[layers.before.stage][layers.before.mood]}
               style={dim}
               contentFit="contain"
@@ -304,11 +404,23 @@ export function PetSprite({
           </Animated.View>
         ) : null}
         <Animated.View style={[StyleSheet.absoluteFill, nowStyle]}>
-          <Image
+          <BundledImage
             source={petArt[now.stage][now.mood]}
             style={dim}
             contentFit="contain"
             accessibilityIgnoresInvertColors
+          />
+          <PetFace
+            stage={now.stage}
+            mood={now.mood}
+            size={size}
+            closed={
+              blinking ||
+              reaction === 'hold' ||
+              (reduceMotion && reaction === 'tap') ||
+              feedingFace === 'satisfied'
+            }
+            chewing={feedingFace === 'bite'}
           />
         </Animated.View>
       </Animated.View>
@@ -321,7 +433,7 @@ export function PetSprite({
             itemStyle,
           ]}
         >
-          <Image
+          <BundledImage
             source={petArt.items[actionItem]}
             style={{ width: size * 0.3, height: size * 0.3 }}
             contentFit="contain"
@@ -329,6 +441,21 @@ export function PetSprite({
           />
         </Animated.View>
       ) : null}
+      {interactive && (
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          accessibilityRole="button"
+          accessibilityLabel={petArtLabel(name, stage, mood)}
+          accessibilityHint="Tap to say hello, or touch and hold to pet."
+          disabled={paused || !appActive || itemPlaying}
+          onPressIn={(event) => {
+            direction.current = event.nativeEvent.locationX < size / 2 ? -1 : 1;
+          }}
+          onLongPress={() => setReaction('hold')}
+          onPressOut={() => setReaction((current) => (current === 'hold' ? null : current))}
+          onPress={() => setReaction((current) => current ?? 'tap')}
+        />
+      )}
     </View>
   );
 }

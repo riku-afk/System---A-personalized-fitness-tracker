@@ -1,5 +1,6 @@
+import { BundledImage } from '@/components/BundledImage';
 import { useState } from 'react';
-import { Modal, ScrollView, StyleSheet, View, Image } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Pip } from '@/components/Pip';
 import { Button, Text } from '@/components/ui';
@@ -37,7 +38,7 @@ function Line({ label, value }: { label: string; value: string }) {
 function CoinsEarned({ coins }: { coins: number }) {
   return (
     <View accessible accessibilityLabel={`${coins} coins earned for Pip`} style={styles.coins}>
-      <Image
+      <BundledImage
         source={petArt.currency.coin}
         style={styles.coinIcon}
         accessibilityIgnoresInvertColors

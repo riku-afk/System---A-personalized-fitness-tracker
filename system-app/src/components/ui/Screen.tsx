@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { BundledImage } from '@/components/BundledImage';
 import {
   createContext,
   useContext,
@@ -172,7 +172,7 @@ export function Screen({
   return (
     <SafeAreaView style={[styles.flex, { backgroundColor: colors.background }]}>
       {backgroundImage !== undefined && (
-        <Image
+        <BundledImage
           source={backgroundImage}
           contentFit="cover"
           style={[StyleSheet.absoluteFill, scheme === 'dark' && styles.dimArtwork]}

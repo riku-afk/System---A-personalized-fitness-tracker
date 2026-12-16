@@ -7,7 +7,7 @@
 const context = require.context(
   '../../assets/system',
   true,
-  /^\.\/(((achievements|avatars|mascot|navigation)\/.+\.png)|([^/]+\.webp))$/,
+  /^\.\/(((achievements|avatars|mascot|navigation|pet)\/.+\.png)|((pet\/)?[^/]+\.webp))$/,
 );
 
 /** Metro asset ids, ready to hand to `<Image source>`. */

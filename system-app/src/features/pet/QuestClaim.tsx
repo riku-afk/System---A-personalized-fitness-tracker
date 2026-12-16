@@ -1,5 +1,6 @@
+import { BundledImage } from '@/components/BundledImage';
 import { useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button, Text } from '@/components/ui';
 import type { Quest } from '@/features/gamification/quests';
@@ -45,7 +46,11 @@ export function QuestClaim({ quest, kind }: { quest: Quest; kind: ClaimKind }) {
 
   return (
     <View style={styles.row}>
-      <Image source={petArt.currency.coin} style={styles.coin} accessibilityIgnoresInvertColors />
+      <BundledImage
+        source={petArt.currency.coin}
+        style={styles.coin}
+        accessibilityIgnoresInvertColors
+      />
       <Text
         variant="caption"
         color={state.status === 'claimed' ? 'success' : 'textSecondary'}

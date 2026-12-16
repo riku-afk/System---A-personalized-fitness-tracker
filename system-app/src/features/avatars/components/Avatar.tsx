@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { BundledImage } from '@/components/BundledImage';
 import { StyleSheet, View } from 'react-native';
 
 import { avatarById, type AvatarId } from '@/features/avatars/avatars';
@@ -29,7 +29,7 @@ export function Avatar({ id, size = 48, selected = false }: AvatarProps) {
         },
       ]}
     >
-      <Image
+      <BundledImage
         source={avatar.source}
         accessible={false}
         contentFit="contain"

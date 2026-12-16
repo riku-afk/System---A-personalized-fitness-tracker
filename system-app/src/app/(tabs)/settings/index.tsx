@@ -1,5 +1,6 @@
 import { MyAvatar } from '@/features/avatars/components/MyAvatar';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Platform, StyleSheet, Switch, View } from 'react-native';
 
 import { Button, Screen, ScreenHeader, SegmentedControl, Text } from '@/components/ui';
@@ -8,6 +9,8 @@ import { authErrorMessage } from '@/features/auth/errors';
 import type { ThemePreference } from '@/features/auth/types';
 import { GuestLeftoverNotice, GuestNotice } from '@/features/guest/components/GuestNotice';
 import { isGuestUid } from '@/features/guest/guestUser';
+import { updatePetMeta } from '@/features/pet/api';
+import { RenameSheet } from '@/features/pet/RenameSheet';
 import { SettingsGroup, SettingsLink } from '@/features/settings/components/SettingsGroup';
 import { TimeField } from '@/features/settings/components/TimeField';
 import { updateSettings } from '@/features/settings/api';
@@ -42,6 +45,8 @@ export default function SettingsScreen() {
   const guestLeftover = useGuestStore((s) => !guest && s.profile !== null);
   const canChangePassword = !guest && hasPasswordLogin(getCurrentUser());
   const remindersUnavailable = Platform.OS === 'web';
+  const pet = profile?.pet ?? null;
+  const [renaming, setRenaming] = useState(false);
 
   const save = async (patch: Parameters<typeof updateSettings>[1], failure: string) => {
     if (!uid) return;
@@ -75,6 +80,17 @@ export default function SettingsScreen() {
     await save({ notifications: next }, 'Could not save reminder setting');
   };
 
+  const renamePet = async (name: string) => {
+    if (!uid) return;
+    try {
+      await updatePetMeta(uid, { name });
+      setRenaming(false);
+      showSuccess('Renamed', `Say hi to ${name.trim()}.`);
+    } catch {
+      showError('Could not rename Pip', 'Check your connection and try again.');
+    }
+  };
+
   const onLogout = async () => {
     try {
       await signOutUser();
@@ -104,6 +120,9 @@ export default function SettingsScreen() {
           }
           onPress={() => router.push(SETTINGS_PROFILE_HREF)}
         />
+        {pet ? (
+          <SettingsLink title="Rename Pip" detail={pet.name} onPress={() => setRenaming(true)} />
+        ) : null}
         {canChangePassword ? (
           <SettingsLink
             title="Change password"
@@ -159,6 +178,15 @@ export default function SettingsScreen() {
       {guest ? null : (
         <Button title="Log out" variant="secondary" onPress={() => void onLogout()} />
       )}
+
+      {pet ? (
+        <RenameSheet
+          visible={renaming}
+          current={pet.name}
+          onSave={renamePet}
+          onClose={() => setRenaming(false)}
+        />
+      ) : null}
     </Screen>
   );
 }

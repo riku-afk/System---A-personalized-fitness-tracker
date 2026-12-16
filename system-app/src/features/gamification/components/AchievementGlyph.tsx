@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { BundledImage } from '@/components/BundledImage';
 import { StyleSheet, View } from 'react-native';
 
 import { radius, useTheme } from '@/theme';
@@ -47,7 +47,7 @@ export function AchievementGlyph({
       importantForAccessibility="no-hide-descendants"
       style={[styles.tile, { width: size, height: size, backgroundColor: colors.surfaceAlt }]}
     >
-      <Image
+      <BundledImage
         source={GLYPHS[glyphFor(id)]}
         contentFit="contain"
         cachePolicy="memory-disk"

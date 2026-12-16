@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { BundledImage } from '@/components/BundledImage';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -18,7 +18,7 @@ function Art({ art, name, stage }: { art: GuideArt; name: string; stage: PetStag
   }
   if (art === 'coin') {
     return (
-      <Image
+      <BundledImage
         source={petArt.currency.coin}
         accessibilityLabel={itemLabels.coin}
         style={styles.bigCoin}
@@ -31,7 +31,7 @@ function Art({ art, name, stage }: { art: GuideArt; name: string; stage: PetStag
       <View style={styles.row}>
         {MOODS.map((mood) => (
           <View key={mood} style={styles.cell}>
-            <Image
+            <BundledImage
               source={petArt[stage][mood]}
               accessibilityLabel={`${name}, ${mood}`}
               style={styles.small}
@@ -50,7 +50,7 @@ function Art({ art, name, stage }: { art: GuideArt; name: string; stage: PetStag
       <View style={[styles.row, styles.tight]}>
         {ITEMS.map((item) => (
           <View key={item.id} style={styles.cell}>
-            <Image
+            <BundledImage
               source={petArt.items[item.id]}
               accessibilityLabel={itemLabels[item.id]}
               style={styles.tiny}
@@ -68,7 +68,7 @@ function Art({ art, name, stage }: { art: GuideArt; name: string; stage: PetStag
     <View style={styles.row}>
       {STAGES.map((each) => (
         <View key={each} style={styles.cell}>
-          <Image
+          <BundledImage
             source={petArt[each].neutral}
             accessibilityLabel={`${name} as a ${each}`}
             style={styles.small}

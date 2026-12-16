@@ -333,6 +333,7 @@ function PlacedPhoto({
   return (
     <Image
       source={{ uri: photo.uri }}
+      cachePolicy="memory"
       contentFit="fill"
       style={{
         position: 'absolute',

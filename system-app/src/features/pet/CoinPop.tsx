@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { BundledImage } from '@/components/BundledImage';
 import { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, {
@@ -56,7 +56,7 @@ export function CoinPop({ id, text }: { id: number; text: string }) {
     >
       {alwaysAnimate ? <ReducedMotionConfig mode={ReduceMotion.Never} /> : null}
       <Animated.View style={coinStyle}>
-        <Image source={petArt.currency.coin} style={styles.coin} contentFit="contain" />
+        <BundledImage source={petArt.currency.coin} style={styles.coin} contentFit="contain" />
       </Animated.View>
       <Text variant="heading">{text}</Text>
     </Animated.View>

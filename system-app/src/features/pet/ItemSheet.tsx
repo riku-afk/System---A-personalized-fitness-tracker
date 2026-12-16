@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { BundledImage } from '@/components/BundledImage';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, ModalSheet, Text } from '@/components/ui';
@@ -34,7 +34,7 @@ export function ItemSheet({
   return (
     <ModalSheet visible title={item.label} onClose={onClose}>
       <View style={styles.top}>
-        <Image
+        <BundledImage
           source={petArt.items[item.id]}
           accessibilityLabel={item.label}
           style={styles.image}
@@ -45,7 +45,7 @@ export function ItemSheet({
             {KIND_LABEL[item.kind]}
           </Text>
           <View style={styles.price}>
-            <Image source={petArt.currency.coin} style={styles.coin} contentFit="contain" />
+            <BundledImage source={petArt.currency.coin} style={styles.coin} contentFit="contain" />
             <Text variant="heading">{item.price} coins</Text>
           </View>
         </View>

@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { BundledImage } from '@/components/BundledImage';
 import type { Tabs } from 'expo-router';
 import { useEffect, useState, type ComponentProps } from 'react';
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -104,7 +104,7 @@ export function FloatingTabBar({
               onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
               style={[styles.tab, focused && { backgroundColor: `${colors.primary}29` }]}
             >
-              <Image
+              <BundledImage
                 source={icon}
                 tintColor={tint}
                 contentFit="contain"

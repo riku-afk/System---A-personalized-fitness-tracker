@@ -1,8 +1,16 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { PetSprite } from './PetSprite';
 
 describe('PetSprite', () => {
+  it('closes its eyes while held and opens them on release', async () => {
+    await render(<PetSprite name="Pip" stage="teen" mood="neutral" interactive />);
+    const pip = screen.getByRole('button', { name: 'Pip, teen, feeling neutral' });
+    await fireEvent(pip, 'longPress');
+    expect(screen.getByTestId('pet-expression')).toBeTruthy();
+    await fireEvent(pip, 'pressOut');
+    expect(screen.queryByTestId('pet-expression')).toBeNull();
+  });
   it('describes Pip for a screen reader', async () => {
     await render(<PetSprite name="Mochi" stage="child" mood="hungry" />);
     expect(screen.getByLabelText('Mochi, child, feeling hungry')).toBeTruthy();

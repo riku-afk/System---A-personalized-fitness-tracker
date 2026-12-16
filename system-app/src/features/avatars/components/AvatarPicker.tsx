@@ -1,8 +1,10 @@
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import { AVATARS, type AvatarId } from '@/features/avatars/avatars';
 import { Avatar } from '@/features/avatars/components/Avatar';
+import { preloadAssets } from '@/lib/preloadAssets';
 import { spacing } from '@/theme';
 
 export interface AvatarPickerProps {
@@ -13,6 +15,11 @@ export interface AvatarPickerProps {
 
 /** Choose a profile picture from the ones that ship with the app. */
 export function AvatarPicker({ value, onChange, label = 'Profile picture' }: AvatarPickerProps) {
+  // Decode the avatars as soon as the picker is on screen, without waiting for the launch pass.
+  useEffect(() => {
+    void preloadAssets(AVATARS.map((avatar) => avatar.source));
+  }, []);
+
   return (
     <View style={styles.wrap}>
       <Text variant="label" accessibilityRole="header">

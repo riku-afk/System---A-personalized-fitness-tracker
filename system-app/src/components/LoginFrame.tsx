@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { BundledImage } from '@/components/BundledImage';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -21,7 +21,7 @@ export function LoginFrame({ children }: { children: ReactNode }) {
         ]}
       >
         <View pointerEvents="none" style={[styles.ring, { borderColor: colors.surfaceAlt }]} />
-        <Image
+        <BundledImage
           source={require('../../assets/system/mascot/login-flex.png')}
           contentFit="contain"
           accessible={false}

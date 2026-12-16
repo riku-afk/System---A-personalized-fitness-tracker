@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { BundledImage } from '@/components/BundledImage';
 import { StyleSheet, type StyleProp, type ImageStyle } from 'react-native';
 
 const POSES = {
@@ -42,7 +42,7 @@ export interface PipProps {
 export function Pip({ pose, height, style, decorative = true }: PipProps) {
   const { source, ratio, label } = POSES[pose];
   return (
-    <Image
+    <BundledImage
       source={source}
       contentFit="contain"
       cachePolicy="memory-disk"

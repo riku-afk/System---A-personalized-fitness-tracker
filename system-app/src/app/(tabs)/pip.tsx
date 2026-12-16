@@ -1,9 +1,18 @@
-import { Image } from 'expo-image';
+import { BundledImage } from '@/components/BundledImage';
 import { useIsFocused } from 'expo-router';
 import { useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
-import { Button, Card, IconButton, Screen, Text, useScreenScroll } from '@/components/ui';
+import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
+
+import { Button, Card, IconButton, Screen, Text } from '@/components/ui';
 import { ProgressBar } from '@/features/gamification/components/ProgressBar';
 import { isPetError, updatePetMeta, giveItem } from '@/features/pet/api';
 import { CareGuide } from '@/features/pet/CareGuide';
@@ -18,22 +27,22 @@ import {
   STAGE_FROM_LEVEL,
   type PetMood,
 } from '@/features/pet/pet';
+import { PipHabitatBackground } from '@/features/pet/PipHabitat';
 import { PetSprite, type PetAction } from '@/features/pet/PetSprite';
 import { useSystemReduceMotion } from '@/features/pet/useReduceMotion';
-import { RenameSheet } from '@/features/pet/RenameSheet';
 import { usePet } from '@/features/pet/usePet';
 import { useGoBack } from '@/lib/useGoBack';
-import { showError, showSuccess } from '@/lib/toast';
+import { showError } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
 import { usePetMotionStore } from '@/store/petMotion';
-import { spacing, useTheme } from '@/theme';
+import { featurePanel, radius, spacing, useTheme } from '@/theme';
 import { petArt } from '../../../assets/system/pet';
 
-const MOOD_LINE: Record<PetMood, string> = {
-  happy: 'is feeling great',
-  neutral: 'is doing fine',
-  hungry: 'is hungry',
-  sad: 'is feeling down',
+const MOOD_LABEL: Record<PetMood, string> = {
+  happy: 'Happy',
+  neutral: 'Neutral',
+  hungry: 'Hungry',
+  sad: 'Sad',
 };
 
 function Need({ label, value }: { label: string; value: number }) {
@@ -41,16 +50,16 @@ function Need({ label, value }: { label: string; value: number }) {
   return (
     <View style={styles.need}>
       <View style={styles.needTop}>
-        <Text variant="label">{label}</Text>
-        <Text variant="label" color="textSecondary">
-          {value}/100{note ? ` · ${note}` : ''}
+        <Text variant="caption">{label}</Text>
+        <Text variant="caption" color={note === 'Low' ? 'danger' : 'textSecondary'}>
+          {value}%{note ? ` · ${note}` : ''}
         </Text>
       </View>
       <ProgressBar
         value={value}
         goal={100}
         accessibilityLabel={`${label} ${value} out of 100`}
-        tone={value >= 60 ? 'success' : 'primary'}
+        tone={label === 'Happiness' ? 'primary' : 'success'}
       />
     </View>
   );
@@ -65,7 +74,8 @@ export default function PipScreen() {
 }
 
 function PipContent() {
-  const { scrollTo } = useScreenScroll();
+  const { height, width, fontScale } = useWindowDimensions();
+  const spriteSize = Math.min(224, Math.max(100, Math.round(height * 0.24)), width * 0.62);
   const { colors } = useTheme();
   const goBack = useGoBack('/');
   const focused = useIsFocused();
@@ -78,7 +88,6 @@ function PipContent() {
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideAt, setGuideAt] = useState(0);
   const [guideDismissed, setGuideDismissed] = useState(false);
-  const [renaming, setRenaming] = useState(false);
   const [selected, setSelected] = useState<ItemId | null>(null);
   const [busy, setBusy] = useState(false);
   const [action, setAction] = useState<PetAction | null>(null);
@@ -126,8 +135,6 @@ function PipContent() {
       setAction({ id: counter.current, item: chosen.id });
       setPop({ id: counter.current, text: `-${chosen.price}` });
       setSelected(null);
-      // Back to the top, so Pip is in view for the show.
-      scrollTo(0);
       AccessibilityInfo.announceForAccessibility(`${pet.name} enjoyed the ${chosen.label}`);
     } catch (error) {
       if (isPetError(error) && error.code === 'blocked') {
@@ -137,16 +144,6 @@ function PipContent() {
       }
     } finally {
       setBusy(false);
-    }
-  };
-
-  const rename = async (name: string) => {
-    try {
-      await updatePetMeta(uid, { name });
-      setRenaming(false);
-      showSuccess('Renamed', `Say hi to ${name.trim()}.`);
-    } catch {
-      showError('Could not rename Pip', 'Check your connection and try again.');
     }
   };
 
@@ -170,7 +167,7 @@ function PipContent() {
             { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
           ]}
         >
-          <Image source={petArt.currency.coin} style={styles.coin} contentFit="contain" />
+          <BundledImage source={petArt.currency.coin} style={styles.coin} contentFit="contain" />
           <Text variant="label">{coins}</Text>
         </Pressable>
         <IconButton
@@ -182,31 +179,119 @@ function PipContent() {
         />
       </View>
 
-      <Card style={styles.stage}>
-        <PetSprite
-          name={pet.name}
-          stage={stage}
-          mood={mood}
-          size={240}
-          action={action}
-          growKey={growKey}
-          paused={!focused || guideOpen}
-        />
-        <CoinPop id={pop.id} text={pop.text} />
-        <Text accessibilityLiveRegion="polite">
-          {pet.name} {MOOD_LINE[mood]}.
-        </Text>
-        <Text variant="caption" color="textSecondary">
-          {stage[0].toUpperCase() + stage.slice(1)}
-          {upcoming
-            ? ` · grows up at level ${STAGE_FROM_LEVEL[upcoming]} (you are level ${level})`
-            : ' · fully grown'}
-        </Text>
+      <Card style={[styles.panel, styles.scene]}>
+        <PipHabitatBackground now={now} />
+        <View style={[styles.meters, { backgroundColor: colors.surface }]}>
+          <Need label="Fullness" value={fullness} />
+          <Need label="Happiness" value={happiness} />
+        </View>
+        <View style={styles.stage}>
+          <View style={[styles.badge, { backgroundColor: colors.surface }]}>
+            <Text
+              variant="label"
+              accessibilityLiveRegion="polite"
+              accessibilityLabel={`${pet.name} feels ${mood}`}
+            >
+              {MOOD_LABEL[mood]}
+            </Text>
+          </View>
+          <Svg
+            pointerEvents="none"
+            accessible={false}
+            width={spriteSize * (stage === 'adult' ? 0.46 : 0.32)}
+            height={spriteSize * 0.08}
+            viewBox="0 0 100 20"
+            preserveAspectRatio="none"
+            style={{ position: 'absolute', bottom: spriteSize * 0.02 }}
+          >
+            <Defs>
+              <RadialGradient id="groundShade" cx="50%" cy="50%" rx="50%" ry="50%">
+                <Stop offset="0" stopColor={featurePanel.text} stopOpacity={0.54} />
+                <Stop offset="1" stopColor={featurePanel.text} stopOpacity={0} />
+              </RadialGradient>
+            </Defs>
+            <Ellipse cx="50" cy="10" rx="50" ry="10" fill="url(#groundShade)" />
+          </Svg>
+          <PetSprite
+            name={pet.name}
+            stage={stage}
+            mood={mood}
+            size={spriteSize}
+            action={action}
+            growKey={growKey}
+            interactive
+            paused={!focused || guideOpen || showGuide || selected !== null}
+          />
+          <CoinPop id={pop.id} text={pop.text} />
+        </View>
       </Card>
+      <Text variant="caption" color="textSecondary" style={styles.center}>
+        {stage[0].toUpperCase() + stage.slice(1)}
+        {upcoming
+          ? ` · grows up at level ${STAGE_FROM_LEVEL[upcoming]} (you are level ${level})`
+          : ' · fully grown'}
+      </Text>
 
-      <Card>
-        <Need label="Fullness" value={fullness} />
-        <Need label="Happiness" value={happiness} />
+      <Card style={styles.panel}>
+        <Text variant="heading" accessibilityRole="header">
+          Shop
+        </Text>
+        <ScrollView
+          horizontal
+          directionalLockEnabled
+          showsHorizontalScrollIndicator
+          contentContainerStyle={styles.shelf}
+        >
+          {ITEMS.map((each) => {
+            const block = canUseItem(each, pet, coins, now);
+            return (
+              <Card
+                key={each.id}
+                style={[
+                  styles.tile,
+                  { width: 136 * Math.max(1, fontScale), backgroundColor: colors.surfaceAlt },
+                ]}
+              >
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${each.label}. ${effectText(each)}. ${each.price} coins. Details`}
+                  onPress={() => setSelected(each.id)}
+                  style={styles.tileMain}
+                >
+                  <BundledImage
+                    source={petArt.items[each.id]}
+                    style={styles.itemImage}
+                    contentFit="contain"
+                  />
+                  <Text variant="label" style={styles.center}>
+                    {each.label}
+                  </Text>
+                  <Text variant="caption" color="textSecondary" style={styles.center}>
+                    {each.price} coins
+                  </Text>
+                  <Text
+                    variant="caption"
+                    color={block.ok ? 'textSecondary' : 'danger'}
+                    style={styles.center}
+                  >
+                    {block.ok
+                      ? effectText(each)
+                          .replace('Fills ', '+')
+                          .replace(" of Pip's hunger", ' fullness')
+                          .replace('Adds ', '+')
+                      : block.reason}
+                  </Text>
+                </Pressable>
+                <Button
+                  title="Give"
+                  disabled={!block.ok || busy}
+                  onPress={() => void give(each)}
+                  accessibilityLabel={`Give ${each.label} to ${pet.name} for ${each.price} coins`}
+                />
+              </Card>
+            );
+          })}
+        </ScrollView>
       </Card>
 
       {systemReduce ? (
@@ -231,58 +316,6 @@ function PipContent() {
         </Card>
       ) : null}
 
-      <Text variant="heading" accessibilityRole="header">
-        Shop
-      </Text>
-      <View style={styles.grid}>
-        {ITEMS.map((each) => {
-          const block = canUseItem(each, pet, coins, now);
-          return (
-            <Card key={each.id} style={styles.tile}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${each.label}. ${effectText(each)}. ${each.price} coins. Details`}
-                onPress={() => setSelected(each.id)}
-                style={styles.tileMain}
-              >
-                <Image
-                  source={petArt.items[each.id]}
-                  style={styles.itemImage}
-                  contentFit="contain"
-                />
-                <Text variant="label" numberOfLines={1} style={styles.center}>
-                  {each.label}
-                </Text>
-                <Text variant="caption" color="textSecondary" style={styles.center}>
-                  {each.price} coins
-                </Text>
-                <Text
-                  variant="caption"
-                  color={block.ok ? 'textSecondary' : 'danger'}
-                  style={styles.center}
-                  numberOfLines={2}
-                >
-                  {block.ok
-                    ? effectText(each)
-                        .replace('Fills ', '+')
-                        .replace(" of Pip's hunger", ' fullness')
-                        .replace('Adds ', '+')
-                    : block.reason}
-                </Text>
-              </Pressable>
-              <Button
-                title="Give"
-                disabled={!block.ok || busy}
-                onPress={() => void give(each)}
-                accessibilityLabel={`Give ${each.label} to ${pet.name} for ${each.price} coins`}
-              />
-            </Card>
-          );
-        })}
-      </View>
-
-      <Button title={`Rename ${pet.name}`} variant="ghost" onPress={() => setRenaming(true)} />
-
       <CareGuide
         visible={guideOpen || showGuide}
         name={pet.name}
@@ -297,12 +330,6 @@ function PipContent() {
         busy={busy}
         onUse={() => item && void give(item)}
         onClose={() => setSelected(null)}
-      />
-      <RenameSheet
-        visible={renaming}
-        current={pet.name}
-        onSave={rename}
-        onClose={() => setRenaming(false)}
       />
     </>
   );
@@ -321,12 +348,32 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   coin: { width: 20, height: 20 },
-  stage: { alignItems: 'center' },
-  need: { gap: spacing.xs },
-  needTop: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  tile: { flexBasis: '30%', flexGrow: 1, gap: spacing.sm, padding: spacing.sm },
+  panel: { padding: spacing.md },
+  stage: { alignItems: 'center', gap: spacing.xs },
+  scene: { overflow: 'hidden' },
+  badge: {
+    alignSelf: 'flex-start',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  meters: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+    borderRadius: radius.md,
+    padding: spacing.sm,
+  },
+  need: { flexGrow: 1, flexBasis: 110, gap: spacing.xs },
+  needTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    columnGap: spacing.xs,
+  },
+  shelf: { gap: spacing.sm, paddingBottom: spacing.xs },
+  tile: { justifyContent: 'space-between', gap: spacing.sm, padding: spacing.sm },
   tileMain: { alignItems: 'center', gap: 2 },
   center: { textAlign: 'center' },
-  itemImage: { width: 56, height: 56 },
+  itemImage: { width: 38, height: 38 },
 });

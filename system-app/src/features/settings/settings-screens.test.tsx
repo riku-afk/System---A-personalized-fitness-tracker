@@ -16,6 +16,8 @@ import {
 } from '@/features/auth/api';
 import type { UserProfile } from '@/features/auth/types';
 import { GUEST_UID } from '@/features/guest/guestUser';
+import { updatePetMeta } from '@/features/pet/api';
+import { newPet } from '@/features/pet/pet';
 import { emptyWeekPlan } from '@/features/plan/anatomy';
 import { deleteAccountData, updateProfile, updateSettings } from '@/features/settings/api';
 import { requestReminderPermission, syncReminders } from '@/features/settings/notifications';
@@ -52,6 +54,7 @@ jest.mock('@/features/auth/api', () => ({
   reauthenticateWithPassword: jest.fn(),
   signOutUser: jest.fn(),
 }));
+jest.mock('@/features/pet/api', () => ({ updatePetMeta: jest.fn() }));
 jest.mock('@/features/settings/api', () => ({
   deleteAccountData: jest.fn(),
   updateProfile: jest.fn(),
@@ -74,6 +77,7 @@ const mockUpdateProfile = jest.mocked(updateProfile);
 const mockUpdateSettings = jest.mocked(updateSettings);
 const mockPermission = jest.mocked(requestReminderPermission);
 const mockSync = jest.mocked(syncReminders);
+const mockPetMeta = jest.mocked(updatePetMeta);
 
 const setPlatform = (os: string) => {
   Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
@@ -116,6 +120,7 @@ beforeEach(() => {
   mockSync.mockResolvedValue(undefined);
   mockSignOut.mockResolvedValue(undefined);
   mockPermission.mockResolvedValue('granted');
+  mockPetMeta.mockResolvedValue(undefined);
 });
 
 describe('SettingsScreen', () => {
@@ -131,6 +136,58 @@ describe('SettingsScreen', () => {
     expect(mockPush).toHaveBeenCalledWith('/privacy');
     await fireEvent.press(screen.getByRole('button', { name: 'Terms of Service' }));
     expect(mockPush).toHaveBeenCalledWith(TERMS_HREF);
+  });
+
+  describe('rename Pip', () => {
+    const withPet = () =>
+      useAuthStore.setState({
+        profile: { ...profile(), pet: newPet('Mochi', Date.now()) },
+      });
+
+    it('is listed under Edit profile once Pip has hatched', async () => {
+      withPet();
+      await render(<SettingsScreen />);
+      const names = screen
+        .getAllByRole('button')
+        .map((b) => b.props.accessibilityLabel ?? '')
+        .filter((l: string) => /^(Edit profile|Rename Pip|Change password)/.test(l));
+      expect(names[0]).toMatch(/^Edit profile/);
+      expect(names[1]).toMatch(/^Rename Pip/);
+      expect(names[2]).toMatch(/^Change password/);
+    });
+
+    it('is hidden when there is no Pip yet', async () => {
+      await render(<SettingsScreen />);
+      expect(screen.queryByRole('button', { name: /^Rename Pip/ })).toBeNull();
+    });
+
+    it('saves the new name and says so', async () => {
+      withPet();
+      await render(<SettingsScreen />);
+
+      await fireEvent.press(screen.getByRole('button', { name: /^Rename Pip/ }));
+      await fireEvent.changeText(await screen.findByLabelText('Name'), 'Biscuit');
+      await fireEvent.press(screen.getByRole('button', { name: 'Save name' }));
+      await waitFor(() => expect(mockPetMeta).toHaveBeenCalledWith('u1', { name: 'Biscuit' }));
+      expect(showSuccess).toHaveBeenCalledWith('Renamed', 'Say hi to Biscuit.');
+    });
+
+    it('reports a failure and keeps the sheet open', async () => {
+      withPet();
+      mockPetMeta.mockRejectedValue(new Error('offline'));
+      await render(<SettingsScreen />);
+
+      await fireEvent.press(screen.getByRole('button', { name: /^Rename Pip/ }));
+      await fireEvent.changeText(await screen.findByLabelText('Name'), 'Biscuit');
+      await fireEvent.press(screen.getByRole('button', { name: 'Save name' }));
+      await waitFor(() =>
+        expect(showError).toHaveBeenCalledWith(
+          'Could not rename Pip',
+          'Check your connection and try again.',
+        ),
+      );
+      expect(screen.getByLabelText('Name')).toBeOnTheScreen();
+    });
   });
 
   it('hides Change password for Google accounts', async () => {

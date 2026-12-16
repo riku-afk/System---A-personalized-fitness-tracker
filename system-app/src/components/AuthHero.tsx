@@ -1,4 +1,4 @@
-import { Image } from 'expo-image';
+import { BundledImage } from '@/components/BundledImage';
 import { StyleSheet, View } from 'react-native';
 
 import { Pip } from '@/components/Pip';
@@ -16,7 +16,7 @@ export function AuthHero({ compact = false }: { compact?: boolean }) {
       </View>
     );
   return (
-    <Image
+    <BundledImage
       source={require('../../assets/system/pip-first-light.webp')}
       style={styles.banner}
       contentFit="contain"
