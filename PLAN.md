@@ -173,6 +173,89 @@ Each milestone ends with a working app, passing lint/tests, and **one commit pus
 - EAS build for Android (internal testing) and iOS (TestFlight)
 - **Commit:** `chore: polish, accessibility and release configuration`
 
+### M9: Share your workout (priority 1)
+A shareable "workout card" after every workout, in the spirit of the share cards fitness apps make: a photo (or a plain background) with the workout's numbers on top, ready to post. It needs its own look that fits System (Pip, the lime accent, the existing type). Copy no art, layout, name or logo from any other app.
+
+**What the user sees**
+- The "Workout complete" screen (and any entry in History) gets a **Share** button. It opens `workouts/share?id=...`.
+- The share screen shows a live preview of the card and these controls:
+  - **Background:** take a photo, pick one from the gallery, or use a plain System background (dark, light or lime).
+  - **Layout:** three templates: *Summary* (big stats), *Minimal* (one headline number and the title), *Muscles* (the trained muscles on the body diagram). Each has a "sticker only" mode that exports a transparent PNG with no photo, for placing on top of the user's own picture.
+  - **Shape:** 9:16 (stories), 4:5 (feed) and 1:1.
+  - **What to show:** toggles for duration, volume, sets, XP and level, streak, and username. All on by default except username.
+- Buttons: **Share** (the system share sheet, so it works with Instagram, Messenger, WhatsApp, Facebook and the rest), **Save to photos**.
+
+**What goes on the card** (all from the saved `Session` and the profile, nothing new to store)
+- Title and date, duration, total volume, sets, exercises, XP earned, level, streak days, the muscles trained, the username (optional) and a small "System" mark with Pip.
+- A new personal record would be a nice extra, but records are not tracked yet. Out of scope for M9.
+
+**Build**
+1. Packages (use `npx expo install`, new native code, so the next dev build is a rebuild): `react-native-view-shot` (render the card to PNG), `expo-sharing` (share sheet), `expo-media-library` (save to photos), `expo-image-picker` (camera and gallery). `react-native-svg` is already in.
+2. `src/features/share/`:
+   - `cardData.ts`: pure function `buildCardData(session, profile, options)` -> the numbers and formatted strings. Unit tested.
+   - `templates/` (`SummaryCard`, `MinimalCard`, `MusclesCard`): fixed-size views drawn at the export size (for example 1080 x 1920) and scaled down for the preview, so the preview and the exported file match. Colors from theme tokens, but the card has its own fixed palette per background so it looks the same in light and dark mode.
+   - `useCardExport.ts`: captures the card with `view-shot`, then shares or saves it. Handles permission denied, cancelled share and capture failure with a toast.
+   - `backgroundPhoto.ts`: camera or gallery pick, with just-in-time permission requests and a clear message when denied.
+3. `src/app/(tabs)/workouts/share.tsx` (route) and a Share button in `history/[id].tsx`.
+4. Photo background: darken it with a gradient scrim behind the text so the numbers stay readable on any picture.
+
+**Decisions and limits**
+- Everything runs on the device. The photo and the card are never uploaded to Firestore or anywhere else, so there is no new privacy surface. The exported PNG is a new image, so the photo's location data is not carried over.
+- Works offline and for guests. A workout that is still waiting to sync can be shared (XP shows as "pending" until it syncs).
+- Sharing straight into Instagram Stories needs a Facebook app ID and an extra native step. Not in M9: the system share sheet covers it. Revisit if wanted.
+- Web: the share screen shows the preview and offers **Download PNG** (view-shot works on web); camera capture falls back to a file picker.
+- Accessibility: the preview has a text summary label, buttons have labels, and the controls work with a screen reader.
+
+**Tests:** `buildCardData` (formatting, hidden fields, zero-XP and waiting-to-sync cases), the export hook with mocked `view-shot`/`expo-sharing`/`expo-media-library` (success, denied permission, cancel, failure), screen tests for the controls (template, shape, toggles, background choice), and a light and dark pass in Chrome.
+**Commit:** `feat(share): shareable workout cards with a photo background`
+
+### M10: Pip pet, coins and anti-cheat (priority 2; waits for the art)
+Extra gamification on top of M7. The user is having the art generated, so **do not start until the assets arrive**. Code can use placeholder slots (named image keys) so only the files change later. Shipping the anti-cheat in the same milestone is deliberate: coins make cheating worth more.
+
+**Your own Pip**
+- Each user has one Pip with a custom **name** (same length and character rules as usernames, profanity and uniqueness not needed because it is not public).
+- Pip has a growth stage (egg or baby, then child, teen, adult, driven by lifetime workouts or level) and two needs: **hunger** and **happiness**. Both drop over real time and are worked out from timestamps when the app opens (`fedAt`, `playedAt`), with no background process. A neglected Pip looks sad and does not die or lose anything the user earned.
+- Feeding and caring cost **coins**. A fed, happy Pip gives a small bonus (for example +5% coins), never XP, so caring for Pip cannot be farmed into levels.
+- Data: `users/{uid}/pet/main` with `{ name, stage, hungerAt, happyAt, fedCount, createdAt }`, plus `coins` on `users/{uid}`. Guests keep the same data in `useGuestStore`, and `connect.ts` carries it over like the rest.
+
+**Coins**
+- Earned: level-ups (more coins at higher levels), each daily quest and each weekly quest.
+- Quests become claimable: today they only show progress (`gamification/quests.ts`). Add a claim record `users/{uid}/claims/{period}` (`day:2026-12-16`, `week:2026-W51:<questId>`). A claim can be created once, which rules enforce by "create only, never update".
+- Spent: food and care items (a small catalogue in `features/pet/items.ts`; prices are tuned in one file).
+- Rules: `coins` may rise only together with a matching claim or level-up in the same batch, may not fall below zero, and may fall only together with a purchase record. Same approach as the `xpEarned` cap.
+
+**Anti-cheat (no Cloud Functions, so enforced by rules plus client checks)**
+- **One rewarded workout per day.** The first finished workout of a calendar day earns XP and coins. Later workouts that day are still **saved** (real training should never be lost, and history and volume stay right) but earn 0 XP and 0 coins, and the finish screen says so. Blocking a second workout outright would lose real data, so this is the recommended reading of "they can't work out again". Say if you want a hard block instead.
+- Day boundary: from the server time, not the phone clock. The profile write must carry `lastRewardDay`, and rules require it to equal the day of `request.time`, reject it if it is not later than the stored value, and require `endedAt` within a few minutes of `request.time`. Moving the phone clock back or forward then does nothing for signed-in users.
+- **Plausibility gates for XP and coins:**
+  - Each set records `doneAt`. Sets ticked less than a few seconds after the previous one do not earn XP. A workout shorter than a minimum (for example 5 minutes) earns no bonus XP.
+  - A per-day cap on sets that can earn XP (for example 40), enforced in the XP formula and in rules (the cap on `xpEarned` per workout already exists).
+  - Quest claims need the underlying workout data to be there (the claim checks `getAfter` on the session or the week's totals).
+- Imported guest workouts (`imported: true`) keep today's rules: XP is carried over once, no coins.
+- Guests: the phone clock is the only clock, so a guest can cheat their own local numbers. That is accepted: nothing is shared, and on **Connect** the account's own limits (one rewarded day, caps) apply to what gets uploaded.
+- Rules tests for each of these in `tests/rules/` (run with the emulator).
+
+**Screens:** a Pip tab or a card on Home (decide with the art), a shop/feed sheet, a name Pip step after onboarding, coin balance in the header, claim buttons on the quest cards. Light and dark mode, with accessible labels for Pip's mood.
+**Tests:** pure logic (hunger and happiness decay, stages, coin amounts, price checks, one-reward-per-day, `doneAt` gates), screen tests, and the rules tests.
+**Commit:** `feat(pet): custom Pip, coins, quest claims and anti-cheat`
+
+### M11: Live workout notification (priority 3)
+A notification for the workout in progress, so the user can work out without reopening the app: it shows the current exercise and set, has a **Complete set** action that moves on to the next exercise, and the rest timer shows as its own countdown notification.
+
+- **Research first (a short spike before any code).** `expo-notifications` can post notifications with action buttons, but it cannot keep an updating, ongoing notification alive while the app is in the background. Likely routes:
+  - **Android:** a foreground-service notification (ongoing, with actions and a native countdown, so no JS needs to tick). Needs a library or a small config plugin. Check which one is maintained for SDK 58 before choosing.
+  - **iOS:** notifications cannot be updated freely in the background. The real equivalent is a **Live Activity** (lock screen and Dynamic Island), which needs a native widget extension. Check what Expo currently offers.
+  - The spike ends with a written decision here and a go or no-go per platform. Fetch the current docs first (see `AGENTS.md`); do not rely on memory.
+- **Design once the route is chosen:**
+  - The live session already lives in `useSessionStore` (persisted), so actions taken from the notification just call the same functions the screen uses (`toggleSetDone`, `setCompleted`) and then refresh the notification.
+  - Completing an exercise from the notification loads the next to-do exercise (the same order as the screen) and restarts the rest, which already starts a fresh rest when an exercise is completed.
+  - The rest timer is a separate countdown notification that dismisses itself and buzzes when the rest ends.
+  - Everything goes away when the workout is finished or discarded.
+  - The notification must obey the same anti-cheat rules (M10): an action from the notification is the same as ticking the set in the app, with `doneAt` recorded.
+- New permission and a toggle in Settings (default on, with the permission asked when the first workout starts, not at launch). Android needs the notification and foreground-service permissions declared through `app.json`.
+- Needs a new dev build; Expo Go and web are unsupported (the feature is hidden there).
+**Commit:** `feat(sessions): live workout notification with set and rest actions`
+
 ---
 
 ## 5. Privacy and compliance
