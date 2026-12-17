@@ -2,8 +2,8 @@ import { addDays, eachDayOfInterval, format, isSameDay, startOfDay, startOfWeek 
 
 import type { WeekPlan } from '@/features/plan/anatomy';
 import type { Session } from '@/features/sessions/logic';
-import { DAY_KEYS, dayKeyFromDate, type DayKey } from '@/lib/dates';
-import { MUSCLE_IDS, type MuscleId } from '@/lib/muscles';
+import { DAY_KEYS, dayKeyFromDate } from '@/lib/dates';
+import { MUSCLES, MUSCLE_IDS, type MuscleId } from '@/lib/muscles';
 
 /**
  * Numbers for the Home dashboard, derived from saved sessions and the weekly
@@ -35,6 +35,22 @@ export function plannedWorkoutDays(plan: WeekPlan): number {
   }).length;
 }
 
+/** Where an exercise works the body. Core is kept apart so it counts toward neither half. */
+export type BodyRegion = 'upper' | 'lower' | 'core';
+
+/**
+ * The region of an exercise, from its first primary muscle: chest, shoulders,
+ * arms and back are upper body, legs are lower body.
+ */
+export function bodyRegion(primaryMuscles: readonly MuscleId[]): BodyRegion | null {
+  const first = primaryMuscles[0];
+  if (!first) return null;
+  const group = MUSCLES[first].group;
+  if (group === 'legs') return 'lower';
+  if (group === 'core') return 'core';
+  return 'upper';
+}
+
 export interface WeekStats {
   /** Sessions finished this week. */
   workouts: number;
@@ -45,12 +61,12 @@ export interface WeekStats {
   sets: number;
   /** Time spent training, in seconds. */
   seconds: number;
-  /** Volume per day, Monday to Sunday, for the chart. */
-  volumeByDay: Record<DayKey, number>;
+  /** Finished sets this week by body region. Starts again from zero every Monday. */
+  setsByRegion: Record<BodyRegion, number>;
 }
 
 export function weekStats(sessions: readonly Session[], plan: WeekPlan, now: Date): WeekStats {
-  const volumeByDay = Object.fromEntries(DAY_KEYS.map((key) => [key, 0])) as Record<DayKey, number>;
+  const setsByRegion: Record<BodyRegion, number> = { upper: 0, lower: 0, core: 0 };
   let volume = 0;
   let sets = 0;
   let seconds = 0;
@@ -60,7 +76,10 @@ export function weekStats(sessions: readonly Session[], plan: WeekPlan, now: Dat
     volume += session.totalVolume;
     sets += session.totalSets;
     seconds += Math.max(0, (session.endedAt - session.startedAt) / 1000);
-    volumeByDay[dayKeyFromDate(new Date(session.startedAt))] += session.totalVolume;
+    for (const exercise of session.exercises) {
+      const region = bodyRegion(exercise.primaryMuscles);
+      if (region) setsByRegion[region] += exercise.sets.filter((set) => set.done).length;
+    }
   }
 
   return {
@@ -69,7 +88,7 @@ export function weekStats(sessions: readonly Session[], plan: WeekPlan, now: Dat
     volume,
     sets,
     seconds,
-    volumeByDay,
+    setsByRegion,
   };
 }
 

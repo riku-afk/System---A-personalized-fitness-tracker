@@ -243,20 +243,51 @@ describe('Home: weekly stats', () => {
     await render(<HomeScreen />);
 
     expect(screen.getByLabelText('Workouts: 2 / 3')).toBeTruthy();
-    expect(screen.getByLabelText('Volume: 6,500 kg')).toBeTruthy();
     expect(screen.getByLabelText('Sets: 20')).toBeTruthy();
     expect(screen.getByLabelText('Time trained: 1 h 40 min')).toBeTruthy();
     expect(screen.getByLabelText('Streak: 2 days')).toBeTruthy();
   });
 
-  it('describes the volume chart for screen readers', async () => {
-    seed({ plan, sessions: [saved(at(14), { totalVolume: 4000 })] });
+  it('shows the sets done this week for the upper and lower body', async () => {
+    const legs: Session['exercises'] = [
+      {
+        exerciseId: 'sq',
+        name: 'Squat',
+        primaryMuscles: ['quads'],
+        secondaryMuscles: ['glutes'],
+        sets: [
+          { reps: 5, weight: 100, done: true },
+          { reps: 5, weight: 100, done: true },
+        ],
+      },
+    ];
+    seed({
+      plan,
+      sessions: [
+        saved(at(14)), // one chest set
+        saved(at(16), { exercises: legs }),
+        saved(at(10), { exercises: legs }), // last week: ignored
+      ],
+    });
     await render(<HomeScreen />);
 
-    const chart = screen.getByRole('image', { name: /Volume lifted per day this week/ });
-    expect(chart.props.accessibilityLabel).toContain('Monday 4,000 kg');
-    expect(chart.props.accessibilityLabel).toContain('Tuesday 0 kg');
+    expect(screen.getByText('Sets this week')).toBeTruthy();
+    expect(screen.getByText('Resets on Monday')).toBeTruthy();
+    const split = screen.getByRole('image', { name: /^Sets this week\./ });
+    expect(split.props.accessibilityLabel).toBe(
+      'Sets this week. Upper body: 1 set, lower body: 2 sets',
+    );
     expect(screen.queryByText('No workouts logged yet this week.')).toBeNull();
+  });
+
+  it('starts the split at zero before any workout', async () => {
+    seed({ plan });
+    await render(<HomeScreen />);
+
+    const split = screen.getByRole('image', { name: /^Sets this week\./ });
+    expect(split.props.accessibilityLabel).toBe(
+      'Sets this week. Upper body: 0 sets, lower body: 0 sets',
+    );
   });
 
   it('lists the muscles still to train, and shows both body views', async () => {

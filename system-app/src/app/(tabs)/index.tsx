@@ -13,11 +13,11 @@ import { levelProgress } from '@/features/gamification/levels';
 import { dailyQuest, weeklyQuests } from '@/features/gamification/quests';
 import { MuscleCoverageCard } from '@/features/home/components/MuscleCoverageCard';
 import { TodayCard, TodayPanel } from '@/features/home/components/TodayCard';
-import { WeeklyVolumeChart } from '@/features/home/components/WeeklyVolumeChart';
+import { UpperLowerSplit } from '@/features/home/components/UpperLowerSplit';
 import { deriveToday } from '@/features/home/today';
 import { hasAnyTraining } from '@/features/plan/anatomy';
 import { StatTile } from '@/features/sessions/components/StatTile';
-import { formatDuration, formatVolume } from '@/features/sessions/logic';
+import { formatDuration } from '@/features/sessions/logic';
 import {
   greeting,
   sessionToday,
@@ -118,20 +118,16 @@ export default function HomeScreen() {
         <Text variant="heading" accessibilityRole="header">
           This week
         </Text>
-        <DataCard style={styles.volumeCard}>
-          <View
-            style={styles.volumeValue}
-            accessible
-            accessibilityLabel={`Volume: ${formatVolume(stats.volume)}`}
-          >
+        <DataCard style={styles.splitCard}>
+          <View style={styles.splitHeader}>
             <Text variant="eyebrow" color="textSecondary">
-              Weekly volume
+              Sets this week
             </Text>
-            <Text variant="display">{formatVolume(stats.volume)}</Text>
+            <Text variant="caption" color="textSecondary">
+              Resets on Monday
+            </Text>
           </View>
-          <View style={styles.plot}>
-            <WeeklyVolumeChart volumeByDay={stats.volumeByDay} today={today} />
-          </View>
+          <UpperLowerSplit sets={stats.setsByRegion} />
         </DataCard>
         {stats.workouts === 0 && (
           <Text color="textSecondary">No workouts logged yet this week.</Text>
@@ -190,9 +186,8 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  volumeCard: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
-  volumeValue: { flexGrow: 1, flexBasis: 130 },
-  plot: { flexGrow: 1, flexBasis: 100 },
+  splitCard: { gap: spacing.md },
+  splitHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   duration: {
     flexDirection: 'row',
     alignItems: 'center',

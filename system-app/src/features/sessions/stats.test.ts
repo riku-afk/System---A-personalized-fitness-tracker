@@ -3,6 +3,7 @@ import type { PlanDay } from '@/lib/schemas';
 
 import type { Session } from './logic';
 import {
+  bodyRegion,
   compactNumber,
   greeting,
   plannedWorkoutDays,
@@ -95,6 +96,19 @@ describe('plannedWorkoutDays', () => {
   });
 });
 
+describe('bodyRegion', () => {
+  it('sorts an exercise by its first primary muscle', () => {
+    expect(bodyRegion(['chest'])).toBe('upper');
+    expect(bodyRegion(['front-delts', 'side-delts'])).toBe('upper');
+    expect(bodyRegion(['biceps'])).toBe('upper');
+    expect(bodyRegion(['lats', 'biceps'])).toBe('upper');
+    expect(bodyRegion(['quads', 'glutes'])).toBe('lower');
+    expect(bodyRegion(['calves'])).toBe('lower');
+    expect(bodyRegion(['abs'])).toBe('core');
+    expect(bodyRegion([])).toBeNull();
+  });
+});
+
 describe('weekStats', () => {
   const plan = planWith({ mon: training(), wed: training(), fri: training() });
 
@@ -119,20 +133,42 @@ describe('weekStats', () => {
     expect(stats.seconds).toBe(2 * 45 * 60);
   });
 
-  it('splits volume by the day each session started', () => {
-    const sessions = [
-      session(at(14), { totalVolume: 4000 }),
-      session(at(14, 20), { totalVolume: 500 }),
-      session(at(16), { totalVolume: 2500 }),
-    ];
-    expect(weekStats(sessions, plan, NOW).volumeByDay).toEqual({
-      mon: 4500,
-      tue: 0,
-      wed: 2500,
-      thu: 0,
-      fri: 0,
-      sat: 0,
-      sun: 0,
+  it('counts finished sets for the upper and lower body, and keeps core apart', () => {
+    const lifts = (
+      name: string,
+      primary: string[],
+      done: boolean[],
+    ): Session['exercises'][number] => ({
+      exerciseId: name,
+      name,
+      primaryMuscles: primary as never,
+      secondaryMuscles: [],
+      sets: done.map((d) => ({ reps: 8, weight: 50, done: d })),
+    });
+    const mixed = session(at(14), {
+      exercises: [
+        lifts('Bench', ['chest'], [true, true, true]),
+        lifts('Row', ['lats'], [true, true]),
+        lifts('Squat', ['quads'], [true, true, true, false]),
+        lifts('Plank', ['abs'], [true]),
+      ],
+    });
+    const lastWeek = session(at(10), { exercises: [lifts('Squat', ['quads'], [true, true])] });
+    expect(weekStats([mixed, lastWeek], plan, NOW).setsByRegion).toEqual({
+      upper: 5,
+      lower: 3,
+      core: 1,
+    });
+  });
+
+  it('starts every week from zero', () => {
+    const lastWeek = session(at(10));
+    expect(weekStats([lastWeek], plan, NOW).setsByRegion).toEqual({ upper: 0, lower: 0, core: 0 });
+    const nextWeek = new Date(2026, 11, 22, 9, 0);
+    expect(weekStats([session(at(16))], plan, nextWeek).setsByRegion).toEqual({
+      upper: 0,
+      lower: 0,
+      core: 0,
     });
   });
 
