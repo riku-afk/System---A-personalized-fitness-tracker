@@ -135,7 +135,6 @@ describe('Progress screen', () => {
     await render(<ProgressScreen />);
 
     expect(await screen.findByRole('header', { name: 'Level 2' })).toBeTruthy();
-    expect(screen.getByText('150 XP in total')).toBeTruthy();
     expect(screen.getByLabelText('Strength: 20')).toBeTruthy();
     expect(screen.getByLabelText(/^Endurance: /)).toBeTruthy();
     expect(screen.getByLabelText(/^Consistency: /)).toBeTruthy();

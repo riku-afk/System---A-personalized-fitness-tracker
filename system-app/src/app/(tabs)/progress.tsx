@@ -115,14 +115,6 @@ export default function ProgressScreen() {
               <Pip pose="celebrate" height={76} />
             </View>
           </DataCard>
-          <View style={styles.levelMeta}>
-            <Text variant="caption" color="textSecondary">
-              {progress.xpForNext - progress.xpIntoLevel} XP to Level {progress.level + 1}
-            </Text>
-            <Text variant="caption" color="textSecondary">
-              {xp} XP in total
-            </Text>
-          </View>
           <MetricStrip
             items={[
               { label: 'Strength', value: String(stats.str) },
@@ -226,12 +218,6 @@ function AchievementsTab({
 
 const styles = StyleSheet.create({
   ring: { width: 66, height: 66, alignItems: 'center', justifyContent: 'center' },
-  levelMeta: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
   hero: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md },
   heroText: { flexGrow: 1, flexBasis: 86, gap: spacing.xs },
 });
