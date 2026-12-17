@@ -37,3 +37,19 @@ describe('PetSprite', () => {
     expect(screen.getByLabelText('Pip, child, feeling sad')).toBeTruthy();
   });
 });
+
+it('describes an outfit across all three slots', async () => {
+  await render(
+    <PetSprite
+      name="Mochi"
+      stage="adult"
+      mood="happy"
+      equipped={{ face: 'shades', neck: 'chain', head: 'crown' }}
+    />,
+  );
+  expect(
+    screen.getByLabelText(
+      'Mochi, adult, feeling happy, wearing sunglasses, gold chain, small crown',
+    ),
+  ).toBeTruthy();
+});

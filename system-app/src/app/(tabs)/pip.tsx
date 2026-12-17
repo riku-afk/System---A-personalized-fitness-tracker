@@ -28,6 +28,7 @@ import {
   type PetMood,
 } from '@/features/pet/pet';
 import { PipHabitatBackground } from '@/features/pet/PipHabitat';
+import { Wardrobe } from '@/features/pet/Wardrobe';
 import { PetSprite, type PetAction } from '@/features/pet/PetSprite';
 import { useSystemReduceMotion } from '@/features/pet/useReduceMotion';
 import { usePet } from '@/features/pet/usePet';
@@ -85,6 +86,7 @@ function PipContent() {
   const alwaysAnimate = usePetMotionStore((s) => s.alwaysAnimate);
   const setAlwaysAnimate = usePetMotionStore((s) => s.setAlwaysAnimate);
 
+  const [wardrobe, setWardrobe] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideAt, setGuideAt] = useState(0);
   const [guideDismissed, setGuideDismissed] = useState(false);
@@ -219,8 +221,9 @@ function PipContent() {
             size={spriteSize}
             action={action}
             growKey={growKey}
+            equipped={pet.equipped}
             interactive
-            paused={!focused || guideOpen || showGuide || selected !== null}
+            paused={wardrobe || !focused || guideOpen || showGuide || selected !== null}
           />
           <CoinPop id={pop.id} text={pop.text} />
         </View>
@@ -236,6 +239,7 @@ function PipContent() {
         <Text variant="heading" accessibilityRole="header">
           Shop
         </Text>
+        <Button title="Wardrobe" variant="secondary" onPress={() => setWardrobe(true)} />
         <ScrollView
           horizontal
           directionalLockEnabled
@@ -316,6 +320,7 @@ function PipContent() {
         </Card>
       ) : null}
 
+      {wardrobe && <Wardrobe uid={uid} view={view} onClose={() => setWardrobe(false)} />}
       <CareGuide
         visible={guideOpen || showGuide}
         name={pet.name}

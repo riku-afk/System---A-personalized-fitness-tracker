@@ -151,13 +151,47 @@ service cloud.firestore {
         return {'ball': 25, 'brush': 15, 'towel': 15};
       }
 
+      // [price, minimum level]. Keep in step with features/pet/cosmetics.ts.
+      function accessories() {
+        return {'glasses':[40,1], 'shades':[75,3], 'goggles':[140,8],
+          'bandana':[45,1], 'scarf':[90,4], 'chain':[200,12],
+          'sweatband':[50,1], 'beanie':[110,5], 'crown':[250,15]};
+      }
+
+      function slotOk(id, allowed, owned) {
+        return id == null || (id in allowed && id in owned);
+      }
+
+      function wardrobeOk(p) {
+        let owned = p.get('owned', []);
+        let outfit = p.get('equipped', {});
+        return owned is list && owned.size() <= 9 && owned.toSet().size() == owned.size()
+          && owned.hasOnly(accessories().keys()) && outfit is map
+          && outfit.keys().hasOnly(['face','neck','head'])
+          && slotOk(outfit.get('face',null), ['glasses','shades','goggles'], owned)
+          && slotOk(outfit.get('neck',null), ['bandana','scarf','chain'], owned)
+          && slotOk(outfit.get('head',null), ['sweatband','beanie','crown'], owned);
+      }
+
+      function cosmeticBuyOk() {
+        let old = petBefore().get('owned', []);
+        let owned = petAfter().get('owned', []);
+        return owned is list && owned.size() == old.size() + 1
+          && owned == old.concat([owned[old.size()]])
+          && petAfter().diff(petBefore()).affectedKeys().hasOnly(['owned'])
+          && wardrobeOk(petAfter())
+          && coinsBefore() - coinsAfter() == accessories()[owned[old.size()]][0]
+          && resource.data.level >= accessories()[owned[old.size()]][1];
+      }
+
       function petShapeOk(p) {
         return p is map
           && p.keys().hasOnly([
             'name', 'fullness', 'fullnessAt', 'happiness', 'happinessAt', 'used', 'lastItem',
-            'guideSeen', 'hints'
+            'guideSeen', 'hints', 'owned', 'equipped'
           ])
           && p.keys().hasAll(['name', 'fullness', 'fullnessAt', 'happiness', 'happinessAt'])
+          && wardrobeOk(p)
           && p.name is string && p.name.size() >= 1 && p.name.size() <= 16
           && p.fullness is int && p.fullness >= 0 && p.fullness <= 100
           && p.happiness is int && p.happiness >= 0 && p.happiness <= 100
@@ -172,7 +206,7 @@ service cloud.firestore {
       function petMetaOk() {
         return petAfter() == petBefore()
           || (petBefore() != null && petAfter() != null && petShapeOk(petAfter())
-            && petAfter().diff(petBefore()).affectedKeys().hasOnly(['name', 'guideSeen', 'hints']));
+            && petAfter().diff(petBefore()).affectedKeys().hasOnly(['name', 'guideSeen', 'hints', 'equipped']));
       }
 
       // Using an item: the coins fall by exactly its price, and only the need it feeds rises,
@@ -193,6 +227,7 @@ service cloud.firestore {
 
       function welcomeGiftOk() {
         return petBefore() == null && petAfter() != null && petShapeOk(petAfter())
+          && petAfter().get('owned', []).size() == 0
           && coinsAfter() - coinsBefore() == 50;
       }
 
@@ -217,17 +252,17 @@ service cloud.firestore {
       }
 
       function petAndCoinsOk() {
-        return coinsAfter() is int && coinsAfter() >= 0
-          && (request.resource.data.get('lastClaimId', '') == resource.data.get('lastClaimId', '')
-            || coinsFromClaimOk())
-          && ((coinsAfter() == coinsBefore() && petMetaOk())
-            || coinsFromWorkoutOk()
-            || coinsFromClaimOk()
-            || (coinsAfter() < coinsBefore() && itemUseOk())
-            || welcomeGiftOk()
-            || (importWrite()
-              && coinsAfter() <= coinsBefore() + 1000
-              && (petAfter() == null || petShapeOk(petAfter()))));
+        let before = coinsBefore();
+        let after = coinsAfter();
+        let claimChanged = request.resource.data.get('lastClaimId', '') != resource.data.get('lastClaimId', '');
+        return after is int && after >= 0 && (
+          claimChanged ? coinsFromClaimOk() :
+          importWrite() ? (after <= before + 1000 && (petAfter() == null || petShapeOk(petAfter()))) :
+          after == before ? petMetaOk() :
+          after < before ? (petBefore() is map && petAfter() is map &&
+            (petAfter().get('owned', []) != petBefore().get('owned', []) ? cosmeticBuyOk() : itemUseOk())) :
+          petBefore() == null && petAfter() != null ? welcomeGiftOk() : coinsFromWorkoutOk()
+        );
       }
 
       // Shape checks for the counters a workout updates. The values themselves are
@@ -327,6 +362,11 @@ service cloud.firestore {
       // above names the claim in `lastClaimId` and checks the amount). A daily reward needs a
       // workout that earned XP on that very day, which is what `lastRewardDay` says.
       match /claims/{id} {
+        function credited() {
+          let path = /databases/$(database)/documents/users/$(uid);
+          return getAfter(path).data.get('lastClaimId', '') == id
+            && getAfter(path).data.coins == get(path).data.get('coins', 0) + request.resource.data.amount;
+        }
         allow read: if isOwner(uid);
 
         allow create: if isOwner(uid)
@@ -339,6 +379,7 @@ service cloud.firestore {
           && request.resource.data.amount is int
           && request.resource.data.amount >= 1
           && request.resource.data.amount <= 30
+          && credited()
           && request.resource.data.createdAt == request.time
           && (request.resource.data.kind == 'daily'
             ? (id == 'daily-' + string(request.resource.data.period)

@@ -237,7 +237,7 @@ Extra gamification on top of M7. The art is in `system-app/assets/system/pet/` (
 **Coins**
 - Earned: level-ups (more coins at higher levels), each daily quest and each weekly quest.
 - Quests become claimable: today they only show progress (`gamification/quests.ts`). Add a claim record `users/{uid}/claims/{period}` (`day:2026-12-16`, `week:2026-W51:<questId>`). A claim can be created once, which rules enforce by "create only, never update".
-- Spent: food and care items (a small catalogue in `features/pet/items.ts`; prices are tuned in one file).
+- Spent: permanent Wardrobe accessories (face, neck and head; level-gated, 40–250 coins, free to equip) plus food and care items (a small catalogue in `features/pet/items.ts`; prices are tuned in one file).
 - Rules: `coins` may rise only together with a matching claim or level-up in the same batch, may not fall below zero, and may fall only together with a purchase record. Same approach as the `xpEarned` cap.
 
 **Anti-cheat (no Cloud Functions, so enforced by rules plus client checks)**

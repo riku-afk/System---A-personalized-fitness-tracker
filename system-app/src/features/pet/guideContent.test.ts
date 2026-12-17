@@ -14,6 +14,7 @@ describe('guideCards', () => {
 
   it('explains what coins are for and the one reward a day', () => {
     const coins = guideCards('Pip')[2].body.join(' ');
+    expect(coins).toContain('Wardrobe');
     expect(coins).toMatch(/only for Pip/);
     expect(coins).toMatch(/first workout of each day/);
   });

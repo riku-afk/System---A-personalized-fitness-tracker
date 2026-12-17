@@ -11,12 +11,14 @@ import { useAuthStore } from '@/store/auth';
 import { useClaimsStore } from '@/store/claims';
 import { useRewardStore } from '@/store/reward';
 
-import { claimQuest, giveItem, hatchPet, updatePetMeta } from './api';
+import { buyCosmetic, claimQuest, giveItem, hatchPet, updatePetMeta } from './api';
 import { newPet } from './pet';
 
 jest.mock('@/lib/firebase', () => ({ auth: {}, db: {} }));
 jest.mock('./api', () => ({
   ...jest.requireActual('./api'),
+  buyCosmetic: jest.fn(),
+  setEquipped: jest.fn(),
   hatchPet: jest.fn(),
   giveItem: jest.fn(),
   updatePetMeta: jest.fn(),
@@ -114,6 +116,33 @@ describe('Pip screen', () => {
     }
   });
 
+  it('previews a level-locked item and buys an available accessory separately', async () => {
+    signIn();
+    await render(<PipScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Wardrobe' }));
+    await fireEvent.press(screen.getByText('Gym goggles'));
+    expect(screen.getByLabelText('Mochi, baby, feeling happy, wearing gym goggles')).toBeTruthy();
+    expect(screen.getByLabelText('Buy Gym goggles')).toBeDisabled();
+    await fireEvent.press(screen.getByText('Round glasses'));
+    await fireEvent.press(screen.getByLabelText('Buy Round glasses'));
+    // Nothing is paid until the purchase is confirmed.
+    expect(buyCosmetic).not.toHaveBeenCalled();
+    expect(screen.getByText('Buy Round glasses for 40 coins?')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Confirm buying Round glasses'));
+    expect(buyCosmetic).toHaveBeenCalledWith('u1', 'glasses');
+  });
+
+  it('does not buy an accessory when the purchase is cancelled', async () => {
+    signIn();
+    await render(<PipScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Wardrobe' }));
+    await fireEvent.press(screen.getByText('Round glasses'));
+    await fireEvent.press(screen.getByLabelText('Buy Round glasses'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(buyCosmetic).not.toHaveBeenCalled();
+    expect(screen.queryByText('Buy Round glasses for 40 coins?')).toBeNull();
+    expect(screen.getByLabelText('Buy Round glasses')).toBeTruthy();
+  });
   it('opens the care guide on the first visit and remembers it was seen', async () => {
     signIn({ pet: newPet('Mochi', Date.now()) });
     await render(<PipScreen />);

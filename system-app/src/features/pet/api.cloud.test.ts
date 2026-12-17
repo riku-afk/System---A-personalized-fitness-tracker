@@ -3,7 +3,7 @@ import { updateDoc, writeBatch } from 'firebase/firestore';
 import type { UserProfile } from '@/features/auth/types';
 import { useAuthStore } from '@/store/auth';
 
-import { claimQuest, giveItem, hatchPet, updatePetMeta } from './api';
+import { buyCosmetic, setEquipped, claimQuest, giveItem, hatchPet, updatePetMeta } from './api';
 import { dailyClaim } from './coins';
 import { newPet } from './pet';
 
@@ -85,7 +85,11 @@ describe('giveItem', () => {
     const [ref, data] = mockUpdate.mock.calls[0] as unknown as [Ref, Record<string, unknown>];
     expect(ref.path).toBe('users/u1');
     expect(data.coins).toBe(10);
-    expect(data.pet).toMatchObject({ fullness: 90, lastItem: 'oats', used: { oats: NOW } });
+    expect(data).toMatchObject({
+      'pet.fullness': 90,
+      'pet.lastItem': 'oats',
+      'pet.used.oats': NOW,
+    });
   });
 
   it('writes nothing when the item cannot be used', async () => {
@@ -141,4 +145,20 @@ describe('claimQuest', () => {
     );
     expect(batch.commit).toHaveBeenCalledTimes(1);
   });
+});
+
+it('pays once in a single profile write and equips with a free slot update', async () => {
+  const pet = newPet('Pip', NOW);
+  withProfile({ pet, coins: 70 });
+  await buyCosmetic('u1', 'glasses');
+  expect(mockUpdate).toHaveBeenCalledWith(
+    { path: 'users/u1' },
+    { coins: 30, 'pet.owned': ['glasses'] },
+  );
+  withProfile({ pet: { ...pet, owned: ['glasses'] }, coins: 30 });
+  await setEquipped('u1', 'face', 'glasses');
+  expect(mockUpdate).toHaveBeenLastCalledWith(
+    { path: 'users/u1' },
+    { 'pet.equipped.face': 'glasses' },
+  );
 });

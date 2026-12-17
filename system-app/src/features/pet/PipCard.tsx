@@ -2,6 +2,7 @@ import { BundledImage } from '@/components/BundledImage';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Card, Text } from '@/components/ui';
+import { outfitDescription } from './Accessories';
 import { PetSprite } from '@/features/pet/PetSprite';
 import { usePet } from '@/features/pet/usePet';
 import { radius, spacing, useTheme } from '@/theme';
@@ -26,13 +27,19 @@ export function PipCard({ onOpen }: { onOpen: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${pet.name}. ${MOOD_LINE[mood]}. ${coins} coins. Open Pip`}
+      accessibilityLabel={`${pet.name}. ${MOOD_LINE[mood]}. ${coins} coins. ${outfitDescription(pet.equipped) ? `Wearing ${outfitDescription(pet.equipped)}. ` : ''}Open Pip`}
       onPress={onOpen}
     >
       <Card style={styles.card}>
         <View style={[styles.portrait, { backgroundColor: colors.surfaceAlt }]}>
           <View style={styles.art}>
-            <PetSprite name={pet.name} stage={stage} mood={mood} size={PORTRAIT_SIZE[stage]} />
+            <PetSprite
+              equipped={pet.equipped}
+              name={pet.name}
+              stage={stage}
+              mood={mood}
+              size={PORTRAIT_SIZE[stage]}
+            />
           </View>
         </View>
         <View style={styles.text}>

@@ -1,3 +1,11 @@
+import {
+  COSMETICS,
+  EMPTY_OUTFIT,
+  isCosmeticId,
+  SLOTS,
+  type Outfit,
+  type CosmeticId,
+} from './cosmetics';
 import { isItemId, type ItemId, type PetItem } from '@/features/pet/items';
 
 /**
@@ -50,6 +58,8 @@ export interface Pet {
   guideSeen: boolean;
   /** Ids of the one-time hints that were already shown. */
   hints: string[];
+  owned: CosmeticId[];
+  equipped: Outfit;
 }
 
 const clamp = (value: number) => Math.min(100, Math.max(0, value));
@@ -65,6 +75,8 @@ export function newPet(name: string, now: number): Pet {
     lastItem: null,
     guideSeen: false,
     hints: [],
+    owned: [],
+    equipped: { ...EMPTY_OUTFIT },
   };
 }
 
@@ -171,6 +183,15 @@ export function petFromData(data: unknown): Pet | null {
       if (isItemId(key) && typeof value === 'number') used[key] = value;
     }
   }
+  const owned = Array.isArray(d.owned) ? [...new Set(d.owned.filter(isCosmeticId))] : [];
+  const equipped = { ...EMPTY_OUTFIT };
+  if (d.equipped && typeof d.equipped === 'object') {
+    for (const slot of SLOTS) {
+      const id = (d.equipped as Record<string, unknown>)[slot];
+      if (isCosmeticId(id) && COSMETICS[id].slot === slot && owned.includes(id))
+        equipped[slot] = id;
+    }
+  }
   const lastItem = isItemId(d.lastItem) ? d.lastItem : null;
   return {
     name: d.name.trim().slice(0, PET_NAME_MAX),
@@ -180,6 +201,8 @@ export function petFromData(data: unknown): Pet | null {
     happinessAt: num(d.happinessAt, 0),
     used,
     lastItem,
+    owned,
+    equipped,
     guideSeen: d.guideSeen === true,
     hints: Array.isArray(d.hints) ? d.hints.filter((h): h is string => typeof h === 'string') : [],
   };

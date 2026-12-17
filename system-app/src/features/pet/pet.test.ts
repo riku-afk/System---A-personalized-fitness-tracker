@@ -30,6 +30,8 @@ describe('newPet', () => {
       lastItem: null,
       guideSeen: false,
       hints: [],
+      owned: [],
+      equipped: { face: null, neck: null, head: null },
     });
   });
 });
@@ -235,9 +237,23 @@ describe('petFromData', () => {
       lastItem: null,
       guideSeen: false,
       hints: ['a'],
+      owned: [],
+      equipped: { face: null, neck: null, head: null },
     });
   });
 
+  it('drops unknown, duplicate, unowned and misplaced accessories', () => {
+    expect(
+      petFromData({
+        name: 'Mochi',
+        owned: ['scarf', 'fake', 'scarf', 'glasses'],
+        equipped: { neck: 'scarf', face: 'scarf', head: 'crown' },
+      }),
+    ).toMatchObject({
+      owned: ['scarf', 'glasses'],
+      equipped: { face: null, neck: 'scarf', head: null },
+    });
+  });
   it('keeps names to 16 characters', () => {
     expect(petFromData({ name: 'x'.repeat(30) })?.name).toHaveLength(16);
   });

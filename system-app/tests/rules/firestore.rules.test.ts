@@ -707,12 +707,14 @@ describe('rewards, coins and Pip', () => {
   const sessionRef = (db: Db, id: string) => doc(db, 'users', 'alice', 'sessions', id);
   const claimRef = (db: Db, id: string) => doc(db, 'users', 'alice', 'claims', id);
   const now = () => Date.now();
+  // A fixed moment for Pip's timestamps, so a write that should leave one alone really does.
+  const PET_T = now();
   const pet = (over: Record<string, unknown> = {}) => ({
     name: 'Pip',
     fullness: 60,
-    fullnessAt: now(),
+    fullnessAt: PET_T,
     happiness: 60,
-    happinessAt: now(),
+    happinessAt: PET_T,
     used: {},
     lastItem: null,
     guideSeen: false,
@@ -859,7 +861,7 @@ describe('rewards, coins and Pip', () => {
 
     it('takes the price and feeds Pip', async () => {
       await assertSucceeds(use('pear', { fullness: 80 }, 40));
-      await assertSucceeds(use('oats', { fullness: 100, fullnessAt: now() }, 30));
+      await assertSucceeds(use('oats', { fullness: 100, fullnessAt: now() }, 20));
     });
 
     it('takes the price and plays with Pip', async () => {
@@ -888,6 +890,41 @@ describe('rewards, coins and Pip', () => {
     it('rejects changing Pip for free', async () => {
       await assertFails(
         updateDoc(userRef(asUser(ALICE)), { pet: pet({ fullness: 100, happiness: 100 }) }),
+      );
+    });
+  });
+
+  describe('Wardrobe', () => {
+    const ref = () => userRef(asUser(ALICE));
+    beforeEach(async () => {
+      await seed((db) => updateDoc(userRef(db), { pet: pet(), coins: 500 }));
+    });
+    it('buys one item on a legacy pet, equips and removes it for free', async () => {
+      await assertSucceeds(updateDoc(ref(), { 'pet.owned': ['glasses'], coins: 460 }));
+      await assertSucceeds(updateDoc(ref(), { 'pet.equipped.face': 'glasses' }));
+      await assertFails(updateDoc(ref(), { 'pet.equipped.face': null, coins: 459 }));
+      await assertSucceeds(updateDoc(ref(), { 'pet.equipped.face': null }));
+      await assertFails(updateDoc(ref(), { 'pet.owned': ['glasses', 'glasses'], coins: 420 }));
+      await assertFails(updateDoc(ref(), { 'pet.equipped.neck': 'glasses' }));
+    });
+    it('checks the price, level, catalogue, ownership and purchase-only changes', async () => {
+      await assertFails(updateDoc(ref(), { 'pet.owned': ['glasses'], coins: 461 }));
+      await assertFails(updateDoc(ref(), { 'pet.owned': ['fake'], coins: 460 }));
+      await assertFails(updateDoc(ref(), { 'pet.owned': ['crown'], coins: 250 }));
+      await assertFails(updateDoc(ref(), { 'pet.equipped.face': 'glasses' }));
+      await assertFails(
+        updateDoc(ref(), { 'pet.owned': ['glasses'], 'pet.equipped.face': 'glasses', coins: 460 }),
+      );
+      await seed((db) => updateDoc(userRef(db), { level: 15, xp: 1400 }));
+      await assertSucceeds(updateDoc(ref(), { 'pet.owned': ['crown'], coins: 250 }));
+    });
+    it('carries a valid guest outfit over with the capped import', async () => {
+      await assertSucceeds(
+        updateDoc(ref(), {
+          pet: pet({ owned: ['chain'], equipped: { neck: 'chain' } }),
+          coins: 1500,
+          coinsImportedAt: serverTimestamp(),
+        }),
       );
     });
   });

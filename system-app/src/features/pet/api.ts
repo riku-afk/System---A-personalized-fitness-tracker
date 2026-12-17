@@ -17,6 +17,7 @@ import {
   subscribeToGuestClaims,
 } from '@/features/guest/localApi';
 import { WELCOME_COINS, type ClaimRef } from '@/features/pet/coins';
+import { COSMETICS, buyBlock, type CosmeticId, type Slot } from './cosmetics';
 import { getItem, type ItemId } from '@/features/pet/items';
 import { applyItem, canUseItem, newPet, validPetName, type Pet } from '@/features/pet/pet';
 import { db } from '@/lib/firebase';
@@ -82,8 +83,36 @@ export async function giveItem(
   const pet = applyItem(profile.pet, item, now);
   const coins = profile.coins - item.price;
   if (isGuestUid(uid)) patchGuestProfile({ pet, coins });
-  else await updateDoc(userRef(uid), { pet, coins });
+  else
+    await updateDoc(userRef(uid), {
+      coins,
+      'pet.lastItem': itemId,
+      [`pet.used.${itemId}`]: now,
+      ...(item.fullness ? { 'pet.fullness': pet.fullness, 'pet.fullnessAt': now } : {}),
+      ...(item.happiness ? { 'pet.happiness': pet.happiness, 'pet.happinessAt': now } : {}),
+    });
   return pet;
+}
+
+export async function buyCosmetic(uid: string, id: CosmeticId): Promise<void> {
+  const { pet, level, coins } = liveProfile();
+  if (!pet) throw new PetError('no-pet');
+  const reason = buyBlock(id, pet.owned, level, coins);
+  if (reason) throw new PetError('blocked', reason);
+  const owned = [...pet.owned, id];
+  const balance = coins - COSMETICS[id].price;
+  if (isGuestUid(uid)) return patchGuestProfile({ pet: { ...pet, owned }, coins: balance });
+  await updateDoc(userRef(uid), { 'pet.owned': owned, coins: balance });
+}
+
+export async function setEquipped(uid: string, slot: Slot, id: CosmeticId | null): Promise<void> {
+  const { pet } = liveProfile();
+  if (!pet) throw new PetError('no-pet');
+  if (id !== null && (!pet.owned.includes(id) || COSMETICS[id].slot !== slot))
+    throw new PetError('blocked', 'Choose an owned item for this slot.');
+  if (isGuestUid(uid))
+    return patchGuestProfile({ pet: { ...pet, equipped: { ...pet.equipped, [slot]: id } } });
+  await updateDoc(userRef(uid), { [`pet.equipped.${slot}`]: id });
 }
 
 export type PetMeta = Partial<Pick<Pet, 'name' | 'guideSeen' | 'hints'>>;

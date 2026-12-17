@@ -16,6 +16,8 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { getItem, type ItemId, type ItemKind } from '@/features/pet/items';
+import { Accessories, outfitDescription } from './Accessories';
+import { EMPTY_OUTFIT, type Outfit } from './cosmetics';
 import { PetFace, mouthHeight } from './PetFace';
 import { useReduceMotion } from '@/features/pet/useReduceMotion';
 import { usePetMotionStore } from '@/store/petMotion';
@@ -41,6 +43,7 @@ export interface PetSpriteProps {
   /** Stops the idle motion, e.g. while the screen is not in front. */
   paused?: boolean;
   interactive?: boolean;
+  equipped?: Outfit;
 }
 
 const MOTION_FOR_KIND: Record<ItemKind, number> = { food: 0, play: 1, care: 2 };
@@ -68,6 +71,7 @@ export function PetSprite({
   growKey = 0,
   paused = false,
   interactive = false,
+  equipped = EMPTY_OUTFIT,
 }: PetSpriteProps) {
   const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
@@ -373,12 +377,14 @@ export function PetSprite({
     };
   });
 
+  const wearing = outfitDescription(equipped);
+  const label = petArtLabel(name, stage, mood) + (wearing ? `, wearing ${wearing}` : '');
   const dim = { width: size, height: size };
   return (
     <View
       accessible={!interactive}
       accessibilityRole={interactive ? undefined : 'image'}
-      accessibilityLabel={interactive ? undefined : petArtLabel(name, stage, mood)}
+      accessibilityLabel={interactive ? undefined : label}
       style={dim}
     >
       {/* Reanimated skips animations on its own while the phone asks for less motion. */}
@@ -401,6 +407,7 @@ export function PetSprite({
               contentFit="contain"
               accessibilityIgnoresInvertColors
             />
+            <Accessories {...layers.before} size={size} outfit={equipped} />
           </Animated.View>
         ) : null}
         <Animated.View style={[StyleSheet.absoluteFill, nowStyle]}>
@@ -422,6 +429,7 @@ export function PetSprite({
             }
             chewing={feedingFace === 'bite'}
           />
+          <Accessories {...now} size={size} outfit={equipped} />
         </Animated.View>
       </Animated.View>
       {actionItem ? (
@@ -445,7 +453,7 @@ export function PetSprite({
         <Pressable
           style={StyleSheet.absoluteFill}
           accessibilityRole="button"
-          accessibilityLabel={petArtLabel(name, stage, mood)}
+          accessibilityLabel={label}
           accessibilityHint="Tap to say hello, or touch and hold to pet."
           disabled={paused || !appActive || itemPlaying}
           onPressIn={(event) => {

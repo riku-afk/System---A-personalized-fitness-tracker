@@ -48,7 +48,7 @@ export function guideCards(name: string): GuideCard[] {
       title: 'Coins',
       art: 'coin',
       body: [
-        'Coins are only for Pip. You spend them in the shop and they never turn into XP.',
+        'Coins are only for Pip. You spend them on food, care and Wardrobe accessories and they never turn into XP.',
         'You earn them when you level up (more at higher levels) and by collecting quest rewards: tap Claim on a finished daily or weekly quest.',
         'Only the first workout of each day earns XP and coins. More workouts are saved, but they do not pay.',
       ],
@@ -58,6 +58,7 @@ export function guideCards(name: string): GuideCard[] {
       title: 'The shop',
       art: 'items',
       body: [
+        'Try accessories in the Wardrobe. Buy each one once, then equip or remove it for free. Some unlock as you level up.',
         'Food fills the fullness bar. Toys and grooming raise happiness.',
         `Pip will not eat when it is nearly full (${FULL_FROM} or more) or play when it is already happy, so you never waste coins.`,
         'Toys and grooming need a short wait before you can use the same one again. Tap an item to see exactly what it does.',

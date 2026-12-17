@@ -8,6 +8,8 @@ import { useAuthStore } from '@/store/auth';
 import { useGuestStore } from '@/store/guest';
 
 import {
+  buyCosmetic,
+  setEquipped,
   claimQuest,
   giveItem,
   hatchPet,
@@ -194,5 +196,27 @@ describe('a workout and the daily limit (guest)', () => {
     const nextDay = await finish(new Date(2026, 11, 17, 8, 0).getTime());
     expect(nextDay.reward.rewarded).toBe(true);
     expect(useGuestStore.getState().profile!.totals.workouts).toBe(2);
+  });
+});
+
+it('buys, wears and removes accessories as a guest', async () => {
+  await hatch();
+  await expect(buyCosmetic(GUEST_UID, 'crown')).rejects.toThrow('level 15');
+  await buyCosmetic(GUEST_UID, 'glasses');
+  syncAuth();
+  expect(useGuestStore.getState().profile).toMatchObject({
+    coins: 10,
+    pet: { owned: ['glasses'], equipped: { face: null } },
+  });
+  await expect(buyCosmetic(GUEST_UID, 'glasses')).rejects.toThrow('Already owned');
+  await expect(buyCosmetic(GUEST_UID, 'bandana')).rejects.toThrow('35 more coins');
+  await expect(setEquipped(GUEST_UID, 'neck', 'glasses')).rejects.toThrow();
+  await setEquipped(GUEST_UID, 'face', 'glasses');
+  syncAuth();
+  expect(useGuestStore.getState().profile?.pet?.equipped.face).toBe('glasses');
+  await setEquipped(GUEST_UID, 'face', null);
+  expect(useGuestStore.getState().profile).toMatchObject({
+    coins: 10,
+    pet: { equipped: { face: null } },
   });
 });

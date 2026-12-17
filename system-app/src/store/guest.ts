@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { petFromData } from '@/features/pet/pet';
 import type { UserProfile } from '@/features/auth/types';
 import { emptyWeekPlan, type WeekPlan } from '@/features/plan/anatomy';
 import type { Session } from '@/features/sessions/logic';
@@ -120,7 +121,7 @@ export const useGuestStore = create<GuestState>()(
                 ...saved.profile,
                 coins: saved.profile.coins ?? 0,
                 lastRewardDay: saved.profile.lastRewardDay ?? 0,
-                pet: saved.profile.pet ?? null,
+                pet: petFromData(saved.profile.pet),
               }
             : null,
         };
