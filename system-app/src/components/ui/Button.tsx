@@ -1,5 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, type PressableProps } from 'react-native';
 
+import { Glyph, type GlyphName } from '@/components/ui/Glyph';
 import { Text } from '@/components/ui/Text';
 import { featurePanel, minTouchTarget, radius, spacing, useTheme } from '@/theme';
 
@@ -10,12 +11,15 @@ export interface ButtonProps extends Omit<PressableProps, 'children'> {
   title: string;
   variant?: ButtonVariant;
   loading?: boolean;
+  /** A small icon before the title. */
+  icon?: GlyphName;
 }
 
 export function Button({
   title,
   variant = 'primary',
   loading = false,
+  icon,
   disabled,
   style,
   accessibilityLabel,
@@ -50,9 +54,12 @@ export function Button({
       {loading ? (
         <ActivityIndicator color={palette.fg} />
       ) : (
-        <Text variant="label" style={[styles.title, { color: palette.fg }]}>
-          {title}
-        </Text>
+        <>
+          {icon ? <Glyph name={icon} size={16} color={palette.fg} /> : null}
+          <Text variant="label" style={[styles.title, { color: palette.fg }]}>
+            {title}
+          </Text>
+        </>
       )}
     </Pressable>
   );
@@ -64,6 +71,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
     borderWidth: 1,
+    flexDirection: 'row',
+    gap: spacing.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },

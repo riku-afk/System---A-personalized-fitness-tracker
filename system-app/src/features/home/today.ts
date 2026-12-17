@@ -42,3 +42,8 @@ export function deriveToday({
   if (day.exercises.length === 0) return { kind: 'unplanned' };
   return { kind: 'training', day };
 }
+
+/** A rough length for a workout: about three minutes a set, including rest. */
+export function estimatedMinutes(sets: number): number {
+  return Math.max(5, Math.round(sets * 3));
+}

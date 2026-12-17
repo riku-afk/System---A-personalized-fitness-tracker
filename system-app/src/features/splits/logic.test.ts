@@ -10,6 +10,7 @@ import {
   formatSummary,
   nextVote,
   planIsEmpty,
+  planMatchesSplit,
   shouldHide,
   sortSplits,
   summarizeSplit,
@@ -185,5 +186,55 @@ describe('sortSplits', () => {
     const input = [a, split({ id: 'p', createdAt: null })];
     expect(sortSplits(input, 'new').map((s) => s.id)).toEqual(['p', 'a']);
     expect(input.map((s) => s.id)).toEqual(['a', 'p']);
+  });
+});
+
+describe('planMatchesSplit', () => {
+  const days: SplitDays = { mon: push, wed: push, fri: rest };
+  const applied = () => weekFromSplitDays(days) as ReturnType<typeof emptyWeekPlan>;
+
+  it('is true right after the split was applied', () => {
+    expect(planMatchesSplit(applied(), days)).toBe(true);
+  });
+
+  it('stays true when sets, reps and weights are tuned', () => {
+    const plan = applied();
+    plan.mon = {
+      ...plan.mon!,
+      exercises: plan.mon!.exercises.map((e) => ({ ...e, sets: 5, reps: 5, targetWeight: 80 })),
+    };
+    expect(planMatchesSplit(plan, days)).toBe(true);
+  });
+
+  it('is false when an exercise, a title or a day changes', () => {
+    const swapped = applied();
+    swapped.mon = {
+      ...swapped.mon!,
+      exercises: [{ ...swapped.mon!.exercises[0], name: 'Dips' }, swapped.mon!.exercises[1]],
+    };
+    expect(planMatchesSplit(swapped, days)).toBe(false);
+
+    const renamed = applied();
+    renamed.wed = { ...renamed.wed!, title: 'Chest' };
+    expect(planMatchesSplit(renamed, days)).toBe(false);
+
+    const extraDay = applied();
+    extraDay.thu = push;
+    expect(planMatchesSplit(extraDay, days)).toBe(false);
+
+    const fewer = applied();
+    fewer.mon = { ...fewer.mon!, exercises: fewer.mon!.exercises.slice(0, 1) };
+    expect(planMatchesSplit(fewer, days)).toBe(false);
+  });
+
+  it('treats an unplanned day and a rest day as the same', () => {
+    const plan = applied();
+    plan.fri = null;
+    expect(planMatchesSplit(plan, days)).toBe(true);
+  });
+
+  it('is never true for an empty plan', () => {
+    expect(planMatchesSplit(emptyWeekPlan(), {})).toBe(false);
+    expect(planMatchesSplit(emptyWeekPlan(), days)).toBe(false);
   });
 });

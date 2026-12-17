@@ -9,10 +9,16 @@ import {
   createFreeformSession,
   createSession,
   formatClock,
+  firstOpenExercise,
   formatDuration,
+  formatPreviousSet,
   formatSet,
   formatVolume,
+  isExerciseDone,
   liveTotals,
+  nextExerciseKey,
+  nextUpLabel,
+  previousSets,
   removeSet,
   restRemainingSeconds,
   sessionTotals,
@@ -347,5 +353,67 @@ describe('formatting', () => {
     expect(formatVolume(0)).toBe('0 kg');
     expect(formatSet({ weight: 60, reps: 8 })).toBe('60 kg × 8');
     expect(formatSet({ weight: 0, reps: 15 })).toBe('15 reps');
+  });
+});
+
+describe('accordion helpers', () => {
+  it('knows when an exercise is done: skipped, completed, or every set ticked', () => {
+    let s = start();
+    const [benchKey, curlKey] = [keyOf(s, 0), keyOf(s, 1)];
+    expect(s.exercises.map(isExerciseDone)).toEqual([false, false]);
+
+    s = setSkipped(s, benchKey, true);
+    expect(isExerciseDone(s.exercises[0])).toBe(true);
+
+    s = toggleSetDone(s, curlKey, 0, NOW);
+    expect(isExerciseDone(s.exercises[1])).toBe(false);
+    s = toggleSetDone(s, curlKey, 1, NOW);
+    expect(isExerciseDone(s.exercises[1])).toBe(true);
+    expect(firstOpenExercise(s.exercises)).toBe(-1);
+  });
+
+  it('moves on to the next unfinished exercise, wrapping to an earlier one', () => {
+    let s = start();
+    expect(nextExerciseKey(s.exercises, keyOf(s, 0))).toBe(keyOf(s, 1));
+    s = setSkipped(s, keyOf(s, 1), true);
+    // Nothing unfinished after the curl, so the bench press is the one left.
+    expect(nextExerciseKey(s.exercises, keyOf(s, 1))).toBe(keyOf(s, 0));
+    s = setSkipped(s, keyOf(s, 0), true);
+    expect(nextExerciseKey(s.exercises, keyOf(s, 0))).toBeNull();
+  });
+
+  it('says what comes next while resting', () => {
+    let s = start();
+    const key = keyOf(s, 0);
+    expect(nextUpLabel(s.exercises, key)).toBe('Next: set 1');
+    s = toggleSetDone(s, key, 0, NOW);
+    expect(nextUpLabel(s.exercises, key)).toBe('Next: set 2');
+    s = toggleSetDone(toggleSetDone(s, key, 1, NOW), key, 2, NOW);
+    expect(nextUpLabel(s.exercises, key)).toBe('Next exercise');
+    s = setSkipped(s, keyOf(s, 1), true);
+    expect(nextUpLabel(s.exercises, null)).toBe('All sets done');
+  });
+
+  it('finds the sets done the last time an exercise was saved', () => {
+    const saved = (id: string, sets: { reps: number; weight: number; done: boolean }[]) => ({
+      exercises: [{ exerciseId: id, name: id, primaryMuscles: [], secondaryMuscles: [], sets }],
+    });
+    const history = [
+      saved('bench', [{ reps: 5, weight: 60, done: false }]),
+      saved('bench', [
+        { reps: 8, weight: 55, done: true },
+        { reps: 6, weight: 55, done: false },
+      ]),
+      saved('bench', [{ reps: 10, weight: 40, done: true }]),
+    ];
+    // The newest workout had no done set, so the one before it is used.
+    expect(previousSets(history, 'bench')).toEqual([{ reps: 8, weight: 55, done: true }]);
+    expect(previousSets(history, 'squat')).toBeNull();
+    expect(previousSets([], 'bench')).toBeNull();
+  });
+
+  it('formats a previous set, with BW for bodyweight work', () => {
+    expect(formatPreviousSet({ reps: 8, weight: 52.5 })).toBe('52.5 × 8');
+    expect(formatPreviousSet({ reps: 12, weight: 0 })).toBe('BW × 12');
   });
 });

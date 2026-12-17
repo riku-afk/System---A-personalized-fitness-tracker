@@ -223,3 +223,14 @@ export function sectionExercises(exercises: readonly LibraryExercise[]): Exercis
     data: exercises.filter((ex) => exerciseCategory(ex) === id),
   })).filter((section) => section.data.length > 0);
 }
+
+/**
+ * True for an exercise that is lifted with added weight (barbell, dumbbell, machine, cable), so a
+ * set with 0 kg is a mistake. Bodyweight exercises and custom ones are not known to need a
+ * weight: plans keep only an exercise's name, so a custom exercise is never flagged.
+ */
+export function needsWeight(exerciseName: string): boolean {
+  const name = exerciseName.trim().toLowerCase();
+  const entry = EXERCISE_LIBRARY.find((x) => x.name.toLowerCase() === name);
+  return entry !== undefined && entry.equipment !== 'bodyweight';
+}

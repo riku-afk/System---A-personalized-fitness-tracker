@@ -14,6 +14,7 @@ function fakeScreen(metrics = { offset: 0, viewport: 800, content: 3000 }) {
     getOffset: () => metrics.offset,
     measure: () => undefined,
     scrollTo: () => undefined,
+    setScrollLocked: () => undefined,
     getMetrics: () => ({ ...metrics }),
     onScroll: (l) => {
       scrollListeners.add(l);

@@ -12,6 +12,7 @@ import { useClaimsStore } from '@/store/claims';
 import { useRewardStore } from '@/store/reward';
 
 import { buyCosmetic, claimQuest, giveItem, hatchPet, updatePetMeta } from './api';
+import { ITEMS } from './items';
 import { newPet } from './pet';
 
 jest.mock('@/lib/firebase', () => ({ auth: {}, db: {} }));
@@ -31,6 +32,17 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ back: jest.fn(), replace: jest.fn(), push: jest.fn() }),
 }));
 
+// Gesture Handler needs its native root view, so tests stand in for it and keep each tile's
+// pan config to check when dragging is allowed.
+const mockPans: { enabled?: boolean }[] = [];
+jest.mock('react-native-gesture-handler', () => ({
+  GestureDetector: ({ children }: { children: unknown }) => children,
+  usePanGesture: (config: { enabled?: boolean }) => {
+    mockPans.push(config);
+    return {};
+  },
+}));
+
 const mockHatch = jest.mocked(hatchPet);
 const mockGive = jest.mocked(giveItem);
 const mockMeta = jest.mocked(updatePetMeta);
@@ -48,7 +60,7 @@ const profile = (over: Partial<UserProfile> = {}): UserProfile => ({
   streak: { current: 0, best: 0, lastWorkoutDate: null },
   totals: { workouts: 0, sets: 0, volume: 0, seconds: 0 },
   achievements: {},
-  settings: { theme: 'system', notifications: false, reminderTime: '18:00' },
+  settings: { theme: 'system', notifications: false, reminderTime: '18:00', restSeconds: 90 },
   coins: 50,
   lastRewardDay: 0,
   pet: { ...newPet('Mochi', Date.now()), guideSeen: true, hints: ['spend', 'hungry', 'sad'] },
@@ -103,7 +115,13 @@ describe('Pip screen', () => {
     expect(screen.getByLabelText('Fullness 80 out of 100')).toBeTruthy();
     expect(screen.getByLabelText('Happiness 80 out of 100')).toBeTruthy();
     expect(screen.getByLabelText('50 coins. What are coins for?')).toBeTruthy();
-    expect(screen.getByText('Baby · grows up at level 5 (you are level 1)')).toBeTruthy();
+    // In the header and again at the start of the growth line.
+    expect(screen.getAllByText('Baby')).toHaveLength(2);
+    expect(screen.getByText(/ · grows up at level 5$/)).toBeTruthy();
+    expect(screen.getByText('Lv 1')).toBeTruthy();
+    expect(screen.getByText('Food')).toBeTruthy();
+    expect(screen.getByText('Play & care')).toBeTruthy();
+    expect(screen.getByText('Press, hold and drag an item onto Mochi.')).toBeTruthy();
     for (const label of [
       'Pear',
       'Blueberries',
@@ -187,9 +205,12 @@ describe('Pip screen', () => {
     mockGive.mockResolvedValue(newPet('Mochi', Date.now()));
     await render(<PipScreen />);
 
-    await fireEvent.press(
-      await screen.findByRole('button', { name: 'Give Oat bowl to Mochi for 20 coins' }),
-    );
+    // The same action a screen reader offers as the alternative to dragging.
+    const tile = await screen.findByRole('button', { name: /^Oat bowl\./ });
+    expect(tile.props.accessibilityActions).toEqual([
+      { name: 'give', label: 'Give Oat bowl to Mochi for 20 coins' },
+    ]);
+    await fireEvent(tile, 'accessibilityAction', { nativeEvent: { actionName: 'give' } });
     await waitFor(() => expect(mockGive).toHaveBeenCalledWith('u1', 'oats'));
   });
 
@@ -202,8 +223,10 @@ describe('Pip screen', () => {
 
     expect(await screen.findAllByText(/Pip is full/)).toHaveLength(3);
     expect(screen.getAllByText(/Need 2 more coins/)).toHaveLength(2);
-    const give = screen.getByRole('button', { name: 'Give Pear to Mochi for 10 coins' });
-    expect(give.props.accessibilityState.disabled).toBe(true);
+    // Nothing can be given, so nothing can be dragged either.
+    const tile = screen.getByRole('button', { name: /^Pear\./ });
+    expect(tile.props.accessibilityActions).toEqual([]);
+    expect(mockPans.slice(-ITEMS.length).every((pan) => pan.enabled === false)).toBe(true);
   });
 
   it('opens an item card with what it does', async () => {
@@ -212,10 +235,10 @@ describe('Pip screen', () => {
 
     await fireEvent.press(await screen.findByRole('button', { name: /^Oat bowl\./ }));
     expect(await screen.findByText(/A full meal/)).toBeTruthy();
-    expect(screen.getAllByText('20 coins')).toHaveLength(2);
+    expect(screen.getByText('20 coins')).toBeTruthy();
     expect(
-      screen.getAllByRole('button', { name: 'Give Oat bowl to Mochi for 20 coins' }),
-    ).toHaveLength(2);
+      screen.getByRole('button', { name: 'Give Oat bowl to Mochi for 20 coins' }),
+    ).toBeTruthy();
   });
 
   it('has no rename button here; renaming lives in Settings', async () => {
@@ -315,13 +338,14 @@ describe('reward popup', () => {
     useRewardStore.setState({ reward: reward({ coinsEarned: 14 }) });
     await render(<RewardModal />);
     expect(await screen.findByLabelText('14 coins earned for Pip')).toBeTruthy();
-    expect(screen.getByText('+14 coins for Pip')).toBeTruthy();
+    expect(screen.getByText('+14')).toBeTruthy();
+    expect(screen.getByText('Coins for Pip')).toBeTruthy();
   });
 
   it('has no coins line when none were earned', async () => {
     useRewardStore.setState({ reward: reward() });
     await render(<RewardModal />);
-    await screen.findByText('+80 XP');
-    expect(screen.queryByText(/coins for Pip/)).toBeNull();
+    await screen.findByLabelText('80 experience points earned');
+    expect(screen.queryByText('Coins for Pip')).toBeNull();
   });
 });

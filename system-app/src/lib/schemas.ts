@@ -312,11 +312,18 @@ export const themePreferenceSchema = z.enum(['system', 'light', 'dark']);
 /** `HH:mm`, 24-hour. The Firestore rules check the same pattern. */
 export const reminderTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:mm');
 
+/** Rest between sets, in seconds. The Firestore rules check the same range. */
+export const DEFAULT_REST_SECONDS = 90;
+export const REST_SECONDS_MIN = 15;
+export const REST_SECONDS_MAX = 600;
+export const restSecondsSchema = z.number().int().min(REST_SECONDS_MIN).max(REST_SECONDS_MAX);
+
 export const settingsPatchSchema = z
   .object({
     theme: themePreferenceSchema,
     notifications: z.boolean(),
     reminderTime: reminderTimeSchema,
+    restSeconds: restSecondsSchema,
   })
   .partial();
 export type SettingsPatch = z.infer<typeof settingsPatchSchema>;

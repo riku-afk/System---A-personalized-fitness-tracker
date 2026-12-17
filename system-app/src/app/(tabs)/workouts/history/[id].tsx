@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Pip } from '@/components/Pip';
+import { InfiniteBox } from '@/components/ui/InfiniteBox';
 import {
   Button,
   Card,
@@ -17,20 +18,21 @@ import { authErrorMessage } from '@/features/auth/errors';
 import { formatMuscles } from '@/features/plan/exercises';
 import { deleteSession } from '@/features/sessions/api';
 import { useOutboxStore } from '@/features/sync/outbox';
-import { StatTile } from '@/features/sessions/components/StatTile';
 import {
-  formatDuration,
-  formatSessionDate,
-  formatSet,
-  formatVolume,
-  setVolume,
-} from '@/features/sessions/logic';
+  EXERCISE_SUMMARY_ROW_HEIGHT,
+  ExerciseSummaryRow,
+} from '@/features/sessions/components/ExerciseSummaryRow';
+import { StatTile } from '@/features/sessions/components/StatTile';
+import { formatDuration, formatSessionDate, formatVolume } from '@/features/sessions/logic';
 import { MUSCLE_IDS } from '@/lib/muscles';
 import { HISTORY_HREF, WORKOUTS_HREF, shareHref } from '@/lib/routes';
 import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
 import { useSessionsStore } from '@/store/sessions';
 import { featurePanel, spacing } from '@/theme';
+
+/** Exercises shown at first, and added each time the list is scrolled to its end. */
+const EXERCISES_PER_BATCH = 5;
 
 export default function SessionDetailScreen() {
   const { id, finished } = useLocalSearchParams<{ id: string; finished?: string }>();
@@ -146,21 +148,33 @@ export default function SessionDetailScreen() {
         </View>
       </Card>
 
-      {session.exercises.map((exercise, i) => (
-        <Card key={`${exercise.exerciseId}-${i}`}>
-          <Text variant="heading">{exercise.name}</Text>
-          {exercise.sets.map((set, index) => (
-            <View key={index} style={styles.setRow}>
-              <Text color={set.done ? 'text' : 'textSecondary'}>
-                Set {index + 1}: {formatSet(set)}
-              </Text>
-              <Text variant="caption" color="textSecondary">
-                {set.done ? (set.weight > 0 ? formatVolume(setVolume(set)) : 'Done') : 'Not done'}
-              </Text>
-            </View>
-          ))}
+      <View style={styles.section}>
+        <View style={styles.sectionHead}>
+          <Text variant="heading" accessibilityRole="header">
+            Exercises
+          </Text>
+          <Text variant="caption" color="textSecondary">
+            {`${session.exercises.length} done`}
+          </Text>
+        </View>
+        <Card style={styles.listCard}>
+          <InfiniteBox
+            variant="plain"
+            items={session.exercises}
+            // The same exercise can appear twice in one workout, so its place is part of the key.
+            keyExtractor={(exercise) =>
+              `${exercise.exerciseId}-${session.exercises.indexOf(exercise)}`
+            }
+            batchSize={EXERCISES_PER_BATCH}
+            maxHeight={EXERCISES_PER_BATCH * EXERCISE_SUMMARY_ROW_HEIGHT}
+            loadDistance={EXERCISE_SUMMARY_ROW_HEIGHT}
+            accessibilityLabel={`Exercises, ${session.exercises.length} in total`}
+            renderItem={(exercise, { last }) => (
+              <ExerciseSummaryRow exercise={exercise} last={last} />
+            )}
+          />
         </Card>
-      ))}
+      </View>
 
       <Button
         title={finished ? 'Share workout' : 'Share'}
@@ -196,5 +210,7 @@ const styles = StyleSheet.create({
   celebrateText: { flex: 1, gap: spacing.xs },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  setRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
+  section: { gap: spacing.md },
+  sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  listCard: { paddingVertical: 0, paddingHorizontal: spacing.lg, gap: 0, overflow: 'hidden' },
 });

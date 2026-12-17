@@ -1,6 +1,6 @@
 import type { UserProfile, ThemePreference } from '@/features/auth/types';
 import { petFromData } from '@/features/pet/pet';
-import { sexSchema } from '@/lib/schemas';
+import { DEFAULT_REST_SECONDS, restSecondsSchema, sexSchema } from '@/lib/schemas';
 
 interface TimestampLike {
   toDate: () => Date;
@@ -85,6 +85,9 @@ export function profileFromData(uid: string, data: unknown): UserProfile | null 
       theme,
       notifications: settings.notifications === true,
       reminderTime: typeof settings.reminderTime === 'string' ? settings.reminderTime : '18:00',
+      restSeconds: restSecondsSchema.safeParse(settings.restSeconds).success
+        ? (settings.restSeconds as number)
+        : DEFAULT_REST_SECONDS,
     },
   };
 }

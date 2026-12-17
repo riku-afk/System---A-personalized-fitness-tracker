@@ -41,6 +41,7 @@ describe('Pagination', () => {
         scrollTo,
         getMetrics: () => ({ offset: state.offset, viewport: 800, content: 3000 }),
         onScroll: () => () => undefined,
+        setScrollLocked: () => undefined,
         onContentChange: (listener) => {
           listeners.add(listener);
           return () => {

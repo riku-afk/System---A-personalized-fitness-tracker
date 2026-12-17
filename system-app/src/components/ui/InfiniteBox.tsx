@@ -17,6 +17,8 @@ export interface InfiniteBoxProps<T> {
   maxHeight?: number;
   /** Start the next batch this close (dp) to the end of the box. */
   loadDistance?: number;
+  /** `plain` drops the border and side padding, for a box that sits inside a card of its own. */
+  variant?: 'bordered' | 'plain';
 }
 
 /**
@@ -31,6 +33,7 @@ export function InfiniteBox<T>({
   batchSize = 8,
   maxHeight = 360,
   loadDistance = 120,
+  variant = 'bordered',
 }: InfiniteBoxProps<T>) {
   const { colors } = useTheme();
   const { ref, api, scrollProps } = useScrollKeeper();
@@ -39,7 +42,7 @@ export function InfiniteBox<T>({
       <ScrollView
         ref={ref}
         nestedScrollEnabled
-        style={[styles.box, { maxHeight, borderColor: colors.border }]}
+        style={[variant === 'bordered' && styles.box, { maxHeight, borderColor: colors.border }]}
         accessibilityLabel={accessibilityLabel}
         {...scrollProps}
       >

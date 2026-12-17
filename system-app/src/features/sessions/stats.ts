@@ -3,7 +3,7 @@ import { addDays, eachDayOfInterval, format, isSameDay, startOfDay, startOfWeek 
 import type { WeekPlan } from '@/features/plan/anatomy';
 import type { Session } from '@/features/sessions/logic';
 import { DAY_KEYS, dayKeyFromDate } from '@/lib/dates';
-import { MUSCLES, MUSCLE_IDS, type MuscleId } from '@/lib/muscles';
+import { MUSCLES, MUSCLE_GROUPS, MUSCLE_IDS, type MuscleGroup, type MuscleId } from '@/lib/muscles';
 
 /**
  * Numbers for the Home dashboard, derived from saved sessions and the weekly
@@ -90,6 +90,43 @@ export function weekStats(sessions: readonly Session[], plan: WeekPlan, now: Dat
     seconds,
     setsByRegion,
   };
+}
+
+/** Finished sets in each of the last `weeks` weeks, oldest first; the last entry is this week. */
+export function weeklySets(
+  sessions: readonly Session[],
+  now: Date,
+  weeks = 8,
+): { start: Date; sets: number }[] {
+  const thisMonday = weekRange(now).start;
+  const out = Array.from({ length: weeks }, (_, i) => ({
+    start: addDays(thisMonday, -7 * (weeks - 1 - i)),
+    sets: 0,
+  }));
+  for (const session of sessions) {
+    const slot = out.find(
+      (w) =>
+        session.startedAt >= w.start.getTime() && session.startedAt < addDays(w.start, 7).getTime(),
+    );
+    if (slot) slot.sets += session.totalSets;
+  }
+  return out;
+}
+
+/** Finished sets this week for each muscle group, by the group of an exercise's first primary muscle. */
+export function setsByGroup(sessions: readonly Session[], now: Date): Record<MuscleGroup, number> {
+  const counts = Object.fromEntries(MUSCLE_GROUPS.map((g) => [g.id, 0])) as Record<
+    MuscleGroup,
+    number
+  >;
+  for (const session of sessionsInWeek(sessions, now)) {
+    for (const exercise of session.exercises) {
+      const first = exercise.primaryMuscles[0];
+      if (!first) continue;
+      counts[MUSCLES[first].group] += exercise.sets.filter((set) => set.done).length;
+    }
+  }
+  return counts;
 }
 
 /**

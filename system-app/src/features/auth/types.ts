@@ -35,6 +35,8 @@ export interface UserProfile {
     notifications: boolean;
     /** `HH:mm` */
     reminderTime: string;
+    /** Rest between sets, in seconds, that ticking a set starts. */
+    restSeconds: number;
   };
 }
 

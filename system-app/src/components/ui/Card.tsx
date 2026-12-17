@@ -17,7 +17,7 @@ export function Card({ style, feature = false, ...rest }: CardProps) {
           ? {
               backgroundColor: featurePanel.background,
               borderColor: featurePanel.background,
-              borderRadius: radius.feature,
+              borderRadius: radius.card,
             }
           : { backgroundColor: colors.surface, borderColor: colors.border },
         style,
@@ -30,7 +30,7 @@ export function Card({ style, feature = false, ...rest }: CardProps) {
 const styles = StyleSheet.create({
   card: {
     padding: spacing.lg,
-    borderRadius: radius.lg,
+    borderRadius: radius.card,
     borderWidth: 1,
     gap: spacing.sm,
   },

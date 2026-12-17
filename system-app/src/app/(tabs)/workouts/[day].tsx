@@ -46,6 +46,11 @@ export default function EditDayScreen() {
           showSuccess('Plan saved', `${long} is up to date.`);
           goBack();
         }}
+        onPersist={async (value) => {
+          if (!uid) return;
+          await savePlanDay(uid, day, value);
+          showSuccess('Saved', `${long} is up to date.`);
+        }}
         onDelete={async () => {
           if (!uid) return;
           await deletePlanDay(uid, day);

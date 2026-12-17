@@ -19,7 +19,15 @@ import {
 } from '@/features/plan/exerciseLibrary';
 import { formatMuscles } from '@/features/plan/exercises';
 import { MUSCLE_GROUPS } from '@/lib/muscles';
-import { compactTouchTarget, minTouchTarget, radius, spacing, typography, useTheme } from '@/theme';
+import {
+  compactTouchTarget,
+  fontFamilies,
+  minTouchTarget,
+  radius,
+  spacing,
+  typography,
+  useTheme,
+} from '@/theme';
 
 export interface ExercisePickerModalProps {
   visible: boolean;
@@ -147,6 +155,7 @@ export function ExercisePickerModal({
         style={[
           styles.search,
           typography.body,
+          { fontFamily: fontFamilies.regular },
           { color: colors.text, backgroundColor: colors.surfaceAlt },
         ]}
       />

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { Text } from '@/components/ui';
+import { Glyph, Text } from '@/components/ui';
 import { parseNumberInput } from '@/features/plan/exercises';
 import { MAX_REPS, MAX_WEIGHT_KG, type SessionSet } from '@/lib/schemas';
-import { compactTouchTarget, minTouchTarget, radius, spacing, typography, useTheme } from '@/theme';
+import { fontFamilies, radius, spacing, typography, useTheme } from '@/theme';
 
 export interface SetRowProps {
   /** 0-based position in the exercise. */
@@ -13,8 +13,8 @@ export interface SetRowProps {
   set: SessionSet;
   onChange: (patch: Partial<Pick<SessionSet, 'reps' | 'weight'>>) => void;
   onToggleDone: () => void;
-  /** Omit when the set cannot be removed (last remaining set). */
-  onRemove?: () => void;
+  /** What was lifted in this set last time, e.g. "50 × 8". */
+  previous?: string;
   disabled?: boolean;
 }
 
@@ -75,7 +75,7 @@ function NumberBox({
       style={[
         styles.input,
         typography.body,
-        { color: colors.text, backgroundColor: colors.surface, borderColor: colors.borderStrong },
+        { color: colors.text, backgroundColor: colors.surfaceAlt, borderColor: 'transparent' },
         disabled && styles.dim,
       ]}
     />
@@ -88,16 +88,25 @@ export function SetRow({
   set,
   onChange,
   onToggleDone,
-  onRemove,
+  previous,
   disabled,
 }: SetRowProps) {
   const { colors } = useTheme();
   const n = index + 1;
 
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, set.done && { backgroundColor: colors.primarySoft }]}>
       <Text variant="label" color="textSecondary" style={styles.number}>
         {n}
+      </Text>
+      <Text
+        variant="caption"
+        color="textSecondary"
+        style={styles.previous}
+        numberOfLines={1}
+        accessibilityLabel={previous ? `Last time ${previous}` : 'No previous set'}
+      >
+        {previous ?? '–'}
       </Text>
       <View style={styles.field}>
         <NumberBox
@@ -127,57 +136,49 @@ export function SetRow({
         onPress={onToggleDone}
         style={[
           styles.done,
-          {
-            backgroundColor: set.done ? colors.primary : colors.surfaceAlt,
-            borderColor: set.done ? colors.primary : colors.surfaceAlt,
-          },
+          { backgroundColor: set.done ? colors.primary : colors.surfaceAlt },
           disabled && styles.dim,
         ]}
       >
-        <Text variant="label" style={{ color: set.done ? colors.onPrimary : colors.textSecondary }}>
-          {set.done ? '✓' : '○'}
-        </Text>
+        <Glyph
+          name="check"
+          size={18}
+          strokeWidth={2.6}
+          color={set.done ? colors.onPrimary : colors.textSecondary}
+        />
       </Pressable>
-      {onRemove ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Remove ${exerciseName} set ${n}`}
-          disabled={disabled}
-          onPress={onRemove}
-          style={styles.remove}
-        >
-          <Text color="textSecondary">✕</Text>
-        </Pressable>
-      ) : (
-        <View style={styles.remove} />
-      )}
     </View>
   );
 }
 
+const TICK = 40;
+
+/** Column widths shared with the table header in the exercise block. */
+export const SET_COLUMNS = { number: 26, previous: 1.25, field: 1, done: TICK } as const;
+
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  number: { width: 28, textAlign: 'center' },
-  field: { flex: 1 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.lg,
+  },
+  number: { width: SET_COLUMNS.number, textAlign: 'center' },
+  previous: { flex: SET_COLUMNS.previous, textAlign: 'center' },
+  field: { flex: SET_COLUMNS.field },
   input: {
-    minHeight: minTouchTarget,
-    paddingHorizontal: spacing.sm,
+    minHeight: TICK,
+    paddingHorizontal: spacing.xs,
     borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: radius.sm + 2,
     textAlign: 'center',
+    fontFamily: fontFamilies.bold,
   },
   done: {
-    width: minTouchTarget,
-    height: minTouchTarget,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: spacing.xs,
-  },
-  remove: {
-    width: compactTouchTarget,
-    minHeight: compactTouchTarget,
+    width: TICK,
+    height: TICK,
+    borderRadius: radius.sm + 2,
     alignItems: 'center',
     justifyContent: 'center',
   },

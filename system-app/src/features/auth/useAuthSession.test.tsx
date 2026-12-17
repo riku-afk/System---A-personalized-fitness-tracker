@@ -62,7 +62,7 @@ describe('useAuthSession with the guest account', () => {
         streak: { current: 0, best: 0, lastWorkoutDate: null },
         totals: { workouts: 0, sets: 0, volume: 0, seconds: 0 },
         achievements: {},
-        settings: { theme: 'system', notifications: false, reminderTime: '18:00' },
+        settings: { theme: 'system', notifications: false, reminderTime: '18:00', restSeconds: 90 },
       }),
     );
     expect(status()).toBe('ready');
@@ -85,7 +85,7 @@ describe('useAuthSession with the guest account', () => {
         streak: { current: 0, best: 0, lastWorkoutDate: null },
         totals: { workouts: 1, sets: 1, volume: 1, seconds: 1 },
         achievements: {},
-        settings: { theme: 'system', notifications: false, reminderTime: '18:00' },
+        settings: { theme: 'system', notifications: false, reminderTime: '18:00', restSeconds: 90 },
       },
     });
     await renderHook(() => useAuthSession());

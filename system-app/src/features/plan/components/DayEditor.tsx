@@ -13,7 +13,7 @@ import { Button, ConfirmDialog, Input, Screen, Text } from '@/components/ui';
 import { authErrorMessage } from '@/features/auth/errors';
 import { ExerciseEditorModal } from '@/features/plan/components/ExerciseEditorModal';
 import { ExercisePickerModal } from '@/features/plan/components/ExercisePickerModal';
-import { ExerciseRow } from '@/features/plan/components/ExerciseRow';
+import { ExerciseRow, type ExercisePrescription } from '@/features/plan/components/ExerciseRow';
 import { blankExercise, exerciseFromLibrary, moveItem } from '@/features/plan/exercises';
 import {
   DAY_TITLE_MAX,
@@ -54,6 +54,12 @@ export interface DayEditorProps {
   existing: PlanDay | null;
   /** Called with a validated day. Throw to keep the editor open (the error is toasted). */
   onSubmit: (day: PlanDay) => Promise<void>;
+  /**
+   * Saves the day without leaving the editor. When given, the Save button that appears once
+   * anything is changed stores the day and stays here; without it that button works like
+   * "Save day".
+   */
+  onPersist?: (day: PlanDay) => Promise<void>;
   /** When given, a delete button is shown. Throw to keep the editor open. */
   onDelete?: () => Promise<void>;
   saveLabel?: string;
@@ -66,17 +72,23 @@ export interface DayEditorProps {
 /** Exercises drawn at first, and added each time the list is scrolled to its end. */
 const INITIAL_EXERCISES = 5;
 const EXERCISES_PER_BATCH = 5;
-/** Height of the box the exercises scroll in: about four rows. */
-const EXERCISE_BOX_HEIGHT = 440;
+/** Height of the box the exercises scroll in: about three rows. */
+const EXERCISE_BOX_HEIGHT = 540;
 /** About how tall one exercise row is, to size the box for a short list. */
-const EXERCISE_ROW_HEIGHT = 126;
+const EXERCISE_ROW_HEIGHT = 176;
 
 type Editing = { exercise: PlanExercise; isNew: boolean };
+
+/** The editable parts of a day as one string, to tell whether anything changed. */
+function snapshot(title: string, restDay: boolean, exercises: readonly PlanExercise[]): string {
+  return JSON.stringify([title.trim(), restDay, restDay ? [] : exercises]);
+}
 
 export function DayEditor({
   dayLabel,
   existing,
   onSubmit,
+  onPersist,
   onDelete,
   saveLabel = 'Save day',
   deleteLabel = 'Delete this day',
@@ -96,6 +108,7 @@ export function DayEditor({
 
   const {
     control,
+    getValues,
     handleSubmit,
     formState: { isSubmitting },
   } = useForm<PlanDayHeaderValues>({
@@ -103,6 +116,30 @@ export function DayEditor({
     defaultValues: { title: existing?.title ?? '', restDay: existing?.restDay ?? false },
   });
   const restDay = useWatch({ control, name: 'restDay' });
+  const title = useWatch({ control, name: 'title' });
+
+  // What was last saved, to know when there is something to save. A new day starts empty.
+  const [baseline, setBaseline] = useState(() =>
+    snapshot(existing?.title ?? '', existing?.restDay ?? false, existing?.exercises ?? []),
+  );
+  const [persisting, setPersisting] = useState(false);
+  // Exercises whose sets, reps or kg are half typed. The day is not saved while any is.
+  const [invalid, setInvalid] = useState<ReadonlySet<string>>(new Set());
+  const blocked = exercises.some((x) => invalid.has(x.id));
+  const dirty = snapshot(title, restDay, exercises) !== baseline;
+
+  /** Sets, reps and kg typed on a row go straight into the day. */
+  const changeNumbers = (id: string, values: ExercisePrescription | null) => {
+    setInvalid((current) => {
+      if (current.has(id) === (values === null)) return current;
+      const next = new Set(current);
+      if (values) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+    if (values)
+      setExercises((current) => current.map((x) => (x.id === id ? { ...x, ...values } : x)));
+  };
 
   const addExercises = (added: PlanExercise[]) => {
     setExercises((current) => [...current, ...added].slice(0, MAX_EXERCISES_PER_DAY));
@@ -111,13 +148,56 @@ export function DayEditor({
     setListError(null);
   };
 
-  // Hugs a short list, and stops growing at about four rows: longer days scroll inside the box.
+  // Hugs a short list, and stops growing at about three rows: longer days scroll inside the box.
   const boxHeight = Math.min(
     EXERCISE_BOX_HEIGHT,
     Math.max(1, Math.min(shown, exercises.length)) * EXERCISE_ROW_HEIGHT + spacing.lg,
   );
 
+  const BLOCKED_MESSAGE = 'Fix the numbers marked in red first';
+
+  /** The day as it would be stored, or the reason it cannot be. */
+  const buildDay = () => {
+    const values = getValues();
+    return planDaySchema.safeParse({
+      title: values.restDay ? values.title.trim() || 'Rest day' : values.title,
+      restDay: values.restDay,
+      exercises: values.restDay ? [] : exercises,
+    });
+  };
+
+  /** Saves the day and stays on the screen (or, without `onPersist`, saves it like Save day). */
+  const saveInPlace = async () => {
+    if (blocked) {
+      setListError(BLOCKED_MESSAGE);
+      return;
+    }
+    if (!onPersist) {
+      await onSave();
+      return;
+    }
+    const result = buildDay();
+    if (!result.success) {
+      setListError(result.error.issues[0]?.message ?? 'Check this day and try again');
+      return;
+    }
+    setPersisting(true);
+    try {
+      await onPersist(result.data);
+      setBaseline(snapshot(getValues('title'), getValues('restDay'), exercises));
+      setListError(null);
+    } catch (error) {
+      showError(errorTitle, authErrorMessage(error));
+    } finally {
+      setPersisting(false);
+    }
+  };
+
   const onSave = handleSubmit(async (values) => {
+    if (blocked) {
+      setListError(BLOCKED_MESSAGE);
+      return;
+    }
     const candidate = {
       title: values.restDay ? values.title.trim() || 'Rest day' : values.title,
       restDay: values.restDay,
@@ -221,6 +301,7 @@ export function DayEditor({
                       setExercises((current) => current.filter((x) => x.id !== item.id))
                     }
                     onMove={(to) => setExercises((current) => moveItem(current, index, to))}
+                    onChange={(values) => changeNumbers(item.id, values)}
                   />
                 )}
                 contentContainerStyle={styles.listContent}
@@ -259,6 +340,28 @@ export function DayEditor({
           ) : null}
         </View>
       </ScrollViewContainer>
+
+      {dirty || blocked ? (
+        <View
+          accessibilityLiveRegion="polite"
+          style={[
+            styles.saveBar,
+            { backgroundColor: colors.surface, borderColor: colors.borderStrong },
+          ]}
+        >
+          <Text variant="label" style={styles.saveText}>
+            Unsaved changes
+          </Text>
+          <Button
+            title="Save"
+            style={styles.saveButton}
+            loading={persisting || isSubmitting}
+            disabled={blocked}
+            accessibilityHint={blocked ? BLOCKED_MESSAGE : undefined}
+            onPress={() => void saveInPlace()}
+          />
+        </View>
+      ) : null}
 
       <ExercisePickerModal
         visible={pickerOpen}
@@ -312,6 +415,17 @@ const styles = StyleSheet.create({
   listContent: { flexGrow: 1 },
   empty: { padding: spacing.md },
   footer: { gap: spacing.md },
+  saveBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.sm,
+    paddingLeft: spacing.lg,
+    borderRadius: radius.card,
+    borderWidth: 1,
+  },
+  saveText: { flex: 1 },
+  saveButton: { minWidth: 96 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   switchText: { flex: 1 },
 });

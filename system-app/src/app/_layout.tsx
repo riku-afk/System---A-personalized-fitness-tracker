@@ -1,6 +1,7 @@
 import { backOptions } from '@/components/nav/BackButton';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRouter, type Theme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -14,7 +15,7 @@ import { NAME_PIP_HREF, PIP_HREF } from '@/lib/routes';
 import { useAuthStatus, useAuthStore } from '@/store/auth';
 import { useImagesPreloaded } from '@/lib/useImagesPreloaded';
 import { useOnboardingHydrated, useOnboardingStore } from '@/store/onboarding';
-import { useTheme } from '@/theme';
+import { FONT_ASSETS, useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -53,10 +54,15 @@ export default function RootLayout() {
   }, [status, onboardingLoaded, onboarding, namingPet, router]);
   // The splash stays up until the pictures are decoded, so screens open with them already there.
   const imagesReady = useImagesPreloaded();
+  // ...and until the fonts are in, so text never flashes in the system face first. If they fail
+  // to load the app still opens, in the system face.
+  const [fontsLoaded, fontError] = useFonts(FONT_ASSETS);
+  const fontsReady = fontsLoaded || fontError !== null;
 
   useEffect(() => {
-    if (status !== 'loading' && onboardingLoaded && imagesReady) void SplashScreen.hideAsync();
-  }, [status, onboardingLoaded, imagesReady]);
+    if (status !== 'loading' && onboardingLoaded && imagesReady && fontsReady)
+      void SplashScreen.hideAsync();
+  }, [status, onboardingLoaded, imagesReady, fontsReady]);
 
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const navTheme: Theme = {
@@ -75,7 +81,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={navTheme}>
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-        {status === 'loading' || !onboardingLoaded ? null : status === 'error' ? (
+        {status === 'loading' || !onboardingLoaded || !fontsReady ? null : status === 'error' ? (
           <ProfileLoadError />
         ) : (
           // Auth gate: signed out -> (auth), incomplete profile -> setup, otherwise -> (tabs).

@@ -5,6 +5,7 @@ import { dayKeyFromDate, type DayKey } from '@/lib/dates';
 import type { MuscleId } from '@/lib/muscles';
 import {
   DAY_TITLE_MAX,
+  DEFAULT_REST_SECONDS,
   MAX_SESSION_EXERCISES,
   MAX_SETS,
   sessionContentSchema,
@@ -20,7 +21,7 @@ import {
  * everything here is testable without React, storage or Firebase.
  */
 
-export const DEFAULT_REST_SECONDS = 90;
+export { DEFAULT_REST_SECONDS };
 export const REST_STEP_SECONDS = 15;
 const MAX_REST_SECONDS = 15 * 60;
 const FREEFORM_TITLE = 'Workout';
@@ -301,6 +302,59 @@ export function buildSessionContent(session: ActiveSession, xpEarned = 0): Sessi
     xpEarned,
   });
   return result.success ? result.data : null;
+}
+
+// ---- Accordion and previous sets ------------------------------------------
+
+/** Nothing left to do here: skipped, completed, or every set ticked. */
+export function isExerciseDone(exercise: LiveExercise): boolean {
+  return exercise.skipped || !!exercise.completed || exercise.sets.every((s) => s.done);
+}
+
+/** Index of the first exercise still to do, or -1 when everything is done. */
+export function firstOpenExercise(exercises: readonly LiveExercise[]): number {
+  return exercises.findIndex((e) => !isExerciseDone(e));
+}
+
+/**
+ * Where to go after `key` is done: the next unfinished exercise after it, else the first
+ * unfinished one anywhere. Null when every exercise is done.
+ */
+export function nextExerciseKey(exercises: readonly LiveExercise[], key: string): string | null {
+  const at = exercises.findIndex((e) => e.key === key);
+  const after = exercises.slice(at + 1).find((e) => !isExerciseDone(e));
+  return (after ?? exercises.find((e) => !isExerciseDone(e)))?.key ?? null;
+}
+
+/** "Next: set 3" while the exercise has sets left, otherwise "Next exercise". */
+export function nextUpLabel(exercises: readonly LiveExercise[], currentKey: string | null): string {
+  const current =
+    exercises.find((e) => e.key === currentKey && !e.skipped) ??
+    exercises.find((e) => !isExerciseDone(e));
+  if (!current) return 'All sets done';
+  const set = current.sets.findIndex((s) => !s.done);
+  return set >= 0 ? `Next: set ${set + 1}` : 'Next exercise';
+}
+
+/**
+ * The sets done the last time this exercise was saved, newest workout first. Null when it has
+ * never been logged. `history` is newest first, as the sessions store keeps it.
+ */
+export function previousSets(
+  history: readonly Pick<Session, 'exercises'>[],
+  exerciseId: string,
+): SessionSet[] | null {
+  for (const session of history) {
+    const found = session.exercises.find((e) => e.exerciseId === exerciseId);
+    const done = found?.sets.filter((s) => s.done) ?? [];
+    if (done.length > 0) return done;
+  }
+  return null;
+}
+
+/** "50 × 8", or "BW × 8" for bodyweight sets. */
+export function formatPreviousSet(set: Pick<SessionSet, 'reps' | 'weight'>): string {
+  return `${set.weight > 0 ? set.weight : 'BW'} × ${set.reps}`;
 }
 
 // ---- Formatting -----------------------------------------------------------

@@ -17,7 +17,8 @@ import {
   reportSplit,
   restoreLatestBackup,
 } from '@/features/splits/api';
-import type { Split } from '@/features/splits/logic';
+import { weekFromSplitDays, type Split } from '@/features/splits/logic';
+import { PRESETS, presetDays } from '@/features/splits/presets';
 import type { PlanDay } from '@/lib/schemas';
 import { SPLIT_EDIT_HREF, WORKOUTS_HREF } from '@/lib/routes';
 import { showError, showSuccess } from '@/lib/toast';
@@ -133,6 +134,20 @@ describe('SplitsScreen', () => {
       expect(screen.getByText(name)).toBeOnTheScreen();
     }
     expect(mockCommunity).toHaveBeenCalled();
+  });
+
+  it('marks the split your weekly plan matches as in use, and only that one', async () => {
+    const ppl = PRESETS.find((p) => p.id === 'preset-ppl')!;
+    await render(<SplitsScreen />);
+    expect(screen.queryByText('In use')).toBeNull();
+
+    // The plan Push / Pull / Legs produces, with the user's own weights on top.
+    const week = weekFromSplitDays(presetDays(ppl));
+    usePlanStore.getState().setPlan({ ...emptyWeekPlan(), ...week });
+    await waitFor(() => expect(screen.getAllByText('In use')).toHaveLength(1));
+    expect(
+      screen.getByRole('button', { name: /^Push \/ Pull \/ Legs, in use\./ }),
+    ).toBeOnTheScreen();
   });
 
   it('opens a preset', async () => {
@@ -298,11 +313,23 @@ describe('SplitDetailScreen: presets', () => {
   it('shows the days and no voting or reporting', async () => {
     await render(<SplitDetailScreen />);
     expect(screen.getAllByText('Push').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Barbell Bench Press').length).toBe(2);
     expect(screen.getByText('Monday')).toBeOnTheScreen();
+    // One line per day; the exercises show once a day is opened.
+    expect(screen.queryByText('Barbell Bench Press')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: /^Monday, Push,/ }));
+    expect(screen.getByText('Barbell Bench Press')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Upvote' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Report this split' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit split' })).toBeNull();
+  });
+
+  it('says on the split detail when it is your current plan', async () => {
+    const ppl = PRESETS.find((p) => p.id === 'preset-ppl')!;
+    await render(<SplitDetailScreen />);
+    expect(screen.queryByText(/^In use/)).toBeNull();
+
+    usePlanStore.getState().setPlan({ ...emptyWeekPlan(), ...weekFromSplitDays(presetDays(ppl)) });
+    expect(await screen.findByText('In use · this is your weekly plan')).toBeOnTheScreen();
   });
 
   it('applies to an empty plan without mentioning a backup', async () => {

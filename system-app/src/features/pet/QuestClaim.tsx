@@ -1,31 +1,38 @@
-import { BundledImage } from '@/components/BundledImage';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 
-import { Button, Text } from '@/components/ui';
 import type { Quest } from '@/features/gamification/quests';
 import { claimQuest } from '@/features/pet/api';
 import type { ClaimKind } from '@/features/pet/coins';
-import { questClaimState } from '@/features/pet/claimState';
-import { petArt } from '../../../assets/system/pet';
+import { questClaimState, type QuestClaimState } from '@/features/pet/claimState';
 import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
 import { useClaimsStore } from '@/store/claims';
-import { spacing } from '@/theme';
 
-/** The coin reward under a quest: what it is worth, a Claim button once done, "Collected" after. */
-export function QuestClaim({ quest, kind }: { quest: Quest; kind: ClaimKind }) {
+export interface QuestClaim {
+  state: QuestClaimState;
+  /** True while the coins are being saved. */
+  busy: boolean;
+  /** False until the claims have loaded, so a quest is not offered twice. */
+  ready: boolean;
+  collect: () => Promise<void>;
+}
+
+/**
+ * The coin reward of a quest: what it is worth, whether it can be collected yet, and the action
+ * that collects it. Pass no `kind` for a quest that carries no reward.
+ */
+export function useQuestClaim(quest: Quest, kind: ClaimKind | undefined): QuestClaim {
   const uid = useAuthStore((s) => s.user?.uid);
   const profile = useAuthStore((s) => s.profile);
   const claimed = useClaimsStore((s) => s.claimed);
-  const loaded = useClaimsStore((s) => s.loaded);
+  const ready = useClaimsStore((s) => s.loaded);
   const [busy, setBusy] = useState(false);
 
-  const state = questClaimState(quest, kind, claimed, profile, new Date());
-  if (state.status === 'none' || !uid) return null;
+  const state: QuestClaimState =
+    kind && uid ? questClaimState(quest, kind, claimed, profile, new Date()) : { status: 'none' };
 
   const collect = async () => {
-    if (state.status !== 'claimable') return;
+    if (state.status !== 'claimable' || !uid) return;
     setBusy(true);
     try {
       await claimQuest(uid, state.claim, state.amount);
@@ -37,42 +44,5 @@ export function QuestClaim({ quest, kind }: { quest: Quest; kind: ClaimKind }) {
     }
   };
 
-  const text =
-    state.status === 'claimed'
-      ? `Collected ${state.amount} coins`
-      : state.status === 'blocked'
-        ? state.reason
-        : `Reward: ${state.amount} coins`;
-
-  return (
-    <View style={styles.row}>
-      <BundledImage
-        source={petArt.currency.coin}
-        style={styles.coin}
-        accessibilityIgnoresInvertColors
-      />
-      <Text
-        variant="caption"
-        color={state.status === 'claimed' ? 'success' : 'textSecondary'}
-        style={styles.text}
-      >
-        {text}
-      </Text>
-      {state.status === 'claimable' ? (
-        <Button
-          title="Claim"
-          accessibilityLabel={`Claim ${state.amount} coins for ${quest.title}`}
-          loading={busy}
-          disabled={!loaded}
-          onPress={collect}
-        />
-      ) : null}
-    </View>
-  );
+  return { state, busy, ready, collect };
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  coin: { width: 20, height: 20 },
-  text: { flex: 1 },
-});

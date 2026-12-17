@@ -330,7 +330,11 @@ service cloud.firestore {
         && request.resource.data.settings.theme in ['system', 'light', 'dark']
         && request.resource.data.settings.notifications is bool
         && request.resource.data.settings.reminderTime is string
-        && request.resource.data.settings.reminderTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+        && request.resource.data.settings.reminderTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && (!('restSeconds' in request.resource.data.settings)
+            || (request.resource.data.settings.restSeconds is int
+                && request.resource.data.settings.restSeconds >= 15
+                && request.resource.data.settings.restSeconds <= 600));
 
       allow delete: if isOwner(uid);
 

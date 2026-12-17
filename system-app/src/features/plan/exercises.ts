@@ -1,4 +1,4 @@
-import type { LibraryExercise } from '@/features/plan/exerciseLibrary';
+import { needsWeight, type LibraryExercise } from '@/features/plan/exerciseLibrary';
 import { newId } from '@/lib/ids';
 import { MUSCLES, type MuscleId } from '@/lib/muscles';
 import type { PlanExercise } from '@/lib/schemas';
@@ -60,4 +60,13 @@ export function parseNumberInput(text: string): number | undefined {
   const trimmed = text.trim().replace(',', '.');
   if (trimmed === '') return undefined;
   return Number(trimmed);
+}
+
+/** Exercises in a plan day that are lifted with weight but have no kg set yet. */
+export function exercisesMissingWeight(
+  exercises: readonly Pick<PlanExercise, 'name' | 'targetWeight'>[],
+): string[] {
+  return exercises
+    .filter((e) => !(e.targetWeight && e.targetWeight > 0) && needsWeight(e.name))
+    .map((e) => e.name);
 }

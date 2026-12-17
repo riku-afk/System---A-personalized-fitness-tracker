@@ -26,6 +26,7 @@ import { SplitDaysList } from '@/features/splits/components/SplitDaysList';
 import { VoteButtons } from '@/features/splits/components/VoteButtons';
 import {
   formatSummary,
+  planMatchesSplit,
   planIsEmpty,
   summarizeSplit,
   voteOf,
@@ -152,6 +153,7 @@ function Detail({ name, description, days, source, split: initial }: DetailProps
   const own = !!split && split.authorUid === uid;
   const canSocial = !!split && !own && split.visibility === 'public';
   const summary = summarizeSplit(days);
+  const inUse = planMatchesSplit(plan, days);
 
   // Look up this user's vote if the list did not already.
   useEffect(() => {
@@ -253,6 +255,12 @@ function Detail({ name, description, days, source, split: initial }: DetailProps
           />
         ) : null}
       </View>
+
+      {inUse ? (
+        <View style={styles.chips}>
+          <Chip label="In use · this is your weekly plan" tone="accent" />
+        </View>
+      ) : null}
 
       {split && own ? (
         <View style={styles.chips}>

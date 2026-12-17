@@ -56,7 +56,7 @@ const guestProfile: GuestProfile = {
   streak: { current: 0, best: 0, lastWorkoutDate: null },
   totals: { workouts: 0, sets: 0, volume: 0, seconds: 0 },
   achievements: {},
-  settings: { theme: 'system', notifications: false, reminderTime: '18:00' },
+  settings: { theme: 'system', notifications: false, reminderTime: '18:00', restSeconds: 90 },
 };
 
 const asGuest = () =>

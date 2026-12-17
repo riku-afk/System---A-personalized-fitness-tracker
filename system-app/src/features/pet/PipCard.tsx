@@ -1,15 +1,11 @@
-import { BundledImage } from '@/components/BundledImage';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Card, Text } from '@/components/ui';
+import { Card, Glyph, Text } from '@/components/ui';
 import { outfitDescription } from './Accessories';
-import { PetSprite } from '@/features/pet/PetSprite';
+import { PipPortrait } from '@/features/pet/PipPortrait';
 import { usePet } from '@/features/pet/usePet';
 import { radius, spacing, useTheme } from '@/theme';
-import { petArt } from '../../../assets/system/pet';
-
-// Normalize the visible portrait across the different amounts of transparent sprite padding.
-const PORTRAIT_SIZE = { baby: 98, child: 86, teen: 75, adult: 70 } as const;
+import { ITEMS } from '@/features/pet/items';
 
 const MOOD_LINE = {
   happy: 'Feeling great',
@@ -18,12 +14,18 @@ const MOOD_LINE = {
   sad: 'Feeling down',
 } as const;
 
-/** Home card: Pip as it looks right now, its mood and the coin balance. Opens the Pip screen. */
+const MEAL = ITEMS.find((item) => item.id === 'oats') ?? ITEMS[0];
+
+/**
+ * Home row: Pip as it looks right now and what it needs. A hungry or sad Pip gets a Feed button,
+ * otherwise the row just opens the Pip screen.
+ */
 export function PipCard({ onOpen }: { onOpen: () => void }) {
   const { colors } = useTheme();
   const view = usePet();
   if (!view) return null;
-  const { pet, stage, mood, coins } = view;
+  const { pet, mood, coins } = view;
+  const needsCare = mood === 'hungry' || mood === 'sad';
   return (
     <Pressable
       accessibilityRole="button"
@@ -31,37 +33,26 @@ export function PipCard({ onOpen }: { onOpen: () => void }) {
       onPress={onOpen}
     >
       <Card style={styles.card}>
-        <View style={[styles.portrait, { backgroundColor: colors.surfaceAlt }]}>
-          <View style={styles.art}>
-            <PetSprite
-              equipped={pet.equipped}
-              name={pet.name}
-              stage={stage}
-              mood={mood}
-              size={PORTRAIT_SIZE[stage]}
-            />
-          </View>
-        </View>
+        <PipPortrait view={view} />
         <View style={styles.text}>
-          <Text variant="heading" numberOfLines={2}>
+          <Text variant="heading" numberOfLines={1}>
             {pet.name}
           </Text>
-          <Text
-            variant="caption"
-            color={mood === 'hungry' || mood === 'sad' ? 'danger' : 'textSecondary'}
-          >
-            {MOOD_LINE[mood]}
+          <Text variant="caption" color={needsCare ? 'warning' : 'textSecondary'} numberOfLines={2}>
+            {needsCare
+              ? `${MOOD_LINE[mood]}. ${MEAL.label} is ${MEAL.price} coins.`
+              : `${MOOD_LINE[mood]}`}
           </Text>
-          <View style={styles.coins}>
-            <BundledImage source={petArt.currency.coin} style={styles.coin} contentFit="contain" />
-            <Text variant="label">{coins} coins</Text>
+        </View>
+        {needsCare ? (
+          <View style={[styles.feed, { backgroundColor: colors.primary }]}>
+            <Text variant="label" style={{ color: colors.onPrimary }}>
+              Feed
+            </Text>
           </View>
-        </View>
-        <View style={[styles.visit, { borderColor: colors.primary }]}>
-          <Text variant="label" style={{ color: colors.primary }}>
-            Visit
-          </Text>
-        </View>
+        ) : (
+          <Glyph name="chevronRight" size={20} color={colors.textSecondary} />
+        )}
       </Card>
     </Pressable>
   );
@@ -70,20 +61,11 @@ export function PipCard({ onOpen }: { onOpen: () => void }) {
 const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md },
   text: { flex: 1, minWidth: 0, gap: spacing.xs },
-  portrait: {
-    width: 72,
-    height: 72,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-    alignItems: 'center',
-  },
-  art: { position: 'absolute', bottom: 2 },
-  coins: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  coin: { width: 18, height: 18 },
-  visit: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xs,
-    borderWidth: 1,
+  feed: {
+    minHeight: 34,
+    paddingHorizontal: spacing.md + 2,
     borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

@@ -6,6 +6,8 @@ import { useClaimPendingAvatar } from '@/features/avatars/useClaimPendingAvatar'
 import { useClaimsSubscription } from '@/features/pet/useClaimsSubscription';
 import { RewardModal } from '@/features/gamification/components/RewardModal';
 import { usePlanSubscription } from '@/features/plan/usePlanSubscription';
+import { MissingWeightsSheet } from '@/features/sessions/components/MissingWeightsSheet';
+import { MiniWorkoutBar } from '@/features/sessions/components/MiniWorkoutBar';
 import { useSessionsSubscription } from '@/features/sessions/useSessionsSubscription';
 import { useReminderSync } from '@/features/settings/useReminderSync';
 import { useWorkoutSync } from '@/features/sync/useWorkoutSync';
@@ -56,6 +58,8 @@ export default function TabsLayout() {
         {/* Opened from the Home card, so it has no tab of its own. */}
         <Tabs.Screen name="pip" options={{ href: null }} />
       </Tabs>
+      <MiniWorkoutBar />
+      <MissingWeightsSheet />
       <RewardModal />
     </>
   );

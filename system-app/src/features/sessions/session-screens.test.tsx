@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import HistoryDetailScreen from '@/app/(tabs)/workouts/history/[id]';
 import HistoryScreen from '@/app/(tabs)/workouts/history/index';
@@ -16,10 +16,16 @@ import { useSessionsStore } from '@/store/sessions';
 
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
+const mockBack = jest.fn();
 let mockParams: Record<string, string> = {};
 
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ replace: mockReplace, push: mockPush }),
+  useRouter: () => ({
+    replace: mockReplace,
+    push: mockPush,
+    back: mockBack,
+    canGoBack: () => true,
+  }),
   useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
 }));
@@ -35,6 +41,7 @@ jest.mock('@/lib/toast', () => ({
 jest.mock('@/features/sessions/api', () => ({
   saveSession: jest.fn(),
   deleteSession: jest.fn(),
+  fetchAllSessions: jest.fn(),
   HISTORY_LIMIT: 60,
 }));
 
@@ -134,19 +141,39 @@ beforeEach(() => {
 });
 
 describe('workout session screen', () => {
+  /** The finish flow: the top bar's Finish opens a sheet with the totals. */
+  const finishAndSave = async () => {
+    await fireEvent.press(screen.getByRole('button', { name: 'Finish workout' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Finish and save' }));
+  };
+
   it('says so when there is no workout in progress', async () => {
     await render(<WorkoutSessionScreen />);
     expect(await screen.findByText('No workout in progress')).toBeTruthy();
   });
 
-  it('shows the planned exercises and keeps Finish disabled until a set is ticked', async () => {
+  it('opens the first exercise and folds the rest up, with the title and totals on top', async () => {
     startWorkout();
     await render(<WorkoutSessionScreen />);
 
     expect(await screen.findByText('Bench Press')).toBeTruthy();
     expect(screen.getByText('Dips')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Complete workout' })).toBeDisabled();
-    expect(screen.queryByText('Rest timer')).toBeNull();
+    expect(screen.getByText('Push Day')).toBeTruthy();
+    // Bench Press is open, Dips is folded.
+    expect(screen.getByRole('checkbox', { name: 'Bench Press set 1 done' })).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: 'Dips set 1 done' })).toBeNull();
+    expect(screen.getByLabelText('Sets: 0 of 3')).toBeTruthy();
+    expect(screen.getByLabelText('Exercises: 0 of 2')).toBeTruthy();
+    expect(screen.queryByText('Rest')).toBeNull();
+  });
+
+  it('keeps Finish and save disabled until a set is ticked', async () => {
+    startWorkout();
+    await render(<WorkoutSessionScreen />);
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Finish workout' }));
+    expect(await screen.findByText('Tick at least one set before you finish.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Finish and save' })).toBeDisabled();
   });
 
   it('ticking a set updates the totals and starts the rest timer', async () => {
@@ -156,13 +183,40 @@ describe('workout session screen', () => {
     await fireEvent.press(await screen.findByRole('checkbox', { name: 'Bench Press set 1 done' }));
 
     // 50 kg x 8 reps
-    expect(screen.getByLabelText('Sets: 1')).toBeTruthy();
+    expect(screen.getByLabelText('Sets: 1 of 3')).toBeTruthy();
     expect(screen.getByLabelText('Volume: 400 kg')).toBeTruthy();
-    expect(screen.getByText('Rest timer')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Complete workout' })).not.toBeDisabled();
+    expect(screen.getByText('Rest')).toBeTruthy();
+    expect(screen.getByText('Next: set 2')).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
-    expect(screen.queryByText('Rest timer')).toBeNull();
+    expect(screen.queryByText('Rest')).toBeNull();
+  });
+
+  it('starts the rest the user chose in Settings', async () => {
+    startWorkout();
+    useAuthStore.setState({
+      profile: { ...freshProfile(), settings: { restSeconds: 150 } } as never,
+    });
+    await render(<WorkoutSessionScreen />);
+    const before = Date.now();
+    await fireEvent.press(await screen.findByRole('checkbox', { name: 'Bench Press set 1 done' }));
+
+    const left = (useSessionStore.getState().session!.restEndsAt! - before) / 1000;
+    expect(left).toBeGreaterThan(148);
+    expect(left).toBeLessThanOrEqual(151);
+  });
+
+  it('shortens and extends the rest in 15 second steps', async () => {
+    startWorkout();
+    await render(<WorkoutSessionScreen />);
+    await fireEvent.press(await screen.findByRole('checkbox', { name: 'Bench Press set 1 done' }));
+
+    const left = () => useSessionStore.getState().session!.restEndsAt!;
+    const before = left();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add 15 seconds of rest' }));
+    expect(left() - before).toBeGreaterThan(14_000);
+    await fireEvent.press(screen.getByRole('button', { name: 'Shorten rest by 15 seconds' }));
+    expect(Math.abs(left() - before)).toBeLessThan(2_000);
   });
 
   it('edits weight and reps, ignoring input that is not a valid number', async () => {
@@ -183,7 +237,17 @@ describe('workout session screen', () => {
     expect(useSessionStore.getState().session?.exercises[0].sets[0].reps).toBe(6);
   });
 
-  it('adds and removes sets, and skips an exercise', async () => {
+  it('shows what the exercise was last time in the Previous column', async () => {
+    useSessionsStore.getState().setSessions([savedSession]);
+    startWorkout();
+    await render(<WorkoutSessionScreen />);
+
+    // The saved bench press has one done set (50 kg x 8); the second set has no history.
+    expect(await screen.findByLabelText('Last time 50 × 8')).toBeTruthy();
+    expect(screen.getAllByLabelText('No previous set')).toHaveLength(1);
+  });
+
+  it('adds and removes sets, and skips and restores an exercise', async () => {
     startWorkout();
     await render(<WorkoutSessionScreen />);
 
@@ -193,9 +257,101 @@ describe('workout session screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Remove Bench Press set 3' }));
     expect(useSessionStore.getState().session?.exercises[0].sets).toHaveLength(2);
 
+    // Dips is folded: open it to reach Skip.
+    await fireEvent.press(screen.getByRole('button', { name: /^Dips,/ }));
     await fireEvent.press(screen.getByRole('button', { name: 'Skip Dips' }));
     expect(useSessionStore.getState().session?.exercises[1].skipped).toBe(true);
-    expect(screen.getByRole('button', { name: 'Restore Dips' })).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Restore Dips' }));
+    expect(useSessionStore.getState().session?.exercises[1].skipped).toBe(false);
+  });
+
+  it('will not tick a weighted lift at 0 kg, and asks for the weight first', async () => {
+    const weighted: PlanDay = {
+      title: 'Chest',
+      restDay: false,
+      exercises: [
+        {
+          id: 'x',
+          name: 'Barbell Bench Press',
+          sets: 2,
+          reps: 8,
+          primaryMuscles: ['chest'],
+          secondaryMuscles: [],
+          order: 0,
+        },
+      ],
+    };
+    useSessionStore.getState().start(createSession('u1', 'mon', weighted, Date.now()));
+    await render(<WorkoutSessionScreen />);
+
+    const tick = await screen.findByRole('checkbox', { name: 'Barbell Bench Press set 1 done' });
+    await fireEvent.press(tick);
+    expect(showError).toHaveBeenCalledWith(
+      'Add the weight first',
+      'Enter the kg for Barbell Bench Press set 1, then tick it.',
+    );
+    expect(useSessionStore.getState().session?.exercises[0].sets[0].done).toBe(false);
+    expect(screen.queryByText('Rest')).toBeNull();
+
+    await fireEvent.changeText(
+      screen.getByLabelText('Barbell Bench Press set 1 weight in kilograms'),
+      '40',
+    );
+    await fireEvent.press(tick);
+    expect(useSessionStore.getState().session?.exercises[0].sets[0].done).toBe(true);
+  });
+
+  it('lets bodyweight exercises be ticked without a weight', async () => {
+    const bodyweight: PlanDay = {
+      title: 'Core',
+      restDay: false,
+      exercises: [
+        {
+          id: 'y',
+          name: 'Push-Up',
+          sets: 2,
+          reps: 12,
+          primaryMuscles: ['chest'],
+          secondaryMuscles: [],
+          order: 0,
+        },
+      ],
+    };
+    useSessionStore.getState().start(createSession('u1', 'mon', bodyweight, Date.now()));
+    await render(<WorkoutSessionScreen />);
+
+    await fireEvent.press(await screen.findByRole('checkbox', { name: 'Push-Up set 1 done' }));
+    expect(useSessionStore.getState().session?.exercises[0].sets[0].done).toBe(true);
+    expect(showError).not.toHaveBeenCalled();
+  });
+
+  it('folds an exercise once every set is ticked and opens the next one', async () => {
+    jest.useFakeTimers();
+    try {
+      startWorkout();
+      await render(<WorkoutSessionScreen />);
+      await fireEvent.press(
+        await screen.findByRole('checkbox', { name: 'Bench Press set 1 done' }),
+      );
+      await fireEvent.press(screen.getByRole('checkbox', { name: 'Bench Press set 2 done' }));
+
+      // Still open for a moment, so the tick is seen.
+      expect(screen.getByRole('checkbox', { name: 'Bench Press set 2 done' })).toBeTruthy();
+      await act(async () => {
+        jest.advanceTimersByTime(700);
+      });
+
+      expect(screen.queryByRole('checkbox', { name: 'Bench Press set 1 done' })).toBeNull();
+      expect(screen.getByRole('checkbox', { name: 'Dips set 1 done' })).toBeTruthy();
+      expect(screen.getByLabelText('Exercises: 1 of 2')).toBeTruthy();
+      // The folded exercise says what was logged and opens again with a tap.
+      expect(screen.getByText('2 sets · 800 kg')).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name: /^Bench Press,/ }));
+      expect(screen.getByRole('checkbox', { name: 'Bench Press set 1 done' })).toBeChecked();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('adds several exercises from the picker in one go', async () => {
@@ -213,14 +369,25 @@ describe('workout session screen', () => {
     expect(names).toEqual(['Bench Press', 'Dips', 'Barbell Curl', 'Plank']);
   });
 
+  it('warns about unticked sets before finishing', async () => {
+    startWorkout();
+    await render(<WorkoutSessionScreen />);
+    await fireEvent.press(await screen.findByRole('checkbox', { name: 'Bench Press set 1 done' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Finish workout' }));
+
+    expect(await screen.findByText('2 unticked sets won’t be counted.')).toBeTruthy();
+    expect(screen.getByLabelText('Sets: 1')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep going' }));
+    expect(useSessionStore.getState().session).not.toBeNull();
+  });
+
   it('finishes: saves the workout, opens its summary and clears the in-progress workout', async () => {
     saveOk();
     startWorkout();
     await render(<WorkoutSessionScreen />);
 
     await fireEvent.press(await screen.findByRole('checkbox', { name: 'Bench Press set 1 done' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Complete workout' }));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Complete and save' }));
+    await finishAndSave();
 
     await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
     expect(mockSave.mock.calls[0][0]).toBe('u1');
@@ -244,8 +411,7 @@ describe('workout session screen', () => {
     await render(<WorkoutSessionScreen />);
 
     await fireEvent.press(await screen.findByRole('checkbox', { name: 'Bench Press set 1 done' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Complete workout' }));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Complete and save' }));
+    await finishAndSave();
 
     await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
     const reward = mockSave.mock.calls[0][2];
@@ -261,8 +427,7 @@ describe('workout session screen', () => {
     await render(<WorkoutSessionScreen />);
 
     await fireEvent.press(await screen.findByRole('checkbox', { name: 'Bench Press set 1 done' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Complete workout' }));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Complete and save' }));
+    await finishAndSave();
 
     await waitFor(() =>
       expect(showInfo).toHaveBeenCalledWith(
@@ -287,108 +452,47 @@ describe('workout session screen', () => {
     expect(useSessionStore.getState().session).toBeNull();
   });
 
-  describe('long workouts and completing exercises', () => {
-    it('splits a long workout into pages of three exercises', async () => {
-      startLongWorkout(7);
-      await render(<WorkoutSessionScreen />);
+  it('lists a long workout in one scrolling list, with only one exercise open', async () => {
+    startLongWorkout(7);
+    await render(<WorkoutSessionScreen />);
 
-      expect(await screen.findByText('Exercise 1')).toBeTruthy();
-      expect(screen.getByText('Exercise 3')).toBeTruthy();
-      expect(screen.queryByText('Exercise 4')).toBeNull();
-      expect(screen.getByLabelText('Page 1 of 3')).toBeTruthy();
+    expect(await screen.findByText('Exercise 1')).toBeTruthy();
+    expect(screen.getByText('Exercise 7')).toBeTruthy();
+    expect(screen.queryByLabelText(/^Page /)).toBeNull();
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+  });
 
-      await fireEvent.press(screen.getByRole('button', { name: 'Next page of exercises' }));
-      expect(screen.getByText('Exercise 4')).toBeTruthy();
-      expect(screen.queryByText('Exercise 1')).toBeNull();
-      // The position still counts the whole workout.
-      expect(screen.getByText('Exercise 4 of 7')).toBeTruthy();
-    });
-
-    it('needs no page controls for a short workout', async () => {
-      startLongWorkout(3);
-      await render(<WorkoutSessionScreen />);
-      await screen.findByText('Exercise 1');
-      expect(screen.queryByLabelText(/^Page /)).toBeNull();
-    });
-
-    it('cannot complete an exercise before a set is ticked', async () => {
+  it('says when every exercise is done, and Finish still works', async () => {
+    jest.useFakeTimers();
+    try {
       startWorkout();
       await render(<WorkoutSessionScreen />);
-      expect(await screen.findByRole('button', { name: 'Complete Bench Press' })).toBeDisabled();
-
-      await fireEvent.press(screen.getByRole('checkbox', { name: 'Bench Press set 1 done' }));
-      expect(screen.getByRole('button', { name: 'Complete Bench Press' })).not.toBeDisabled();
-    });
-
-    it('takes a completed exercise out of the list and shows it under Completed', async () => {
-      startWorkout();
-      await render(<WorkoutSessionScreen />);
-
-      await fireEvent.press(
-        await screen.findByRole('checkbox', { name: 'Bench Press set 1 done' }),
-      );
-      await fireEvent.press(screen.getByRole('button', { name: 'Complete Bench Press' }));
-
-      // Gone from the list of exercises to do (no more set rows), kept in the completed section.
-      expect(screen.queryByRole('checkbox', { name: 'Bench Press set 1 done' })).toBeNull();
-      expect(screen.getByText('Completed · 1')).toBeTruthy();
-      expect(screen.getByText('1/2 sets · 400 kg')).toBeTruthy();
-      expect(screen.getByText('Dips')).toBeTruthy();
-      // What was logged still counts.
-      expect(screen.getByLabelText('Sets: 1')).toBeTruthy();
-      expect(useSessionStore.getState().session?.exercises[0].completed).toBe(true);
-    });
-
-    it('lets the user reopen a completed exercise', async () => {
-      startWorkout();
-      await render(<WorkoutSessionScreen />);
-      await fireEvent.press(
-        await screen.findByRole('checkbox', { name: 'Bench Press set 1 done' }),
-      );
-      await fireEvent.press(screen.getByRole('button', { name: 'Complete Bench Press' }));
-
-      await fireEvent.press(screen.getByRole('button', { name: 'Reopen Bench Press' }));
-      expect(screen.queryByText('Completed · 1')).toBeNull();
-      expect(screen.getByRole('checkbox', { name: 'Bench Press set 1 done' })).toBeChecked();
-    });
-
-    it('pages through what is left as exercises are completed', async () => {
-      startLongWorkout(4);
-      await render(<WorkoutSessionScreen />);
-      await fireEvent.press(await screen.findByRole('checkbox', { name: 'Exercise 1 set 1 done' }));
-      await fireEvent.press(screen.getByRole('button', { name: 'Complete Exercise 1' }));
-
-      // Three left: all on one page, no controls.
-      expect(screen.getByText('Exercise 4')).toBeTruthy();
-      expect(screen.queryByLabelText(/^Page /)).toBeNull();
-    });
-
-    it('has one Complete workout button, under the exercises, that finishes the workout', async () => {
-      mockSave.mockImplementation(async (_uid, active) => ({ ...savedSession, id: active.id }));
-      startWorkout();
-      await render(<WorkoutSessionScreen />);
-      await fireEvent.press(
-        await screen.findByRole('checkbox', { name: 'Bench Press set 1 done' }),
-      );
-
-      expect(screen.getAllByRole('button', { name: 'Complete workout' })).toHaveLength(1);
-      await fireEvent.press(screen.getByRole('button', { name: 'Complete workout' }));
-      expect(await screen.findByText('Complete workout?')).toBeTruthy();
-      await fireEvent.press(await screen.findByRole('button', { name: 'Complete and save' }));
-      await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
-    });
-
-    it('says when every exercise is completed, and still offers to complete the workout', async () => {
-      startWorkout();
-      await render(<WorkoutSessionScreen />);
-      for (const name of ['Bench Press', 'Dips']) {
-        await fireEvent.press(await screen.findByRole('checkbox', { name: `${name} set 1 done` }));
-        await fireEvent.press(screen.getByRole('button', { name: `Complete ${name}` }));
+      for (const [name, sets] of [
+        ['Bench Press', 2],
+        ['Dips', 1],
+      ] as const) {
+        if (name === 'Dips') await fireEvent.press(screen.getByRole('button', { name: /^Dips,/ }));
+        for (let n = 1; n <= sets; n++) {
+          await fireEvent.press(
+            await screen.findByRole('checkbox', { name: `${name} set ${n} done` }),
+          );
+        }
       }
-      expect(screen.getByText('All exercises completed')).toBeTruthy();
-      expect(screen.getByText('Completed · 2')).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'Complete workout' })).not.toBeDisabled();
-    });
+      await act(async () => {
+        jest.advanceTimersByTime(700);
+      });
+      expect(screen.getByText('All exercises done')).toBeTruthy();
+      expect(screen.getByLabelText('Exercises: 2 of 2')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('minimises back to where it was opened from', async () => {
+    startWorkout();
+    await render(<WorkoutSessionScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Minimise workout' }));
+    expect(mockBack).toHaveBeenCalled();
   });
 
   it('discards after confirmation', async () => {
@@ -417,7 +521,7 @@ describe('history', () => {
     expect(await screen.findByText('No workouts yet')).toBeTruthy();
   });
 
-  it('pages the history ten workouts at a time', async () => {
+  it('lists five workouts at a time instead of one long page', async () => {
     const many = Array.from({ length: 23 }, (_, i) => ({
       ...savedSession,
       id: `w${i}`,
@@ -427,22 +531,22 @@ describe('history', () => {
     await render(<HistoryScreen />);
 
     expect(await screen.findByRole('button', { name: /^Workout 0,/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Workout 9,/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Workout 10,/ })).toBeNull();
-    expect(screen.getByLabelText('Page 1 of 3')).toBeTruthy();
-
-    await fireEvent.press(screen.getByRole('button', { name: 'Next page of workouts' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Next page of workouts' }));
-    expect(screen.getByRole('button', { name: /^Workout 22,/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Workout 19,/ })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Next page of workouts' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Workout 4,/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Workout 5,/ })).toBeNull();
+    expect(screen.getByLabelText('Workouts, 23 in total')).toBeTruthy();
+    expect(screen.queryByLabelText(/^Page /)).toBeNull();
   });
 
-  it('shows no page controls for a short history', async () => {
-    useSessionsStore.getState().setSessions([savedSession]);
+  it('adds up the history in a summary card', async () => {
+    const second = { ...savedSession, id: 'w2', totalSets: 3, totalVolume: 1000 };
+    useSessionsStore.getState().setSessions([savedSession, second]);
     await render(<HistoryScreen />);
-    await screen.findByRole('button', { name: /Push Day/ });
-    expect(screen.queryByLabelText(/^Page /)).toBeNull();
+
+    expect(await screen.findByLabelText('Workouts: 2')).toBeTruthy();
+    expect(screen.getByLabelText('Sets: 4')).toBeTruthy();
+    expect(screen.getByLabelText('Volume: 1,400 kg')).toBeTruthy();
+    // Two workouts of 45 minutes each.
+    expect(screen.getByLabelText('Time: 1 h 30 min')).toBeTruthy();
   });
 
   it('lists saved workouts and opens one', async () => {
@@ -454,8 +558,7 @@ describe('history', () => {
       pathname: '/workouts/history/[id]',
       params: { id: 'abc123' },
     });
-    expect(screen.getByText('45 min')).toBeTruthy();
-    expect(screen.getByText('400 kg')).toBeTruthy();
+    expect(screen.getByText('45 min · 1 set · 400 kg')).toBeTruthy();
   });
 
   it('marks a workout that has not synced yet, in the list and in its summary', async () => {
@@ -500,7 +603,11 @@ describe('history', () => {
     mockParams = { id: 'abc123' };
     await render(<HistoryDetailScreen />);
 
-    expect(await screen.findByText('Set 1: 50 kg × 8')).toBeTruthy();
+    // One summary line per exercise; the sets show once it is opened.
+    expect(await screen.findByText('1/2 sets · 400 kg')).toBeTruthy();
+    expect(screen.queryByText('Set 1: 50 kg × 8')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Bench Press, 1/2 sets · 400 kg' }));
+    expect(screen.getByText('Set 1: 50 kg × 8')).toBeTruthy();
     expect(screen.getByText('Not done')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Delete workout' })).toBeTruthy();
     expect(screen.queryByText('Workout complete')).toBeNull();

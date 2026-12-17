@@ -1,7 +1,7 @@
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
-import { minTouchTarget, radius, spacing, typography, useTheme } from '@/theme';
+import { fontFamilies, minTouchTarget, radius, spacing, typography, useTheme } from '@/theme';
 
 export interface InputProps extends TextInputProps {
   label: string;
@@ -23,6 +23,7 @@ export function Input({ label, error, style, ...rest }: InputProps) {
           styles.input,
           typography.body,
           {
+            fontFamily: fontFamilies.regular,
             color: colors.text,
             backgroundColor: colors.surface,
             borderColor: error ? colors.danger : colors.borderStrong,

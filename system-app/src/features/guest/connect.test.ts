@@ -66,7 +66,7 @@ const profile: GuestProfile = {
   streak: { current: 0, best: 0, lastWorkoutDate: null },
   totals: { workouts: 1, sets: 1, volume: 1, seconds: 1 },
   achievements: {},
-  settings: { theme: 'dark', notifications: false, reminderTime: '18:00' },
+  settings: { theme: 'dark', notifications: false, reminderTime: '18:00', restSeconds: 90 },
 };
 
 const cloudWith = (over: Partial<CloudSummary> = {}): CloudSummary => ({

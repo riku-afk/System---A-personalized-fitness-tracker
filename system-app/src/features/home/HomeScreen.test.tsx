@@ -4,7 +4,7 @@ import HomeScreen from '@/app/(tabs)/index';
 import { emptyWeekPlan } from '@/features/plan/anatomy';
 import { createSession, type Session } from '@/features/sessions/logic';
 import type { PlanDay } from '@/lib/schemas';
-import { WORKOUTS_HREF } from '@/lib/routes';
+import { PROGRESS_HREF, WORKOUTS_HREF } from '@/lib/routes';
 import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
 import { useSessionStore } from '@/store/session';
@@ -17,14 +17,6 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 jest.mock('@/lib/firebase', () => ({ auth: {}, db: {} }));
-// The body diagram is heavy to render and not what these tests are about.
-jest.mock('@/components/AnatomyMap', () => {
-  const { Text } = jest.requireActual('react-native');
-  return {
-    AnatomyMap: ({ side }: { side: string }) => <Text>{`map-${side}`}</Text>,
-  };
-});
-
 // Wednesday 16 Dec 2026, 09:30 local time. The week runs Mon 14 to Sun 20.
 const NOW = new Date(2026, 11, 16, 9, 30).getTime();
 const at = (day: number, hour = 18) => new Date(2026, 11, day, hour).getTime();
@@ -105,19 +97,25 @@ describe('Home: greeting and level', () => {
     expect(screen.getByText('Morning, jane_doe.')).toBeTruthy();
   });
 
-  it('shows level 1 with an empty XP bar for a new account', async () => {
+  it('shows level 1 in the header chip for a new account, and opens Progress from it', async () => {
     seed();
     await render(<HomeScreen />);
-    expect(screen.getByText('Level 1')).toBeTruthy();
-    expect(screen.getByText('0 / 100 XP')).toBeTruthy();
-    expect(screen.getByRole('progressbar', { name: 'Level 1 progress' })).toBeTruthy();
+    expect(screen.getByText('Lv 1')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Level 1. Open progress' }));
+    expect(mockPush).toHaveBeenCalledWith(PROGRESS_HREF);
   });
 
-  it('levels up the bar from the XP total', async () => {
+  it('levels up the chip from the XP total', async () => {
     seed({ xp: 150 });
     await render(<HomeScreen />);
-    expect(screen.getByText('Level 2')).toBeTruthy();
-    expect(screen.getByText('50 / 283 XP')).toBeTruthy();
+    expect(screen.getByText('Lv 2')).toBeTruthy();
+  });
+
+  it('shows the streak, and the coin balance once Pip has hatched', async () => {
+    seed();
+    await render(<HomeScreen />);
+    expect(screen.getByLabelText('0 day streak')).toBeTruthy();
+    expect(screen.queryByLabelText(/coins\. Open Pip$/)).toBeNull();
   });
 });
 
@@ -127,9 +125,9 @@ describe('Home: empty state for a new user', () => {
     await render(<HomeScreen />);
 
     expect(screen.getByText('Welcome to System')).toBeTruthy();
-    expect(screen.getByText('No workouts logged yet this week.')).toBeTruthy();
-    expect(screen.getByLabelText('Workouts: 0')).toBeTruthy(); // not "0 / 0"
-    expect(screen.getByText(/muscles you trained light up here/)).toBeTruthy();
+    // Nothing to summarise yet: the week and coverage cards stay out of the way.
+    expect(screen.queryByText('This week')).toBeNull();
+    expect(screen.queryByText('Muscle coverage')).toBeNull();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Plan your week' }));
     expect(mockPush).toHaveBeenCalledWith(WORKOUTS_HREF);
@@ -159,8 +157,8 @@ describe('Home: today card', () => {
 
     expect(screen.getByText('Today · Wednesday')).toBeTruthy();
     expect(screen.getByText('Push Day')).toBeTruthy();
-    expect(screen.getByText('2 exercises · 6 sets')).toBeTruthy();
-    expect(screen.getByText('Chest')).toBeTruthy();
+    expect(screen.getByText('2 exercises · 6 sets · ~18 min')).toBeTruthy();
+    expect(screen.getAllByText('Chest').length).toBeGreaterThan(0);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Start workout' }));
 
@@ -168,6 +166,20 @@ describe('Home: today card', () => {
     expect(started).toMatchObject({ uid: 'u1', dayOfWeek: 'wed', title: 'Push Day' });
     expect(started?.exercises.map((e) => e.name)).toEqual(['Bench Press', 'Dips']);
     expect(mockPush).toHaveBeenCalledWith('/workouts/session');
+  });
+
+  it('previews the exercises before you start, and starts from the preview', async () => {
+    seed({ plan: { ...emptyWeekPlan(), wed: training('Push Day') } });
+    await render(<HomeScreen />);
+
+    expect(screen.queryByText('Dips')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Preview exercises' }));
+    expect(screen.getByLabelText('Bench Press. 3 × 8. Chest')).toBeTruthy();
+    expect(screen.getByLabelText('Dips. 3 × 10. Triceps')).toBeTruthy();
+
+    const starts = screen.getAllByRole('button', { name: 'Start workout' });
+    await fireEvent.press(starts[starts.length - 1]);
+    expect(useSessionStore.getState().session).toMatchObject({ dayOfWeek: 'wed' });
   });
 
   it('shows a rest day, and lets you train anyway', async () => {
@@ -271,13 +283,27 @@ describe('Home: weekly stats', () => {
     });
     await render(<HomeScreen />);
 
-    expect(screen.getByText('Sets this week')).toBeTruthy();
-    expect(screen.getByText('Resets on Monday')).toBeTruthy();
+    expect(screen.getByText('Resets on Monday.')).toBeTruthy();
     const split = screen.getByRole('image', { name: /^Sets this week\./ });
     expect(split.props.accessibilityLabel).toBe(
       'Sets this week. Upper body: 1 set, lower body: 2 sets',
     );
-    expect(screen.queryByText('No workouts logged yet this week.')).toBeNull();
+    expect(screen.queryByText(/No workouts logged yet this week/)).toBeNull();
+  });
+
+  it('says so before the first workout of the week', async () => {
+    seed({ plan });
+    await render(<HomeScreen />);
+    expect(screen.getByText(/No workouts logged yet this week/)).toBeTruthy();
+  });
+
+  it('marks each day of the week as done, missed, today, planned or rest', async () => {
+    seed({ plan, sessions: [saved(at(14))] });
+    await render(<HomeScreen />);
+    expect(screen.getByLabelText('Monday, done')).toBeTruthy();
+    expect(screen.getByLabelText('Tuesday, rest')).toBeTruthy();
+    expect(screen.getByLabelText('Wednesday, today, still to do')).toBeTruthy();
+    expect(screen.getByLabelText('Friday, planned')).toBeTruthy();
   });
 
   it('starts the split at zero before any workout', async () => {
@@ -290,15 +316,15 @@ describe('Home: weekly stats', () => {
     );
   });
 
-  it('lists the muscles still to train, and shows both body views', async () => {
+  it('ranks muscle groups by sets and names the ones still to train', async () => {
     seed({ plan, sessions: [saved(at(14))] });
     await render(<HomeScreen />);
 
-    expect(screen.getByText('map-front')).toBeTruthy();
-    expect(screen.getByText('map-back')).toBeTruthy();
-    expect(screen.getByText('Still to train')).toBeTruthy();
+    expect(screen.getByText('Muscle coverage')).toBeTruthy();
+    expect(screen.getByLabelText('Chest: 1 set')).toBeTruthy();
+    expect(screen.getByLabelText('Legs: not trained yet')).toBeTruthy();
     expect(
-      screen.getByRole('image', { name: /Muscles trained this week: Chest, Triceps/ }),
+      screen.getByText(/Shoulders, Arms, Back, Core and Legs haven't been trained this week/),
     ).toBeTruthy();
   });
 });

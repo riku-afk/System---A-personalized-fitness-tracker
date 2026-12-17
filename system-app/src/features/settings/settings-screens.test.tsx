@@ -29,6 +29,7 @@ import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
 import { useGuestStore } from '@/store/guest';
 import { usePlanStore } from '@/store/plan';
+import { usePetMotionStore } from '@/store/petMotion';
 import { useThemeStore } from '@/store/theme';
 import { useVotesStore } from '@/store/votes';
 
@@ -98,7 +99,13 @@ const profile = (settings: Partial<UserProfile['settings']> = {}): UserProfile =
   streak: { current: 0, best: 0, lastWorkoutDate: null },
   totals: { workouts: 0, sets: 0, volume: 0, seconds: 0 },
   achievements: {},
-  settings: { theme: 'system', notifications: false, reminderTime: '18:00', ...settings },
+  settings: {
+    theme: 'system',
+    notifications: false,
+    reminderTime: '18:00',
+    restSeconds: 90,
+    ...settings,
+  },
 });
 
 const signedIn = (settings: Partial<UserProfile['settings']> = {}) =>
@@ -126,7 +133,9 @@ beforeEach(() => {
 describe('SettingsScreen', () => {
   it('shows the account and links to profile, password, privacy and terms', async () => {
     await render(<SettingsScreen />);
-    expect(screen.getByText('jane · jane@example.com')).toBeOnTheScreen();
+    expect(screen.getByText('jane')).toBeOnTheScreen();
+    expect(screen.getByText('jane@example.com')).toBeOnTheScreen();
+    expect(screen.getByText(/^Level \d+ · [\d,]+ XP$/)).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Edit profile' }));
     expect(mockPush).toHaveBeenCalledWith(SETTINGS_PROFILE_HREF);
@@ -196,6 +205,41 @@ describe('SettingsScreen', () => {
     expect(screen.queryByRole('button', { name: 'Change password' })).toBeNull();
   });
 
+  describe('Pip animation', () => {
+    it('switches "Always animate Pip" on and off, and remembers it', async () => {
+      useAuthStore.setState({
+        profile: { ...profile(), pet: newPet('Mochi', Date.now()) },
+      });
+      usePetMotionStore.setState({ alwaysAnimate: false });
+      await render(<SettingsScreen />);
+      const toggle = screen.getByRole('switch', { name: 'Always animate Pip' });
+      expect(toggle).not.toBeChecked();
+
+      await fireEvent.press(toggle);
+      expect(usePetMotionStore.getState().alwaysAnimate).toBe(true);
+      expect(screen.getByRole('switch', { name: 'Always animate Pip' })).toBeChecked();
+
+      await fireEvent.press(screen.getByRole('switch', { name: 'Always animate Pip' }));
+      expect(usePetMotionStore.getState().alwaysAnimate).toBe(false);
+    });
+  });
+
+  describe('rest between sets', () => {
+    it('shows the current rest and saves a new one', async () => {
+      signedIn({ restSeconds: 120 });
+      await render(<SettingsScreen />);
+      expect(screen.getByRole('radio', { name: '2 min' })).toBeSelected();
+
+      await fireEvent.press(screen.getByRole('radio', { name: '3 min' }));
+      expect(mockUpdateSettings).toHaveBeenCalledWith('u1', { restSeconds: 180 });
+    });
+
+    it('starts on 90 seconds', async () => {
+      await render(<SettingsScreen />);
+      expect(screen.getByRole('radio', { name: '90s' })).toBeSelected();
+    });
+  });
+
   describe('theme', () => {
     it('applies the choice now and saves it to the profile', async () => {
       await render(<SettingsScreen />);
@@ -219,11 +263,11 @@ describe('SettingsScreen', () => {
   });
 
   describe('workout reminders', () => {
-    it('turns on after permission is granted, then shows the time picker', async () => {
+    it('turns on after permission is granted; the time picker waits until then', async () => {
       await render(<SettingsScreen />);
-      expect(screen.queryByRole('button', { name: 'Later by 15 minutes' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Later by 15 minutes' })).toBeDisabled();
 
-      await fireEvent(screen.getByLabelText('Workout reminders'), 'valueChange', true);
+      await fireEvent.press(screen.getByRole('switch', { name: 'Workout reminders' }));
 
       await waitFor(() =>
         expect(mockUpdateSettings).toHaveBeenCalledWith('u1', { notifications: true }),
@@ -245,7 +289,7 @@ describe('SettingsScreen', () => {
     it('stays off and explains when the user denies permission', async () => {
       mockPermission.mockResolvedValue('denied');
       await render(<SettingsScreen />);
-      await fireEvent(screen.getByLabelText('Workout reminders'), 'valueChange', true);
+      await fireEvent.press(screen.getByRole('switch', { name: 'Workout reminders' }));
 
       await waitFor(() =>
         expect(showError).toHaveBeenCalledWith('Notifications are off', expect.any(String)),
@@ -256,7 +300,7 @@ describe('SettingsScreen', () => {
     it('stays off when reminders are not available in this build', async () => {
       mockPermission.mockResolvedValue('unavailable');
       await render(<SettingsScreen />);
-      await fireEvent(screen.getByLabelText('Workout reminders'), 'valueChange', true);
+      await fireEvent.press(screen.getByRole('switch', { name: 'Workout reminders' }));
 
       await waitFor(() =>
         expect(showError).toHaveBeenCalledWith('Reminders unavailable', expect.any(String)),
@@ -267,7 +311,7 @@ describe('SettingsScreen', () => {
     it('turns off without asking for permission', async () => {
       signedIn({ notifications: true });
       await render(<SettingsScreen />);
-      await fireEvent(screen.getByLabelText('Workout reminders'), 'valueChange', false);
+      await fireEvent.press(screen.getByRole('switch', { name: 'Workout reminders' }));
 
       await waitFor(() =>
         expect(mockUpdateSettings).toHaveBeenCalledWith('u1', { notifications: false }),
@@ -695,7 +739,7 @@ describe('Guest account screens', () => {
       streak: { current: 0, best: 0, lastWorkoutDate: null },
       totals: { workouts: 0, sets: 0, volume: 0, seconds: 0 },
       achievements: {},
-      settings: { theme: 'system', notifications: false, reminderTime: '18:00' },
+      settings: { theme: 'system', notifications: false, reminderTime: '18:00', restSeconds: 90 },
     });
     await render(<EditProfileScreen />);
     expect(screen.queryByText(/cannot be changed here/)).toBeNull();

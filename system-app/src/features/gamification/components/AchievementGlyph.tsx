@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { radius, useTheme } from '@/theme';
 
-const GLYPHS = {
+export const GLYPHS = {
   workouts: require('../../../../assets/system/achievements/workouts.png'),
   sets: require('../../../../assets/system/achievements/sets.png'),
   volume: require('../../../../assets/system/achievements/volume.png'),
@@ -13,7 +13,7 @@ const GLYPHS = {
   sunrise: require('../../../../assets/system/achievements/sunrise.png'),
 } as const;
 
-type Glyph = keyof typeof GLYPHS;
+export type Glyph = keyof typeof GLYPHS;
 
 /** Which glyph a badge uses, by id family: `workouts-10` and `first-workout` share one. */
 export function glyphFor(id: string): Glyph {

@@ -135,7 +135,12 @@ describe('guest profile', () => {
     const profile = toUserProfile(useGuestStore.getState().profile!);
     expect(profile.username).toBe('new_name');
     expect(profile.sex).toBe('female');
-    expect(profile.settings).toEqual({ theme: 'dark', notifications: true, reminderTime: '18:00' });
+    expect(profile.settings).toEqual({
+      theme: 'dark',
+      notifications: true,
+      reminderTime: '18:00',
+      restSeconds: 90,
+    });
   });
 });
 

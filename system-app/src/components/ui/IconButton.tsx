@@ -7,6 +7,9 @@ import { minTouchTarget, radius, useTheme } from '@/theme';
 const GLYPHS = {
   history: ['M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8', 'M3 3v5h5', 'M12 7v5l4 2'],
   back: ['m15 18-6-6 6-6'],
+  list: ['M9 6.5h11', 'M9 12h11', 'M9 17.5h11', 'M4.5 6.5h.01', 'M4.5 12h.01', 'M4.5 17.5h.01'],
+  plus: ['M12 5v14', 'M5 12h14'],
+  down: ['m6 10 6 6 6-6'],
   help: [
     'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18',
     'M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3',

@@ -54,6 +54,8 @@ export interface ScreenScroll {
   getMetrics: () => ScrollMetrics;
   /** Calls `listener` on every scroll. Returns a function that stops listening. */
   onScroll: (listener: () => void) => () => void;
+  /** Stops the page from scrolling (true) or lets it scroll again (false), e.g. during a drag. */
+  setScrollLocked: (locked: boolean) => void;
 }
 
 export interface ScrollMetrics {
@@ -69,6 +71,7 @@ const NO_SCROLL: ScreenScroll = {
   onContentChange: () => () => undefined,
   getMetrics: () => ({ offset: 0, viewport: 0, content: 0 }),
   onScroll: () => () => undefined,
+  setScrollLocked: () => undefined,
 };
 
 /** Exported for tests, which stand in for a scrolling Screen. */
@@ -90,8 +93,10 @@ export function useScrollKeeper() {
   const contentRef = useRef(0);
   const [listeners] = useState(() => new Set<() => void>());
   const [scrollListeners] = useState(() => new Set<() => void>());
+  const [locked, setLocked] = useState(false);
 
   const [api] = useState<ScreenScroll>(() => ({
+    setScrollLocked: setLocked,
     getOffset: () => offsetRef.current,
     measure: (anchor, onMeasured) => {
       const scrollView = ref.current;
@@ -147,7 +152,7 @@ export function useScrollKeeper() {
     },
   }));
 
-  return { ref, api, scrollProps };
+  return { ref, api, scrollProps: { ...scrollProps, scrollEnabled: !locked } };
 }
 
 /** Base screen: safe area, themed background, padding and keyboard handling. */
@@ -160,12 +165,13 @@ export function Screen({
   const { colors, scheme } = useTheme();
   const { width } = useWindowDimensions();
   const tabBarHeight = useTabBarStore((s) => s.height);
+  const dockHeight = useTabBarStore((s) => s.dockHeight);
   // 16 dp gutters on small phones, 20 dp from 360 dp wide. Leave room for the floating tab bar.
   const gutter = width >= 360 ? spacing.screen : spacing.lg;
   const contentStyle = {
     padding: gutter,
     gap: spacing.xl,
-    paddingBottom: tabBarHeight > 0 ? tabBarHeight + 18 : gutter,
+    paddingBottom: tabBarHeight > 0 ? tabBarHeight + dockHeight + 18 : gutter,
   };
   const { ref: scrollRef, api: scrollApi, scrollProps } = useScrollKeeper();
 

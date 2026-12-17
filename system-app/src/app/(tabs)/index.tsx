@@ -1,39 +1,39 @@
 import { format } from 'date-fns';
 import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { DataCard, Segments } from '@/components/ui/DataCard';
 import { Pip } from '@/components/Pip';
-import { Button, Card, Screen, ScreenHeader, Text } from '@/components/ui';
-import { PipCard } from '@/features/pet/PipCard';
+import { Button, Screen, ScreenHeader, Text } from '@/components/ui';
 import { MyAvatar } from '@/features/avatars/components/MyAvatar';
 import { QuestsCard } from '@/features/gamification/components/QuestsCard';
-import { XpBar } from '@/features/gamification/components/XpBar';
 import { levelProgress } from '@/features/gamification/levels';
 import { dailyQuest, weeklyQuests } from '@/features/gamification/quests';
+import { HomeChips } from '@/features/home/components/HomeChips';
 import { MuscleCoverageCard } from '@/features/home/components/MuscleCoverageCard';
-import { TodayCard, TodayPanel } from '@/features/home/components/TodayCard';
-import { UpperLowerSplit } from '@/features/home/components/UpperLowerSplit';
+import { TodayPanel, TodayCard } from '@/features/home/components/TodayCard';
+import { WeekCard } from '@/features/home/components/WeekCard';
 import { deriveToday } from '@/features/home/today';
+import { weekDays } from '@/features/home/week';
 import { hasAnyTraining } from '@/features/plan/anatomy';
-import { StatTile } from '@/features/sessions/components/StatTile';
-import { formatDuration } from '@/features/sessions/logic';
+import { PipCard } from '@/features/pet/PipCard';
+import { usePet } from '@/features/pet/usePet';
 import {
   greeting,
   sessionToday,
+  setsByGroup,
   streakStats,
-  trainedMuscleCounts,
   weekStats,
 } from '@/features/sessions/stats';
 import { useStartWorkout } from '@/features/sessions/useStartWorkout';
 import { dayKeyFromDate } from '@/lib/dates';
-import { PIP_HREF, PROGRESS_HREF, WORKOUTS_HREF } from '@/lib/routes';
+import { PIP_HREF, PROGRESS_HREF, SETTINGS_HREF, WORKOUTS_HREF } from '@/lib/routes';
 import { useNow } from '@/lib/useNow';
 import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
 import { useSessionsStore } from '@/store/sessions';
 import { featurePanel, spacing } from '@/theme';
 
+/** Home: what to do now (Today), then how the week is going, Pip, quests and muscle coverage. */
 export default function HomeScreen() {
   const router = useRouter();
   const profile = useAuthStore((s) => s.profile);
@@ -42,6 +42,7 @@ export default function HomeScreen() {
   const sessions = useSessionsStore((s) => s.sessions);
   const sessionsLoaded = useSessionsStore((s) => s.loaded);
   const { active, start, resume } = useStartWorkout();
+  const pet = usePet();
 
   // Refreshes every minute, so the greeting and "today" roll over at midnight.
   const nowMs = useNow(60_000);
@@ -50,7 +51,6 @@ export default function HomeScreen() {
 
   const stats = weekStats(sessions, plan, now);
   const streak = streakStats(sessions, plan, now);
-  const muscleCounts = trainedMuscleCounts(sessions, now);
   const todayState = deriveToday({
     planLoaded,
     plan,
@@ -64,17 +64,31 @@ export default function HomeScreen() {
 
   return (
     <Screen>
-      <ScreenHeader
-        eyebrow={format(now, 'EEEE · d MMMM')}
-        title={`${greeting(now.getHours())
-          .replace('Good ', '')
-          .replace(/^./, (c) => c.toUpperCase())}, ${profile?.username ?? 'Athlete'}.`}
-        trailing={<MyAvatar size={56} />}
-      />
-
-      <Card>
-        <XpBar progress={progress} />
-      </Card>
+      <View style={styles.top}>
+        <ScreenHeader
+          eyebrow={format(now, 'EEEE · d MMMM')}
+          title={`${greeting(now.getHours())
+            .replace('Good ', '')
+            .replace(/^./, (c) => c.toUpperCase())}, ${profile?.username ?? 'Athlete'}.`}
+          trailing={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Profile and settings"
+              onPress={() => router.push(SETTINGS_HREF)}
+              hitSlop={6}
+            >
+              <MyAvatar size={52} />
+            </Pressable>
+          }
+        />
+        <HomeChips
+          progress={progress}
+          streak={streak.current}
+          coins={pet ? pet.coins : null}
+          onOpenProgress={() => router.push(PROGRESS_HREF)}
+          onOpenPip={() => router.push(PIP_HREF)}
+        />
+      </View>
 
       {isNewUser ? (
         <TodayPanel>
@@ -112,91 +126,28 @@ export default function HomeScreen() {
         />
       )}
 
+      {isNewUser ? null : (
+        <WeekCard days={weekDays(plan, sessions, now)} stats={stats} streak={streak} />
+      )}
+
       <PipCard onOpen={() => router.push(PIP_HREF)} />
 
-      <View style={styles.week}>
-        <Text variant="heading" accessibilityRole="header">
-          This week
-        </Text>
-        <DataCard style={styles.splitCard}>
-          <View style={styles.splitHeader}>
-            <Text variant="eyebrow" color="textSecondary">
-              Sets this week
-            </Text>
-            <Text variant="caption" color="textSecondary">
-              Resets on Monday
-            </Text>
-          </View>
-          <UpperLowerSplit sets={stats.setsByRegion} />
-        </DataCard>
-        {stats.workouts === 0 && (
-          <Text color="textSecondary">No workouts logged yet this week.</Text>
-        )}
-        <View style={styles.grid}>
-          <StatTile
-            label="Workouts"
-            value={stats.planned ? `${stats.workouts} / ${stats.planned}` : String(stats.workouts)}
-            style={styles.tile}
-          >
-            <Segments
-              filled={Array.from({ length: stats.planned }, (_, i) => i < stats.workouts)}
-            />
-          </StatTile>
-          <StatTile label="Sets" value={String(stats.sets)} style={styles.tile}>
-            <Text variant="caption" color="textSecondary">
-              Across {stats.workouts} {stats.workouts === 1 ? 'workout' : 'workouts'}
-            </Text>
-          </StatTile>
-        </View>
-        <View
-          style={styles.duration}
-          accessible
-          accessibilityLabel={`Time trained: ${formatDuration(stats.seconds)}`}
-        >
-          <Text variant="caption" color="textSecondary">
-            Time trained
-          </Text>
-          <Text variant="label">{formatDuration(stats.seconds)}</Text>
-        </View>
-        <View style={styles.grid}>
-          <StatTile
-            label="Streak"
-            value={`${streak.current} ${streak.current === 1 ? 'day' : 'days'}`}
-            style={styles.tile}
-          />
-          <StatTile
-            label="Best streak"
-            value={`${streak.best} ${streak.best === 1 ? 'day' : 'days'}`}
-            style={styles.tile}
-          />
-        </View>
-      </View>
-
-      <MuscleCoverageCard sex={profile?.sex ?? 'male'} counts={muscleCounts} />
-
       {isNewUser ? null : (
-        <QuestsCard
-          daily={dailyQuest(plan, sessions, now)}
-          weekly={weeklyQuests(plan, sessions, now)}
-          onOpen={() => router.push(PROGRESS_HREF)}
-        />
+        <>
+          <QuestsCard
+            daily={dailyQuest(plan, sessions, now)}
+            weekly={weeklyQuests(plan, sessions, now)}
+            onOpen={() => router.push(PROGRESS_HREF)}
+          />
+          <MuscleCoverageCard sets={setsByGroup(sessions, now)} />
+        </>
       )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  splitCard: { gap: spacing.md },
-  splitHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  duration: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-  },
+  top: { gap: spacing.lg },
   welcome: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   welcomeText: { flex: 1, gap: spacing.xs },
-  week: { gap: spacing.md },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  tile: { flexBasis: '47%' },
 });

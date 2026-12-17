@@ -6,6 +6,7 @@ import { GUEST_UID } from '@/features/guest/guestUser';
 import type { DayKey } from '@/lib/dates';
 import { newId } from '@/lib/ids';
 import {
+  DEFAULT_REST_SECONDS,
   normalizeUsername,
   PLAN_BACKUPS_KEPT,
   profileEditSchema,
@@ -88,7 +89,12 @@ export function createGuestProfile(input: {
     coins: 0,
     lastRewardDay: 0,
     pet: null,
-    settings: { theme: 'system', notifications: false, reminderTime: '18:00' },
+    settings: {
+      theme: 'system',
+      notifications: false,
+      reminderTime: '18:00',
+      restSeconds: DEFAULT_REST_SECONDS,
+    },
   });
 }
 

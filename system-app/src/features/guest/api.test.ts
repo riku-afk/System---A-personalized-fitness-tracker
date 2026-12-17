@@ -95,7 +95,7 @@ const profileDoc = (over: Record<string, unknown> = {}) => ({
   streak: { current: 2, best: 5, lastWorkoutDate: '2026-12-01' },
   totals: { workouts: 3, sets: 30, volume: 3000, seconds: 3600 },
   achievements: { first: '2026-11-01' },
-  settings: { theme: 'system', notifications: false, reminderTime: '18:00' },
+  settings: { theme: 'system', notifications: false, reminderTime: '18:00', restSeconds: 90 },
   ...over,
 });
 
@@ -132,7 +132,7 @@ const guestProfile: GuestProfile = {
   streak: { current: 1, best: 1, lastWorkoutDate: '2026-12-10' },
   totals: { workouts: 2, sets: 2, volume: 800, seconds: 5400 },
   achievements: { first: '2026-12-01', volume: '2026-12-10' },
-  settings: { theme: 'dark', notifications: true, reminderTime: '07:00' },
+  settings: { theme: 'dark', notifications: true, reminderTime: '07:00', restSeconds: 90 },
 };
 
 const T0 = new Date('2026-06-01T10:00:00Z').getTime();

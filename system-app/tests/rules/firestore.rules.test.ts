@@ -420,12 +420,20 @@ describe('users', () => {
       await assertSucceeds(updateDoc(ref, { 'settings.reminderTime': '06:30' }));
     });
 
+    it('lets the owner set the rest between sets', async () => {
+      const ref = doc(asUser(ALICE), 'users', 'alice');
+      await assertSucceeds(updateDoc(ref, { 'settings.restSeconds': 120 }));
+    });
+
     it.each([
       ['an unknown theme', { 'settings.theme': 'neon' }],
       ['notifications that are not a boolean', { 'settings.notifications': 'yes' }],
       ['a reminder time that is not HH:mm', { 'settings.reminderTime': '6pm' }],
       ['a reminder hour of 24', { 'settings.reminderTime': '24:00' }],
       ['a reminder minute of 60', { 'settings.reminderTime': '10:60' }],
+      ['a rest that is not a whole number', { 'settings.restSeconds': 90.5 }],
+      ['a rest of under 15 seconds', { 'settings.restSeconds': 5 }],
+      ['a rest of over 10 minutes', { 'settings.restSeconds': 601 }],
       ['settings that are not a map', { settings: 'dark' }],
     ])('rejects %s', async (_label, over) => {
       await assertFails(updateDoc(doc(asUser(ALICE), 'users', 'alice'), over));

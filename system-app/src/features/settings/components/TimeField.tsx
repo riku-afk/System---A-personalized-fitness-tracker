@@ -7,13 +7,15 @@ import {
   parseReminderTime,
   shiftReminderTime,
 } from '@/features/settings/reminders';
-import { minTouchTarget, radius, spacing, useTheme } from '@/theme';
+import { fontFamilies, minTouchTarget, spacing, useTheme } from '@/theme';
 
 export interface TimeFieldProps {
   label: string;
   /** `HH:mm`, 24-hour. */
   value: string;
   onChange: (value: string) => void;
+  /** Dimmed and not touchable, for when reminders are off. */
+  disabled?: boolean;
 }
 
 const STEPS = [
@@ -27,7 +29,7 @@ const STEPS = [
  * Time picker built from steps, so it looks and behaves the same on Android,
  * iOS and web (the native time pickers do not run on web).
  */
-export function TimeField({ label, value, onChange }: TimeFieldProps) {
+export function TimeField({ label, value, onChange, disabled = false }: TimeFieldProps) {
   const { colors } = useTheme();
   const time = parseReminderTime(value);
 
@@ -38,25 +40,23 @@ export function TimeField({ label, value, onChange }: TimeFieldProps) {
       key={item.minutes}
       accessibilityRole="button"
       accessibilityLabel={item.spoken}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={() => step(item.minutes)}
-      style={[
-        styles.step,
-        { backgroundColor: colors.surfaceAlt, borderColor: colors.borderStrong },
-      ]}
+      style={[styles.step, { backgroundColor: colors.surfaceAlt }]}
     >
-      <Text variant="label">{item.short}</Text>
+      <Text variant="label" style={styles.stepText}>
+        {item.short}
+      </Text>
     </Pressable>
   );
 
   return (
-    <View style={styles.wrapper}>
-      <Text variant="label" color="textSecondary">
-        {label}
-      </Text>
+    <View style={[styles.wrapper, disabled && styles.disabled]}>
+      <Text style={styles.label}>{label}</Text>
       <View style={styles.row}>
         {STEPS.slice(0, 2).map(button)}
         <Text
-          variant="heading"
           accessibilityLabel={`${label}: ${displayReminderTime(value)}`}
           accessibilityLiveRegion="polite"
           style={styles.time}
@@ -70,16 +70,18 @@ export function TimeField({ label, value, onChange }: TimeFieldProps) {
 }
 
 const styles = StyleSheet.create({
-  wrapper: { gap: spacing.xs },
+  wrapper: { gap: 10 },
+  disabled: { opacity: 0.4 },
+  label: { fontSize: 15.5, lineHeight: 21, fontFamily: fontFamilies.medium },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   step: {
     minHeight: minTouchTarget,
     minWidth: minTouchTarget,
     paddingHorizontal: spacing.sm,
-    borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  time: { flex: 1, textAlign: 'center' },
+  stepText: { fontSize: 13, fontFamily: fontFamilies.semibold },
+  time: { flex: 1, textAlign: 'center', fontSize: 20, fontFamily: fontFamilies.monoBold },
 });

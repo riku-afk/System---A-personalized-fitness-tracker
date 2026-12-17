@@ -7,7 +7,7 @@ import { useAuthStore } from '@/store/auth';
 import { useOutboxStore } from '../outbox';
 import { syncPendingWorkouts } from '../syncWorkouts';
 import { finishedWorkout } from '../testUtils';
-import { SyncGroup } from './SyncGroup';
+import { SyncRow } from './SyncRow';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -39,29 +39,32 @@ beforeEach(() => {
   useAuthStore.setState({ user: { uid: 'u1' } as never });
 });
 
-describe('SyncGroup', () => {
-  it('shows nothing when everything is synced', async () => {
-    await render(<SyncGroup />);
-    expect(screen.queryByText('Sync')).toBeNull();
+describe('SyncRow', () => {
+  it('says everything is saved when nothing is waiting', async () => {
+    await render(<SyncRow />);
+    expect(screen.getByText('Sync')).toBeTruthy();
+    expect(screen.getByText('All workouts saved to your account')).toBeTruthy();
+    expect(screen.getByLabelText('Up to date')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Sync now' })).toBeNull();
   });
 
   it('says how many workouts are waiting', async () => {
     queue(2);
-    await render(<SyncGroup />);
+    await render(<SyncRow />);
     expect(screen.getByText('2 workouts waiting to sync')).toBeTruthy();
-    expect(screen.getByRole('header', { name: 'Sync' })).toBeTruthy();
+    expect(screen.queryByLabelText('Up to date')).toBeNull();
   });
 
   it('uses the singular for one', async () => {
     queue(1);
-    await render(<SyncGroup />);
+    await render(<SyncRow />);
     expect(screen.getByText('1 workout waiting to sync')).toBeTruthy();
   });
 
   it('syncs on demand and confirms when everything is saved', async () => {
     queue(1);
     mockSync.mockResolvedValue({ synced: [], remaining: 0 });
-    await render(<SyncGroup />);
+    await render(<SyncRow />);
     await fireEvent.press(screen.getByRole('button', { name: 'Sync now' }));
     await waitFor(() => expect(showSuccess).toHaveBeenCalledWith('All workouts synced'));
     expect(mockSync).toHaveBeenCalledWith('u1', { force: true });
@@ -70,7 +73,7 @@ describe('SyncGroup', () => {
   it('reassures the user when it cannot sync yet', async () => {
     queue(1);
     mockSync.mockResolvedValue({ synced: [], remaining: 1 });
-    await render(<SyncGroup />);
+    await render(<SyncRow />);
     await fireEvent.press(screen.getByRole('button', { name: 'Sync now' }));
     await waitFor(() =>
       expect(showInfo).toHaveBeenCalledWith('Could not sync yet', expect.stringMatching(/safe/)),
@@ -80,7 +83,7 @@ describe('SyncGroup', () => {
   it('cannot sync while offline', async () => {
     queue(1);
     jest.mocked(useOffline).mockReturnValue(true);
-    await render(<SyncGroup />);
+    await render(<SyncRow />);
     expect(screen.getByRole('button', { name: 'Sync now' })).toBeDisabled();
     expect(screen.getByText(/You are offline/)).toBeTruthy();
   });

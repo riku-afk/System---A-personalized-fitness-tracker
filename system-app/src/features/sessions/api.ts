@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   limit,
   onSnapshot,
   orderBy,
@@ -82,6 +83,25 @@ export function subscribeToSessions(
     },
     onError,
   );
+}
+
+/**
+ * Every saved workout, newest first, not only the latest `HISTORY_LIMIT`. Read once on demand
+ * (it costs a read per workout), for totals that must cover the whole history.
+ */
+export async function fetchAllSessions(uid: string): Promise<Session[]> {
+  if (isGuestUid(uid)) {
+    let all: Session[] = [];
+    subscribeToGuestSessions((sessions) => (all = sessions))();
+    return all;
+  }
+  const snapshot = await getDocs(query(sessionsCollection(uid), orderBy('startedAt', 'desc')));
+  const sessions: Session[] = [];
+  for (const document of snapshot.docs) {
+    const session = parseSession(document.id, document.data({ serverTimestamps: 'estimate' }));
+    if (session) sessions.push(session);
+  }
+  return sessions;
 }
 
 /**

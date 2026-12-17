@@ -1,11 +1,43 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Card, Text } from '@/components/ui';
+import { Card, Glyph, Text } from '@/components/ui';
 import { QuestRow } from '@/features/gamification/components/QuestRow';
 import type { Quest } from '@/features/gamification/quests';
-import { spacing } from '@/theme';
+import { spacing, useTheme } from '@/theme';
 
-/** Home summary: today's quest and how many weekly quests are done. Opens Progress. */
+/** A short list of quests separated by hairlines. */
+export function QuestList({ daily, weekly }: { daily: Quest | null; weekly: readonly Quest[] }) {
+  const { colors } = useTheme();
+  return (
+    <View>
+      <Text variant="eyebrow" color="textSecondary">
+        Today
+      </Text>
+      {daily ? (
+        <QuestRow quest={daily} claim="daily" />
+      ) : (
+        <Text color="textSecondary" style={styles.empty}>
+          No quest today. Rest up.
+        </Text>
+      )}
+      <Text variant="eyebrow" color="textSecondary" style={styles.weekLabel}>
+        This week
+      </Text>
+      {weekly.map((quest, i) => (
+        <View
+          key={quest.id}
+          style={
+            i > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }
+          }
+        >
+          <QuestRow quest={quest} claim="weekly" />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Home: today's quest and this week's, with coin claims. Opens Progress. */
 export function QuestsCard({
   daily,
   weekly,
@@ -15,7 +47,7 @@ export function QuestsCard({
   weekly: readonly Quest[];
   onOpen: () => void;
 }) {
-  const weeklyDone = weekly.filter((q) => q.done).length;
+  const { colors } = useTheme();
   return (
     <Card>
       <View style={styles.head}>
@@ -27,20 +59,15 @@ export function QuestsCard({
           accessibilityLabel="See all quests and badges"
           onPress={onOpen}
           hitSlop={8}
+          style={styles.link}
         >
           <Text variant="label" color="primary">
             See all
           </Text>
+          <Glyph name="chevronRight" size={14} color={colors.primary} />
         </Pressable>
       </View>
-      {daily ? (
-        <QuestRow quest={daily} claim="daily" />
-      ) : (
-        <Text color="textSecondary">No quest today. Rest up.</Text>
-      )}
-      <Text variant="caption" color="textSecondary">
-        {weeklyDone} of {weekly.length} weekly quests done
-      </Text>
+      <QuestList daily={daily} weekly={weekly} />
     </Card>
   );
 }
@@ -52,4 +79,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.md,
   },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  empty: { paddingVertical: spacing.md },
+  weekLabel: { marginTop: spacing.sm },
 });

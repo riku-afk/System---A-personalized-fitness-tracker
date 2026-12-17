@@ -8,7 +8,8 @@ export default function WorkoutsLayout() {
     <Stack>
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="[day]" options={{ title: 'Edit day', ...backOptions(WORKOUTS_HREF) }} />
-      <Stack.Screen name="session" options={{ title: 'Workout', ...backOptions(WORKOUTS_HREF) }} />
+      {/* The screen draws its own top bar: minimise, clock and Finish. */}
+      <Stack.Screen name="session" options={{ title: 'Workout', headerShown: false }} />
       <Stack.Screen
         name="history/index"
         options={{ title: 'History', ...backOptions(WORKOUTS_HREF) }}

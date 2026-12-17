@@ -3,7 +3,7 @@
  * value from here (see CLAUDE.md), so light and dark mode stay in sync.
  */
 
-import { Platform } from 'react-native';
+import { fontFamilies } from './fonts';
 
 export const spacing = {
   xs: 4,
@@ -21,7 +21,8 @@ export const radius = {
   sm: 8,
   md: 12,
   lg: 16,
-  /** Feature cards (Today, level). */
+  /** Cards and the lime feature panel (Today, level). */
+  card: 20,
   feature: 20,
   xl: 24,
   pill: 999,
@@ -32,17 +33,10 @@ export const minTouchTarget = 48;
 /** Smallest target for secondary controls such as chips and close buttons. */
 export const compactTouchTarget = 44;
 
-/** Monospace face for small labels above titles. */
-const mono = Platform.select({
-  ios: 'Menlo',
-  android: 'monospace',
-  default: 'ui-monospace, monospace',
-});
-
 export const typography = {
-  display: { fontSize: 32, lineHeight: 38, fontWeight: '800' },
-  title: { fontSize: 24, lineHeight: 30, fontWeight: '700' },
-  heading: { fontSize: 18, lineHeight: 24, fontWeight: '600' },
+  display: { fontSize: 32, lineHeight: 38, fontWeight: '800', letterSpacing: -0.96 },
+  title: { fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.5 },
+  heading: { fontSize: 18, lineHeight: 24, fontWeight: '600', letterSpacing: -0.2 },
   body: { fontSize: 16, lineHeight: 22, fontWeight: '400' },
   label: { fontSize: 14, lineHeight: 18, fontWeight: '600' },
   caption: { fontSize: 12, lineHeight: 16, fontWeight: '400' },
@@ -53,7 +47,7 @@ export const typography = {
     fontWeight: '700',
     letterSpacing: 1,
     textTransform: 'uppercase',
-    fontFamily: mono,
+    fontFamily: fontFamilies.monoBold,
   },
 } as const;
 
@@ -82,6 +76,8 @@ export interface Palette {
   text: string;
   textSecondary: string;
   primary: string;
+  /** A faint wash of `primary`, for selected rows, earned badges and active tab pills. */
+  primarySoft: string;
   onPrimary: string;
   danger: string;
   onDanger: string;
@@ -109,6 +105,7 @@ export const lightPalette: Palette = {
   text: '#182319',
   textSecondary: '#4D5E50',
   primary: '#345518',
+  primarySoft: 'rgba(52, 85, 24, 0.10)',
   onPrimary: '#FFFFFF',
   danger: '#A42622',
   onDanger: '#FFFFFF',
@@ -131,6 +128,7 @@ export const darkPalette: Palette = {
   text: '#F2F5EB',
   textSecondary: '#AAB7AA',
   primary: '#D9F76D',
+  primarySoft: 'rgba(217, 247, 109, 0.12)',
   onPrimary: '#17210D',
   danger: '#FF918A',
   onDanger: '#22100E',

@@ -156,3 +156,28 @@ export function sortSplits(splits: readonly Split[], sort: SplitSort): Split[] {
     sort === 'top' ? b.score - a.score || time(b) - time(a) : time(b) - time(a),
   );
 }
+
+// ---- In use ----------------------------------------------------------------
+
+/**
+ * True when the weekly plan is this split: the same training and rest days, with the same titles
+ * and the same exercises in the same order. Sets, reps and weights are left out, so tuning a
+ * split to your own numbers does not make it stop being the one you follow. The app keeps no
+ * record of which split was applied, so this is read from the plan itself.
+ */
+export function planMatchesSplit(plan: WeekPlan, days: SplitDays): boolean {
+  let training = 0;
+  for (const key of DAY_KEYS) {
+    const mine = plan[key];
+    const theirs = days[key];
+    const mineRests = !mine || mine.restDay;
+    const theirsRests = !theirs || theirs.restDay;
+    if (mineRests !== theirsRests) return false;
+    if (!mine || !theirs || mine.restDay) continue;
+    training += 1;
+    if (mine.title !== theirs.title) return false;
+    if (mine.exercises.length !== theirs.exercises.length) return false;
+    if (mine.exercises.some((e, i) => e.name !== theirs.exercises[i].name)) return false;
+  }
+  return training > 0;
+}

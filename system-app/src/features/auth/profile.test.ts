@@ -27,7 +27,7 @@ describe('profileFromData', () => {
       xp: 120,
       level: 2,
       streak: { current: 3, best: 5, lastWorkoutDate: '2026-12-13' },
-      settings: { theme: 'dark', notifications: true, reminderTime: '07:30' },
+      settings: { theme: 'dark', notifications: true, reminderTime: '07:30', restSeconds: 90 },
       totals: { workouts: 0, sets: 0, volume: 0, seconds: 0 },
       achievements: {},
       coins: 0,
@@ -60,7 +60,7 @@ describe('profileFromData', () => {
       streak: { current: 0, best: 0, lastWorkoutDate: null },
       totals: { workouts: 0, sets: 0, volume: 0, seconds: 0 },
       achievements: {},
-      settings: { theme: 'system', notifications: false, reminderTime: '18:00' },
+      settings: { theme: 'system', notifications: false, reminderTime: '18:00', restSeconds: 90 },
     });
   });
 
@@ -71,6 +71,17 @@ describe('profileFromData', () => {
     ['not an object', null],
   ])('returns null for %s', (_label, data) => {
     expect(profileFromData('uid1', data)).toBeNull();
+  });
+
+  it('reads the rest between sets, and falls back to 90 seconds for a value that is not valid', () => {
+    const read = (restSeconds: unknown) =>
+      profileFromData('uid1', { ...complete, settings: { ...complete.settings, restSeconds } })
+        ?.settings.restSeconds;
+    expect(read(120)).toBe(120);
+    expect(read(5)).toBe(90);
+    expect(read(90.5)).toBe(90);
+    expect(read('2 min')).toBe(90);
+    expect(read(undefined)).toBe(90);
   });
 
   it('falls back to the system theme for an unknown value', () => {

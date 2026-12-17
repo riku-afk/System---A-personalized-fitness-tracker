@@ -265,6 +265,15 @@ describe('settingsPatchSchema', () => {
     ).toBe(true);
   });
 
+  it('accepts a rest between sets of 15 seconds to 10 minutes, in whole seconds', () => {
+    for (const restSeconds of [15, 90, 600]) {
+      expect(settingsPatchSchema.safeParse({ restSeconds }).success).toBe(true);
+    }
+    for (const restSeconds of [14, 601, 90.5, '90']) {
+      expect(settingsPatchSchema.safeParse({ restSeconds }).success).toBe(false);
+    }
+  });
+
   it('rejects invalid values', () => {
     expect(settingsPatchSchema.safeParse({ theme: 'neon' }).success).toBe(false);
     expect(settingsPatchSchema.safeParse({ notifications: 'yes' }).success).toBe(false);

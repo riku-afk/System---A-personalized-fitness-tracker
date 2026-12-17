@@ -1,36 +1,30 @@
 import { BundledImage } from '@/components/BundledImage';
 import { useIsFocused } from 'expo-router';
 import { useRef, useState } from 'react';
-import {
-  AccessibilityInfo,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
 
-import { Button, Card, IconButton, Screen, Text } from '@/components/ui';
+import { Button, Card, Glyph, IconButton, Screen, Text, type ViewHandle } from '@/components/ui';
 import { ProgressBar } from '@/features/gamification/components/ProgressBar';
 import { isPetError, updatePetMeta, giveItem } from '@/features/pet/api';
 import { CareGuide } from '@/features/pet/CareGuide';
 import { nextHint } from '@/features/pet/guideContent';
 import { CoinPop } from '@/features/pet/CoinPop';
-import { effectText, ITEMS, type ItemId, type PetItem } from '@/features/pet/items';
+import { ITEMS, type ItemId, type PetItem } from '@/features/pet/items';
 import { ItemSheet } from '@/features/pet/ItemSheet';
+import { ItemShelf } from '@/features/pet/ItemShelf';
 import {
   canUseItem,
   FULL_FROM,
   nextStage,
   STAGE_FROM_LEVEL,
   type PetMood,
+  type PetStage,
 } from '@/features/pet/pet';
 import { PipHabitatBackground } from '@/features/pet/PipHabitat';
 import { Wardrobe } from '@/features/pet/Wardrobe';
 import { PetSprite, type PetAction } from '@/features/pet/PetSprite';
-import { useSystemReduceMotion } from '@/features/pet/useReduceMotion';
 import { usePet } from '@/features/pet/usePet';
 import { useGoBack } from '@/lib/useGoBack';
 import { showError } from '@/lib/toast';
@@ -45,6 +39,16 @@ const MOOD_LABEL: Record<PetMood, string> = {
   hungry: 'Hungry',
   sad: 'Sad',
 };
+
+const STAGE_LABEL: Record<PetStage, string> = {
+  baby: 'Baby',
+  child: 'Child',
+  teen: 'Teen',
+  adult: 'Adult',
+};
+
+/** What the scene's top meters take up, so Pip stands clear of them. */
+const METERS_CLEARANCE = 84;
 
 function Need({ label, value }: { label: string; value: number }) {
   const note = value >= FULL_FROM ? 'Full' : value < 35 ? 'Low' : '';
@@ -75,14 +79,13 @@ export default function PipScreen() {
 }
 
 function PipContent() {
-  const { height, width, fontScale } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
   const spriteSize = Math.min(224, Math.max(100, Math.round(height * 0.24)), width * 0.62);
   const { colors } = useTheme();
   const goBack = useGoBack('/');
   const focused = useIsFocused();
   const uid = useAuthStore((s) => s.user?.uid);
   const view = usePet();
-  const systemReduce = useSystemReduceMotion();
   const alwaysAnimate = usePetMotionStore((s) => s.alwaysAnimate);
   const setAlwaysAnimate = usePetMotionStore((s) => s.setAlwaysAnimate);
 
@@ -95,6 +98,9 @@ function PipContent() {
   const [action, setAction] = useState<PetAction | null>(null);
   const [pop, setPop] = useState({ id: 0, text: '' });
   const counter = useRef(0);
+  const sceneRef = useRef<ViewHandle>(null);
+  // A dragged item is over Pip.
+  const [over, setOver] = useState(false);
 
   // Pip grows up while this screen is open: flash and pop. Not on first open.
   const [seenStage, setSeenStage] = useState(view?.stage);
@@ -157,9 +163,14 @@ function PipContent() {
     <>
       <View style={styles.header}>
         <IconButton icon="back" label="Back" variant="plain" size={26} onPress={goBack} />
-        <Text variant="title" accessibilityRole="header" style={styles.title} numberOfLines={1}>
-          {pet.name}
-        </Text>
+        <View style={styles.title}>
+          <Text variant="title" accessibilityRole="header" numberOfLines={1}>
+            {pet.name}
+          </Text>
+          <Text variant="caption" color="textSecondary">
+            {STAGE_LABEL[stage]}
+          </Text>
+        </View>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${coins} coins. What are coins for?`}
@@ -181,13 +192,55 @@ function PipContent() {
         />
       </View>
 
-      <Card style={[styles.panel, styles.scene]}>
-        <PipHabitatBackground now={now} />
-        <View style={[styles.meters, { backgroundColor: colors.surface }]}>
-          <Need label="Fullness" value={fullness} />
-          <Need label="Happiness" value={happiness} />
-        </View>
-        <View style={styles.stage}>
+      <View ref={sceneRef} collapsable={false}>
+        <Card
+          style={[
+            styles.panel,
+            styles.scene,
+            over && { borderColor: colors.primary, borderWidth: 3 },
+          ]}
+        >
+          <PipHabitatBackground now={now} />
+          <View style={[styles.stage, { minHeight: spriteSize + METERS_CLEARANCE + spacing.xl }]}>
+            <Svg
+              pointerEvents="none"
+              accessible={false}
+              width={spriteSize * (stage === 'adult' ? 0.46 : 0.32)}
+              height={spriteSize * 0.08}
+              viewBox="0 0 100 20"
+              preserveAspectRatio="none"
+              style={{ position: 'absolute', bottom: spriteSize * 0.02 }}
+            >
+              <Defs>
+                <RadialGradient id="groundShade" cx="50%" cy="50%" rx="50%" ry="50%">
+                  <Stop offset="0" stopColor={featurePanel.text} stopOpacity={0.54} />
+                  <Stop offset="1" stopColor={featurePanel.text} stopOpacity={0} />
+                </RadialGradient>
+              </Defs>
+              <Ellipse cx="50" cy="10" rx="50" ry="10" fill="url(#groundShade)" />
+            </Svg>
+            <PetSprite
+              name={pet.name}
+              stage={stage}
+              mood={mood}
+              size={spriteSize}
+              action={action}
+              growKey={growKey}
+              equipped={pet.equipped}
+              interactive
+              paused={wardrobe || !focused || guideOpen || showGuide || selected !== null}
+            />
+            <CoinPop id={pop.id} text={pop.text} />
+          </View>
+          <View
+            style={[
+              styles.meters,
+              { backgroundColor: `${colors.surface}E6`, borderColor: colors.border },
+            ]}
+          >
+            <Need label="Fullness" value={fullness} />
+            <Need label="Happiness" value={happiness} />
+          </View>
           <View style={[styles.badge, { backgroundColor: colors.surface }]}>
             <Text
               variant="label"
@@ -197,121 +250,50 @@ function PipContent() {
               {MOOD_LABEL[mood]}
             </Text>
           </View>
-          <Svg
-            pointerEvents="none"
-            accessible={false}
-            width={spriteSize * (stage === 'adult' ? 0.46 : 0.32)}
-            height={spriteSize * 0.08}
-            viewBox="0 0 100 20"
-            preserveAspectRatio="none"
-            style={{ position: 'absolute', bottom: spriteSize * 0.02 }}
-          >
-            <Defs>
-              <RadialGradient id="groundShade" cx="50%" cy="50%" rx="50%" ry="50%">
-                <Stop offset="0" stopColor={featurePanel.text} stopOpacity={0.54} />
-                <Stop offset="1" stopColor={featurePanel.text} stopOpacity={0} />
-              </RadialGradient>
-            </Defs>
-            <Ellipse cx="50" cy="10" rx="50" ry="10" fill="url(#groundShade)" />
-          </Svg>
-          <PetSprite
-            name={pet.name}
-            stage={stage}
-            mood={mood}
-            size={spriteSize}
-            action={action}
-            growKey={growKey}
-            equipped={pet.equipped}
-            interactive
-            paused={wardrobe || !focused || guideOpen || showGuide || selected !== null}
-          />
-          <CoinPop id={pop.id} text={pop.text} />
-        </View>
-      </Card>
-      <Text variant="caption" color="textSecondary" style={styles.center}>
-        {stage[0].toUpperCase() + stage.slice(1)}
-        {upcoming
-          ? ` · grows up at level ${STAGE_FROM_LEVEL[upcoming]} (you are level ${level})`
-          : ' · fully grown'}
-      </Text>
-
-      <Card style={styles.panel}>
-        <Text variant="heading" accessibilityRole="header">
-          Shop
-        </Text>
-        <Button title="Wardrobe" variant="secondary" onPress={() => setWardrobe(true)} />
-        <ScrollView
-          horizontal
-          directionalLockEnabled
-          showsHorizontalScrollIndicator
-          contentContainerStyle={styles.shelf}
-        >
-          {ITEMS.map((each) => {
-            const block = canUseItem(each, pet, coins, now);
-            return (
-              <Card
-                key={each.id}
-                style={[
-                  styles.tile,
-                  { width: 136 * Math.max(1, fontScale), backgroundColor: colors.surfaceAlt },
-                ]}
-              >
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${each.label}. ${effectText(each)}. ${each.price} coins. Details`}
-                  onPress={() => setSelected(each.id)}
-                  style={styles.tileMain}
-                >
-                  <BundledImage
-                    source={petArt.items[each.id]}
-                    style={styles.itemImage}
-                    contentFit="contain"
-                  />
-                  <Text variant="label" style={styles.center}>
-                    {each.label}
-                  </Text>
-                  <Text variant="caption" color="textSecondary" style={styles.center}>
-                    {each.price} coins
-                  </Text>
-                  <Text
-                    variant="caption"
-                    color={block.ok ? 'textSecondary' : 'danger'}
-                    style={styles.center}
-                  >
-                    {block.ok
-                      ? effectText(each)
-                          .replace('Fills ', '+')
-                          .replace(" of Pip's hunger", ' fullness')
-                          .replace('Adds ', '+')
-                      : block.reason}
-                  </Text>
-                </Pressable>
-                <Button
-                  title="Give"
-                  disabled={!block.ok || busy}
-                  onPress={() => void give(each)}
-                  accessibilityLabel={`Give ${each.label} to ${pet.name} for ${each.price} coins`}
-                />
-              </Card>
-            );
-          })}
-        </ScrollView>
-      </Card>
-
-      {systemReduce ? (
-        <Card>
-          <Text color="textSecondary">
-            {alwaysAnimate
-              ? 'Your phone asks for less motion, but ' + pet.name + ' is set to keep moving.'
-              : 'Your phone asks for less motion, so ' + pet.name + ' stays still.'}
-          </Text>
-          <Button
-            title={alwaysAnimate ? 'Follow my phone setting' : 'Let ' + pet.name + ' move anyway'}
-            variant="secondary"
-            onPress={() => setAlwaysAnimate(!alwaysAnimate)}
-          />
         </Card>
-      ) : null}
+      </View>
+      <View style={styles.grow}>
+        <Text variant="caption" color="textSecondary" style={styles.growText}>
+          <Text variant="caption" style={styles.growStage}>
+            {STAGE_LABEL[stage]}
+          </Text>
+          {upcoming ? ` · grows up at level ${STAGE_FROM_LEVEL[upcoming]}` : ' · fully grown'}
+        </Text>
+        {upcoming ? (
+          <View style={styles.growBar}>
+            <ProgressBar
+              value={level - STAGE_FROM_LEVEL[stage]}
+              goal={STAGE_FROM_LEVEL[upcoming] - STAGE_FROM_LEVEL[stage]}
+              accessibilityLabel={`Level ${level} of ${STAGE_FROM_LEVEL[upcoming]} for ${STAGE_LABEL[upcoming]}`}
+            />
+          </View>
+        ) : null}
+        <Text variant="caption" color="textSecondary">{`Lv ${level}`}</Text>
+      </View>
+
+      <ItemShelf
+        pet={pet}
+        coins={coins}
+        now={now}
+        busy={busy}
+        target={sceneRef}
+        onDetails={(each) => setSelected(each.id)}
+        onGive={(each) => void give(each)}
+        onHoverChange={setOver}
+      />
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Wardrobe"
+        onPress={() => setWardrobe(true)}
+      >
+        <Card style={styles.wardrobe}>
+          <Text variant="label" style={styles.wardrobeText}>
+            Wardrobe
+          </Text>
+          <Glyph name="chevronRight" size={16} color={colors.textSecondary} />
+        </Card>
+      </Pressable>
 
       {hint ? (
         <Card>
@@ -354,20 +336,27 @@ const styles = StyleSheet.create({
   },
   coin: { width: 20, height: 20 },
   panel: { padding: spacing.md },
-  stage: { alignItems: 'center', gap: spacing.xs },
-  scene: { overflow: 'hidden' },
+  scene: { overflow: 'hidden', padding: 0 },
+  stage: { alignItems: 'center', justifyContent: 'flex-end', paddingTop: METERS_CLEARANCE },
   badge: {
-    alignSelf: 'flex-start',
+    position: 'absolute',
+    left: spacing.md,
+    bottom: spacing.md,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },
   meters: {
+    position: 'absolute',
+    top: spacing.md,
+    left: spacing.md,
+    right: spacing.md,
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.md,
-    borderRadius: radius.md,
-    padding: spacing.sm,
+    gap: spacing.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    padding: spacing.md,
   },
   need: { flexGrow: 1, flexBasis: 110, gap: spacing.xs },
   needTop: {
@@ -376,9 +365,10 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     columnGap: spacing.xs,
   },
-  shelf: { gap: spacing.sm, paddingBottom: spacing.xs },
-  tile: { justifyContent: 'space-between', gap: spacing.sm, padding: spacing.sm },
-  tileMain: { alignItems: 'center', gap: 2 },
-  center: { textAlign: 'center' },
-  itemImage: { width: 38, height: 38 },
+  grow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  growText: { flexShrink: 1 },
+  growStage: { fontWeight: '700' },
+  growBar: { flex: 1, maxWidth: 120 },
+  wardrobeText: { flex: 1 },
+  wardrobe: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
 });

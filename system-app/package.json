@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@expo-google-fonts/jetbrains-mono": "^0.4.1",
+    "@expo-google-fonts/schibsted-grotesk": "^0.4.2",
     "@expo/ui": "~58.1.2",
     "@firebase/auth": "1.13.12",
     "@hookform/resolvers": "^7.0.16",

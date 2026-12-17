@@ -2,6 +2,7 @@ import { EXERCISE_LIBRARY } from './exerciseLibrary';
 import {
   blankExercise,
   exerciseFromLibrary,
+  exercisesMissingWeight,
   formatMuscles,
   formatPrescription,
   moveItem,
@@ -73,5 +74,19 @@ describe('parseNumberInput', () => {
 
   it('returns NaN for junk so the schema rejects it', () => {
     expect(parseNumberInput('abc')).toBeNaN();
+  });
+});
+
+describe('exercisesMissingWeight', () => {
+  it('lists weighted library exercises with no kg, and skips bodyweight and custom ones', () => {
+    expect(
+      exercisesMissingWeight([
+        { name: 'Barbell Bench Press' },
+        { name: 'Barbell Row', targetWeight: 0 },
+        { name: 'Dumbbell Fly', targetWeight: 12 },
+        { name: 'Push-Up' },
+        { name: 'My own cable thing' },
+      ]),
+    ).toEqual(['Barbell Bench Press', 'Barbell Row']);
   });
 });

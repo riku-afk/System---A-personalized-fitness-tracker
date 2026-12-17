@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 
 import ProgressScreen from '@/app/(tabs)/progress';
 import { RewardModal } from '@/features/gamification/components/RewardModal';
@@ -53,24 +54,43 @@ const reward = (over: Partial<Reward> = {}): Reward => ({
 beforeEach(() => useRewardStore.setState({ reward: null }));
 
 describe('RewardModal', () => {
+  beforeEach(() => {
+    // No count-up or ripples: the numbers are final straight away.
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+  });
+
   it('renders nothing without a reward', async () => {
     await render(<RewardModal />);
     expect(screen.queryByText('Workout saved')).toBeNull();
   });
 
-  it('shows the XP earned with its breakdown and dismisses with Done', async () => {
+  it('shows the XP earned with its breakdown and dismisses with Continue', async () => {
     useRewardStore.setState({ reward: reward() });
     await render(<RewardModal />);
 
-    expect(await screen.findByText('+126 XP')).toBeTruthy();
+    expect(await screen.findByLabelText('126 experience points earned')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('+126')).toBeTruthy());
+    expect(screen.getByText('Workout complete.')).toBeTruthy();
     expect(screen.getByText('3 sets × 10')).toBeTruthy();
     expect(screen.getByText('Workout finished')).toBeTruthy();
     expect(screen.getByText('Every planned exercise done')).toBeTruthy();
     expect(screen.getByText('2-day streak (+20%)')).toBeTruthy();
     expect(screen.getByText('+21')).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     expect(useRewardStore.getState().reward).toBeNull();
+  });
+
+  it('shows where the user is in the level, and the streak and coins earned', async () => {
+    useRewardStore.setState({ reward: reward({ coinsEarned: 40 }) });
+    await render(<RewardModal />);
+
+    // 126 XP: level 1 costs 100, so 26 of the 283 that level 2 costs.
+    expect(await screen.findByText('Level 2')).toBeTruthy();
+    expect(screen.getByText('26 / 283 XP')).toBeTruthy();
+    expect(screen.getByText('257 to level 3')).toBeTruthy();
+    expect(screen.getByLabelText('40 coins earned for Pip')).toBeTruthy();
+    expect(screen.getByLabelText('3 days Streak')).toBeTruthy();
   });
 
   it('leaves out bonuses that were not earned', async () => {
@@ -88,26 +108,24 @@ describe('RewardModal', () => {
     await render(<RewardModal />);
     await screen.findByText('Workout saved');
     expect(screen.queryByText('Every planned exercise done')).toBeNull();
-    expect(screen.queryByText(/streak/)).toBeNull();
+    expect(screen.queryByText(/-day streak/)).toBeNull();
   });
 
-  it('lists badges earned', async () => {
+  it('lists badges unlocked', async () => {
     useRewardStore.setState({ reward: reward({ unlocked: [firstWorkout] }) });
     await render(<RewardModal />);
-    expect(await screen.findByText('Badge earned')).toBeTruthy();
+    expect(await screen.findByText('Badge unlocked')).toBeTruthy();
     expect(screen.getByText(firstWorkout.name)).toBeTruthy();
   });
 
-  it('follows the summary with a level-up step', async () => {
+  it('says so on the same screen when the workout leveled the user up', async () => {
     useRewardStore.setState({
       reward: reward({ leveledUp: true, levelBefore: 1, levelAfter: 2, xpAfter: 140 }),
     });
     await render(<RewardModal />);
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Continue' }));
-    expect(await screen.findByText(/You went from level 1 to level 2/)).toBeTruthy();
-    expect(screen.getByText('Level up')).toBeTruthy();
-    expect(useRewardStore.getState().reward).not.toBeNull();
+    expect(await screen.findByText('Level up · Level 2')).toBeTruthy();
+    expect(screen.getByText('40 / 283 XP')).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
     expect(useRewardStore.getState().reward).toBeNull();
@@ -130,68 +148,112 @@ describe('Progress screen', () => {
     useSessionsStore.getState().reset();
   });
 
-  it('shows level, character stats, quests and badges', async () => {
+  it('shows level, character stats, quests, the weekly chart and the closest badges', async () => {
     useAuthStore.setState({ profile: profile() });
     await render(<ProgressScreen />);
 
     expect(await screen.findByRole('header', { name: 'Level 2' })).toBeTruthy();
-    expect(screen.getByLabelText('Strength: 20')).toBeTruthy();
+    expect(screen.getByText('50 / 283 XP')).toBeTruthy();
+    expect(screen.getByLabelText(/^Strength: 20\./)).toBeTruthy();
     expect(screen.getByLabelText(/^Endurance: /)).toBeTruthy();
     expect(screen.getByLabelText(/^Consistency: /)).toBeTruthy();
 
     expect(screen.getByText('Log a workout today')).toBeTruthy();
     expect(screen.getByText('Train every muscle group')).toBeTruthy();
 
-    // Badges already earned leave this list; the rest are still to earn.
-    const toEarn = ACHIEVEMENTS.length - 2;
-    expect(screen.getByText(`Badges to earn · ${toEarn}`)).toBeTruthy();
-    expect(screen.queryByLabelText(/^First Steps\./)).toBeNull();
-    expect(screen.queryByLabelText(/^Getting Serious\./)).toBeNull();
+    expect(screen.getByText('Sets per week')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'This week: 0 sets' })).toBeTruthy();
+
+    // Only the three nearest unearned badges show here, Hundred Sets (90/100) first.
     expect(screen.getByLabelText(/^Hundred Sets\. .* 90 of 100$/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /page of badges/ })).toBeNull();
+    expect(screen.queryByLabelText(/^First Steps\./)).toBeNull();
+    expect(screen.queryByLabelText(/^Early Bird\./)).toBeNull();
   });
 
-  it('loads the badges to earn as the list is scrolled, six at first', async () => {
+  it('draws the last eight weeks of sets and lets you pick a week', async () => {
     useAuthStore.setState({ profile: profile() });
-    await render(<ProgressScreen />);
-    await screen.findByRole('header', { name: 'Level 2' });
-
-    const box = screen.getByLabelText(`Badges to earn, ${ACHIEVEMENTS.length - 2} in total`);
-    // Centurion is the third to earn, Early Bird the last.
-    expect(screen.getByLabelText(/^Centurion\./)).toBeTruthy();
-    expect(screen.queryByLabelText(/^Early Bird\./)).toBeNull();
-
-    const scrollTo = (y: number) => ({
-      nativeEvent: {
-        contentOffset: { x: 0, y },
-        contentSize: { width: 390, height: 2000 },
-        layoutMeasurement: { width: 390, height: 380 },
+    jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 11, 16, 9).getTime());
+    const at = (day: number) => new Date(2026, 11, day, 18).getTime();
+    useSessionsStore.getState().setSessions([
+      {
+        id: 'a',
+        title: 'Push',
+        dayOfWeek: 'mon',
+        startedAt: at(15),
+        endedAt: at(15) + 3_600_000,
+        totalVolume: 0,
+        totalSets: 12,
+        xpEarned: 0,
+        exercises: [],
       },
-    });
-    // Near the end of the box each time: the next six load, then the rest.
-    await fireEvent.scroll(box, scrollTo(1600));
-    expect(screen.queryByLabelText(/^Early Bird\./)).toBeNull();
-    await fireEvent.scroll(box, scrollTo(1600));
-    await fireEvent.scroll(box, scrollTo(1600));
-    expect(screen.getByLabelText(/^Early Bird\. .* Not earned yet$/)).toBeTruthy();
+      {
+        id: 'b',
+        title: 'Push',
+        dayOfWeek: 'mon',
+        startedAt: at(8),
+        endedAt: at(8) + 3_600_000,
+        totalVolume: 0,
+        totalSets: 20,
+        xpEarned: 0,
+        exercises: [],
+      },
+    ]);
+    await render(<ProgressScreen />);
+
+    expect(screen.getByRole('radio', { name: 'This week: 12 sets' })).toBeTruthy();
+    const lastWeek = screen.getByRole('radio', { name: 'Week of 7 Dec: 20 sets' });
+    await fireEvent.press(lastWeek);
+    expect(screen.getByText(/week of 7 Dec/)).toBeTruthy();
+    jest.restoreAllMocks();
   });
 
-  it('puts earned badges in the Achievements tab, newest first', async () => {
-    useAuthStore.setState({ profile: profile() });
+  it('opens every badge in the Badges tab, earned first and newest first', async () => {
+    useAuthStore.setState({
+      profile: profile({
+        achievements: {
+          'first-workout': '2026-12-01',
+          'workouts-10': '2026-12-10',
+          'volume-10t': '2026-12-12',
+          'streak-3': '2026-12-05',
+        },
+      }),
+    });
     await render(<ProgressScreen />);
-    await fireEvent.press(await screen.findByRole('radio', { name: 'Achievements' }));
+    await fireEvent.press(
+      await screen.findByRole('radio', { name: `Badges 4/${ACHIEVEMENTS.length}` }),
+    );
 
-    expect(screen.getByText(`Achievements · 2/${ACHIEVEMENTS.length}`)).toBeTruthy();
-    const earned = screen.getAllByLabelText(/\. Earned [A-Z][a-z]{2} \d/);
-    expect(earned).toHaveLength(2);
-    expect(earned[0].props.accessibilityLabel).toMatch(/^Getting Serious\./);
-    expect(earned[1].props.accessibilityLabel).toMatch(/^First Steps\./);
-    // Nothing unearned, and none of the level or quest content.
-    expect(screen.queryByLabelText(/^Hundred Sets\./)).toBeNull();
+    expect(screen.getByLabelText(`4 of ${ACHIEVEMENTS.length} badges earned`)).toBeTruthy();
+    const tiles = screen.getAllByRole('button', {
+      name: /\. (Earned [A-Z]|\d+ of |Not earned yet)/,
+    });
+    expect(tiles).toHaveLength(ACHIEVEMENTS.length);
+    expect(tiles[0].props.accessibilityLabel).toMatch(/^Ten Tonnes\..* Earned /);
+    expect(tiles[1].props.accessibilityLabel).toMatch(/^Getting Serious\..* Earned /);
+    expect(tiles[2].props.accessibilityLabel).toMatch(/^On a Roll\..* Earned /);
+    expect(tiles[3].props.accessibilityLabel).toMatch(/^First Steps\..* Earned /);
+    // Badges still to earn follow, the nearest to done first.
+    expect(tiles[4].props.accessibilityLabel).toMatch(/^Hundred Sets\./);
+    // No level or quest content in this tab.
     expect(screen.queryByText('Quests')).toBeNull();
 
-    await fireEvent.press(screen.getByRole('radio', { name: 'Progress' }));
+    await fireEvent.press(screen.getByRole('radio', { name: /^Overview/ }));
     expect(screen.getByText('Quests')).toBeTruthy();
+  });
+
+  it('filters the badges, and shows the detail of one', async () => {
+    useAuthStore.setState({ profile: profile() });
+    await render(<ProgressScreen />);
+    await fireEvent.press(await screen.findByRole('radio', { name: /^Badges/ }));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Earned' }));
+    expect(screen.getAllByRole('button', { name: /\. Earned [A-Z]/ })).toHaveLength(2);
+    expect(screen.queryByLabelText(/^Hundred Sets\./)).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'In progress' }));
+    await fireEvent.press(screen.getByLabelText(/^Hundred Sets\./));
+    expect(screen.getByText('90 / 100')).toBeTruthy();
+    expect(screen.getByText('Complete 100 sets.')).toBeTruthy();
   });
 
   it('says so when every badge is earned', async () => {
@@ -201,8 +263,11 @@ describe('Progress screen', () => {
       }),
     });
     await render(<ProgressScreen />);
-    expect(await screen.findByText('Every badge earned')).toBeTruthy();
-    expect(screen.getByText('Badges to earn · 0')).toBeTruthy();
+    expect(await screen.findByText('Every badge you can work towards is earned.')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('radio', { name: /^Badges/ }));
+    await fireEvent.press(screen.getByRole('button', { name: 'In progress' }));
+    expect(screen.getByText('Every badge earned')).toBeTruthy();
   });
 
   it('works for a brand-new profile', async () => {
@@ -217,10 +282,10 @@ describe('Progress screen', () => {
     });
     await render(<ProgressScreen />);
     expect(await screen.findByRole('header', { name: 'Level 1' })).toBeTruthy();
-    expect(screen.getByText(`Badges to earn · ${ACHIEVEMENTS.length}`)).toBeTruthy();
-    expect(screen.getByLabelText('Strength: 0')).toBeTruthy();
+    expect(screen.getByLabelText(/^Strength: 0\./)).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('radio', { name: 'Achievements' }));
+    await fireEvent.press(screen.getByRole('radio', { name: /^Badges/ }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Earned' }));
     expect(screen.getByText('No achievements yet')).toBeTruthy();
   });
 });

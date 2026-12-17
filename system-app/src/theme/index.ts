@@ -14,3 +14,4 @@ export function useTheme(): Theme {
   const scheme: ColorSchemeName = useColorScheme() === 'dark' ? 'dark' : 'light';
   return { scheme, colors: palettes[scheme] };
 }
+export * from './fonts';

@@ -1,12 +1,13 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
   Button,
   Card,
   Chip,
   ConfirmDialog,
+  Glyph,
   LoadingList,
   Pagination,
   Screen,
@@ -26,7 +27,13 @@ import {
 import { isGuestUid } from '@/features/guest/guestUser';
 import { isRecommended, sortForLevel } from '@/features/onboarding/experience';
 import { SplitCard } from '@/features/splits/components/SplitCard';
-import { sortSplits, voteOf, type Split, type SplitSort } from '@/features/splits/logic';
+import {
+  planMatchesSplit,
+  sortSplits,
+  voteOf,
+  type Split,
+  type SplitSort,
+} from '@/features/splits/logic';
 import { PRESETS, presetDays } from '@/features/splits/presets';
 import { useSplitList } from '@/features/splits/useSplitList';
 import { SPLIT_EDIT_HREF, splitHref } from '@/lib/routes';
@@ -34,9 +41,10 @@ import { showError, showSuccess } from '@/lib/toast';
 import { usePagination } from '@/lib/usePagination';
 import { useAuthStore } from '@/store/auth';
 import { useExperienceLevel } from '@/store/onboarding';
+import { usePlanStore } from '@/store/plan';
 import { useSplitDraft } from '@/store/splitDraft';
 import { useVotesStore } from '@/store/votes';
-import { spacing } from '@/theme';
+import { radius, spacing, useTheme } from '@/theme';
 
 type Tab = 'presets' | 'community' | 'mine';
 
@@ -55,9 +63,11 @@ const PAGE_SIZE = 5;
 
 export default function SplitsScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
   const uid = useAuthStore((s) => s.user?.uid);
   const votes = useVotesStore((s) => s.votes);
   const level = useExperienceLevel(uid);
+  const plan = usePlanStore((s) => s.plan);
   const startDraft = useSplitDraft((s) => s.load);
 
   const [tab, setTab] = useState<Tab>('presets');
@@ -175,6 +185,7 @@ export default function SplitsScreen() {
                 name={preset.name}
                 description={preset.description}
                 days={presetDays(preset)}
+                inUse={planMatchesSplit(plan, presetDays(preset))}
                 tags={
                   isRecommended(level, preset.id) ? ['Preset', 'Recommended for you'] : ['Preset']
                 }
@@ -217,7 +228,19 @@ export default function SplitsScreen() {
         </View>
       ) : null}
 
-      {tab === 'mine' && !guest ? <Button title="Create a split" onPress={createSplit} /> : null}
+      {tab === 'mine' && !guest ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Create a split"
+          onPress={createSplit}
+          style={[styles.make, { borderColor: colors.borderStrong }]}
+        >
+          <Glyph name="plus" size={16} color={colors.textSecondary} />
+          <Text variant="label" color="textSecondary">
+            Build your own split
+          </Text>
+        </Pressable>
+      ) : null}
 
       {tab !== 'presets' && !guest ? (
         <>
@@ -253,6 +276,7 @@ export default function SplitsScreen() {
                   name={split.name}
                   description={split.description}
                   days={split.days}
+                  inUse={planMatchesSplit(plan, split.days)}
                   author={tab === 'community' ? split.authorUsername : undefined}
                   tags={
                     tab === 'mine'
@@ -303,5 +327,15 @@ export default function SplitsScreen() {
 const styles = StyleSheet.create({
   header: { gap: spacing.xs },
   list: { gap: spacing.lg },
+  make: {
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+    borderRadius: radius.card,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+  },
   sortRow: { flexDirection: 'row', gap: spacing.sm },
 });
