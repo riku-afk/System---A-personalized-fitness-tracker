@@ -1,6 +1,6 @@
 import { BundledImage } from '@/components/BundledImage';
 import { useIsFocused } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from 'react-native-svg';
@@ -26,10 +26,10 @@ import { PipHabitatBackground } from '@/features/pet/PipHabitat';
 import { Wardrobe } from '@/features/pet/Wardrobe';
 import { PetSprite, type PetAction } from '@/features/pet/PetSprite';
 import { usePet } from '@/features/pet/usePet';
+import { playSfx, sfxForItem } from '@/features/sound/sfx';
 import { useGoBack } from '@/lib/useGoBack';
 import { showError } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
-import { usePetMotionStore } from '@/store/petMotion';
 import { featurePanel, radius, spacing, useTheme } from '@/theme';
 import { petArt } from '../../../assets/system/pet';
 
@@ -86,8 +86,6 @@ function PipContent() {
   const focused = useIsFocused();
   const uid = useAuthStore((s) => s.user?.uid);
   const view = usePet();
-  const alwaysAnimate = usePetMotionStore((s) => s.alwaysAnimate);
-  const setAlwaysAnimate = usePetMotionStore((s) => s.setAlwaysAnimate);
 
   const [wardrobe, setWardrobe] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -109,6 +107,11 @@ function PipContent() {
     setSeenStage(view.stage);
     if (seenStage) setGrowKey((k) => k + 1);
   }
+
+  // Pip grew up while this screen was open.
+  useEffect(() => {
+    if (growKey > 0) playSfx('grow');
+  }, [growKey]);
 
   if (!view || !uid) {
     // Pip is picked before the app opens; this only shows for a moment while the profile loads.
@@ -139,6 +142,9 @@ function PipContent() {
     setBusy(true);
     try {
       await giveItem(uid, chosen.id);
+      playSfx(sfxForItem(chosen.kind));
+      // The coins leave a moment after the treat lands.
+      setTimeout(() => playSfx('coin', { volume: 0.7 }), 450);
       counter.current += 1;
       setAction({ id: counter.current, item: chosen.id });
       setPop({ id: counter.current, text: `-${chosen.price}` });

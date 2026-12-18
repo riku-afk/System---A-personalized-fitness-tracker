@@ -29,7 +29,9 @@ import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
 import { useGuestStore } from '@/store/guest';
 import { usePlanStore } from '@/store/plan';
+import { playSfx } from '@/features/sound/sfx';
 import { usePetMotionStore } from '@/store/petMotion';
+import { useSoundStore } from '@/store/sound';
 import { useThemeStore } from '@/store/theme';
 import { useVotesStore } from '@/store/votes';
 
@@ -65,6 +67,8 @@ jest.mock('@/features/settings/notifications', () => ({
   requestReminderPermission: jest.fn(),
   syncReminders: jest.fn(),
 }));
+
+jest.mock('@/features/sound/sfx', () => ({ playSfx: jest.fn() }));
 
 const mockGetUser = jest.mocked(getCurrentUser);
 const mockHasPassword = jest.mocked(hasPasswordLogin);
@@ -203,6 +207,25 @@ describe('SettingsScreen', () => {
     mockHasPassword.mockReturnValue(false);
     await render(<SettingsScreen />);
     expect(screen.queryByRole('button', { name: 'Change password' })).toBeNull();
+  });
+
+  describe('sound effects', () => {
+    it('is on by default, switches off and on, and confirms turning on with a sound', async () => {
+      useAuthStore.setState({
+        profile: { ...profile(), pet: newPet('Mochi', Date.now()) },
+      });
+      useSoundStore.setState({ enabled: true });
+      await render(<SettingsScreen />);
+      expect(screen.getByRole('switch', { name: 'Sound effects' })).toBeChecked();
+
+      await fireEvent.press(screen.getByRole('switch', { name: 'Sound effects' }));
+      expect(useSoundStore.getState().enabled).toBe(false);
+      expect(playSfx).not.toHaveBeenCalled();
+
+      await fireEvent.press(screen.getByRole('switch', { name: 'Sound effects' }));
+      expect(useSoundStore.getState().enabled).toBe(true);
+      expect(playSfx).toHaveBeenCalledWith('pip-happy', expect.anything());
+    });
   });
 
   describe('Pip animation', () => {

@@ -13,6 +13,7 @@ import { useRewardStore } from '@/store/reward';
 
 import { buyCosmetic, claimQuest, giveItem, hatchPet, updatePetMeta } from './api';
 import { ITEMS } from './items';
+import { playSfx } from '@/features/sound/sfx';
 import { newPet } from './pet';
 
 jest.mock('@/lib/firebase', () => ({ auth: {}, db: {} }));
@@ -41,6 +42,11 @@ jest.mock('react-native-gesture-handler', () => ({
     mockPans.push(config);
     return {};
   },
+}));
+
+jest.mock('@/features/sound/sfx', () => ({
+  ...jest.requireActual('@/features/sound/sfx'),
+  playSfx: jest.fn(),
 }));
 
 const mockHatch = jest.mocked(hatchPet);
@@ -212,6 +218,8 @@ describe('Pip screen', () => {
     ]);
     await fireEvent(tile, 'accessibilityAction', { nativeEvent: { actionName: 'give' } });
     await waitFor(() => expect(mockGive).toHaveBeenCalledWith('u1', 'oats'));
+    // Food is eaten with the feeding sound.
+    await waitFor(() => expect(playSfx).toHaveBeenCalledWith('feed'));
   });
 
   it('disables items that cannot be used and says why', async () => {

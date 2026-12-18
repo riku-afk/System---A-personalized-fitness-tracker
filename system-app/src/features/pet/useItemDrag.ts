@@ -62,12 +62,18 @@ export function useItemDrag({
   area,
   onDrop,
   onActiveChange,
+  onLift,
+  onReturn,
 }: {
   target: RefObject<ViewHandle | null>;
   area: RefObject<ViewHandle | null>;
   onDrop: (item: PetItem) => void;
   /** True when an item is picked up, false when it is let go or the drag is cancelled. */
   onActiveChange?: (active: boolean) => void;
+  /** The item left the shelf under the finger. */
+  onLift?: () => void;
+  /** The item was let go anywhere but on the target, or the drag was cancelled. */
+  onReturn?: () => void;
 }): ItemDrag {
   const [item, setItem] = useState<PetItem | null>(null);
   const [hover, setHover] = useState(false);
@@ -102,6 +108,7 @@ export function useItemDrag({
       setHover(false);
       held.current = picked;
       onActiveChange?.(true);
+      onLift?.();
       setItem(picked);
       place(absoluteX, absoluteY);
       // Measured when the drag starts: the screen may have been scrolled since it opened.
@@ -123,13 +130,16 @@ export function useItemDrag({
       setItem(null);
       onActiveChange?.(false);
       if (dropped && onPip) onDrop(dropped);
+      else if (dropped) onReturn?.();
     },
     cancel: () => {
+      const wasHeld = held.current !== null;
       held.current = null;
       over.current = false;
       setHover(false);
       setItem(null);
       onActiveChange?.(false);
+      if (wasHeld) onReturn?.();
     },
   };
 }

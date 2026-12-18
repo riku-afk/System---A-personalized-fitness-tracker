@@ -12,6 +12,7 @@ import {
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { Card, Text, useScreenScroll, type ViewHandle } from '@/components/ui';
+import { playSfx } from '@/features/sound/sfx';
 import { effectText, ITEMS, type PetItem } from '@/features/pet/items';
 import { canUseItem, type Pet } from '@/features/pet/pet';
 import { useItemDrag, type ItemDrag } from '@/features/pet/useItemDrag';
@@ -63,7 +64,14 @@ export function ItemShelf({
   const area = useRef<ViewHandle>(null);
   const { setScrollLocked } = useScreenScroll();
   // Dragging an item must not also scroll the page (or the shelf) under the finger.
-  const drag = useItemDrag({ target, area, onDrop: onGive, onActiveChange: setScrollLocked });
+  const drag = useItemDrag({
+    target,
+    area,
+    onDrop: onGive,
+    onActiveChange: setScrollLocked,
+    onLift: () => playSfx('pickup'),
+    onReturn: () => playSfx('drop'),
+  });
   useEffect(() => () => setScrollLocked(false), [setScrollLocked]);
   const tileWidth = 116 * Math.max(1, fontScale);
 

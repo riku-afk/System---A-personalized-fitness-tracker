@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { playSfx } from '@/features/sound/sfx';
 import type { Quest } from '@/features/gamification/quests';
 import { claimQuest } from '@/features/pet/api';
 import type { ClaimKind } from '@/features/pet/coins';
@@ -36,6 +37,7 @@ export function useQuestClaim(quest: Quest, kind: ClaimKind | undefined): QuestC
     setBusy(true);
     try {
       await claimQuest(uid, state.claim, state.amount);
+      playSfx('coin');
       showSuccess(`+${state.amount} coins`, 'Collected for Pip');
     } catch {
       showError('Could not collect the reward', 'Check your connection and try again.');

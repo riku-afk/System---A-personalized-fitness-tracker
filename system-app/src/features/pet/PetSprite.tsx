@@ -1,4 +1,5 @@
 import { BundledImage } from '@/components/BundledImage';
+import { playSfx, sfxForMood } from '@/features/sound/sfx';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
@@ -459,9 +460,15 @@ export function PetSprite({
           onPressIn={(event) => {
             direction.current = event.nativeEvent.locationX < size / 2 ? -1 : 1;
           }}
-          onLongPress={() => setReaction('hold')}
+          onLongPress={() => {
+            setReaction('hold');
+            playSfx('pip-happy', { volume: 0.7 });
+          }}
           onPressOut={() => setReaction((current) => (current === 'hold' ? null : current))}
-          onPress={() => setReaction((current) => current ?? 'tap')}
+          onPress={() => {
+            setReaction((current) => current ?? 'tap');
+            playSfx(sfxForMood(mood));
+          }}
         />
       )}
     </View>

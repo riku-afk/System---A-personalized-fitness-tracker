@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { playSfx } from '@/features/sound/sfx';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, ModalSheet, Text } from '@/components/ui';
 import { spacing, radius, useTheme } from '@/theme';
@@ -41,7 +42,10 @@ export function Wardrobe({
     setConfirming(false);
     try {
       if (owned) await setEquipped(uid, slot, equipped ? null : selected);
-      else await buyCosmetic(uid, selected);
+      else {
+        await buyCosmetic(uid, selected);
+        playSfx('coin');
+      }
     } catch (e) {
       setError(isPetError(e) ? e.message : 'Could not save. Please try again.');
     } finally {

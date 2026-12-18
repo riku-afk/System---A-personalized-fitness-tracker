@@ -1,4 +1,5 @@
 import { MyAvatar } from '@/features/avatars/components/MyAvatar';
+import { playSfx } from '@/features/sound/sfx';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -33,6 +34,7 @@ import { showError, showSuccess } from '@/lib/toast';
 import { useAuthStore } from '@/store/auth';
 import { useGuestStore } from '@/store/guest';
 import { usePetMotionStore } from '@/store/petMotion';
+import { useSoundStore } from '@/store/sound';
 import { resetUserStores } from '@/store/reset';
 import { useThemeStore } from '@/store/theme';
 import { compactTouchTarget, fontFamilies, radius, useTheme } from '@/theme';
@@ -59,6 +61,8 @@ export default function SettingsScreen() {
   const setMode = useThemeStore((s) => s.setMode);
   const alwaysAnimate = usePetMotionStore((s) => s.alwaysAnimate);
   const setAlwaysAnimate = usePetMotionStore((s) => s.setAlwaysAnimate);
+  const soundOn = useSoundStore((s) => s.enabled);
+  const setSoundOn = useSoundStore((s) => s.setEnabled);
 
   const xp = profile?.xp ?? 0;
   const level = levelProgress(xp);
@@ -216,6 +220,16 @@ export default function SettingsScreen() {
             caption="Even when your phone reduces motion"
             value={alwaysAnimate}
             onValueChange={setAlwaysAnimate}
+          />
+          <SettingsSwitch
+            title="Sound effects"
+            caption="Pip's voice, treats and rewards. Follows your phone's silent switch."
+            value={soundOn}
+            onValueChange={(next) => {
+              setSoundOn(next);
+              // Say yes with a sound, so it is clear it works.
+              if (next) playSfx('pip-happy', { volume: 0.7 });
+            }}
           />
           <SettingsLink
             title="Name"

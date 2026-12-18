@@ -78,6 +78,31 @@ describe('useItemDrag', () => {
     expect(view.result.current.item).toBeNull();
   });
 
+  it('plays a sound when an item is lifted, and another when it goes back', async () => {
+    const onLift = jest.fn();
+    const onReturn = jest.fn();
+    const onDrop = jest.fn();
+    const view = await renderHook(() =>
+      useItemDrag({
+        target: at(zone),
+        area: at({ x: 0, y: 50, width: 400, height: 200 }),
+        onDrop,
+        onLift,
+        onReturn,
+      }),
+    );
+    await act(async () => view.result.current.begin(ITEMS[0], 40, 500));
+    expect(onLift).toHaveBeenCalledTimes(1);
+    await act(async () => view.result.current.end(40, 500));
+    expect(onReturn).toHaveBeenCalledTimes(1);
+
+    // Dropped on Pip: the item is given, which has its own sound, so nothing goes "back".
+    await act(async () => view.result.current.begin(ITEMS[0], 200, 200));
+    await act(async () => view.result.current.end(200, 200));
+    expect(onDrop).toHaveBeenCalledTimes(1);
+    expect(onReturn).toHaveBeenCalledTimes(1);
+  });
+
   it('tells the screen to stop scrolling while an item is held', async () => {
     const { view } = await setup();
     await act(async () => view.result.current.begin(ITEMS[0], 40, 500));

@@ -1,4 +1,5 @@
 import { BundledImage } from '@/components/BundledImage';
+import { playSfx } from '@/features/sound/sfx';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
@@ -194,6 +195,11 @@ function RewardDialog({ reward, onDone }: { reward: Reward; onDone: () => void }
   const reduceMotion = useReduceMotion();
   const progress = useProgress(reduceMotion);
   const { breakdown } = reward;
+
+  useEffect(() => {
+    if (reward.leveledUp) playSfx('level-up');
+    else if (reward.breakdown.total > 0) playSfx('coin');
+  }, [reward]);
 
   const before = levelProgress(reward.xpBefore);
   const after = levelProgress(reward.xpAfter);
