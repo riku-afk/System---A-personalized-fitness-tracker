@@ -305,6 +305,27 @@ A notification for the workout in progress, so the user can work out without reo
 - Needs a new dev build; Expo Go and web are unsupported (the feature is hidden there).
 **Commit:** `feat(sessions): live workout notification with set and rest actions`
 
+### M12: Google Play readiness (before the first upload)
+Audited against the Google Play checks in `mjmirza/app-store-compliance` (a third-party checklist: its 2026 and 2027 dates are not verified, so re-check them on Google's own pages). Nothing here is a code blocker for the store policy itself, but these gaps would get the first submission rejected or questioned.
+
+**Code and config (fix first):**
+- [ ] **Web account-deletion URL.** Play's Data safety form wants a public page where users can ask for their account and data to be deleted, on top of the in-app route. Add a `/delete-account` page to the hosted legal site (`scripts/legal-site.js`), with the in-app steps and a contact address. Link it from the privacy policy and declare it in Play Console.
+- [ ] **Drop the unused photo permissions.** `expo-media-library` adds `READ_MEDIA_IMAGES` (from `granularPermissions: ["photo"]`) and always adds `READ_MEDIA_VISUAL_USER_SELECTED`. The app only saves cards with write-only access, so set `granularPermissions: []` and block both in `app.json`. Otherwise Play asks for a photo-permission declaration for permissions the app never uses.
+- [ ] **Bring the privacy policy and the Data safety list in line with what is stored.** Add Pip, coins, quests and outfit data, the birthday and sex (Data safety: "Other info"), published splits (user-generated content) and votes and reports (in-app activity), and say that guest data stays on the device. `RELEASE.md` lists only email, name, fitness data and user IDs.
+- [ ] **Let users block a split author.** Today there are reports, auto-hide, a profanity filter and terms, but no way to hide everything from one author. Play's user-generated-content policy expects reporting of users as well as content, and Apple requires blocking.
+- [ ] **Decide the policy contact email** (`LEGAL_CONTACT_EMAIL`), build the legal site and deploy hosting so the privacy URL is live.
+- [ ] Minor: set `android.allowBackup` to false (the Firebase session is kept in AsyncStorage); `WRITE_EXTERNAL_STORAGE` is blocked, so saving a card may fail on Android 7 to 9 (minSdk 24).
+
+**Play Console (only the account owner can do these):**
+- [ ] Account type and the 12 testers for 14 days closed test (new personal accounts). The checklist also claims health apps need an organization account: confirm on Google's page.
+- [ ] Health apps declaration, content rating questionnaire (answer the user-content questions honestly, do not assume "Everyone"), target audience 13+ (keep the listing from looking aimed at children: Pip is cute), Data safety form, app access notes (Guest mode works as a demo).
+- [ ] Store listing: screenshots, 1024x500 feature graphic, short and full description that claim nothing the app cannot do.
+- [ ] Developer verification and package registration; the EU trader declaration if distributing in the EEA or UK.
+- [ ] `npx eas-cli@latest init` (no `projectId` yet), first build and a 16 KB page-size check on the AAB.
+
+**Watch later (from the checklist, not verified):** the portrait lock versus the foldable and large-screen quality bar planned for April 2027 (plus three foldable screenshots), the R8 shrinking threshold planned for February 2027, and M11's foreground service, which needs a declared service type in the manifest plus a Console declaration with a demo video.
+**Commit:** `docs(plan): add M12, Google Play readiness`
+
 ---
 
 ## 5. Privacy and compliance
