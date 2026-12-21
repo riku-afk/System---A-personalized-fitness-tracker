@@ -9,6 +9,7 @@ import { RewardModal } from '@/features/gamification/components/RewardModal';
 import { usePlanSubscription } from '@/features/plan/usePlanSubscription';
 import { MissingWeightsSheet } from '@/features/sessions/components/MissingWeightsSheet';
 import { MiniWorkoutBar } from '@/features/sessions/components/MiniWorkoutBar';
+import { LiveNotificationHost } from '@/features/sessions/liveNotification/LiveNotificationHost';
 import { useSessionsSubscription } from '@/features/sessions/useSessionsSubscription';
 import { useReminderSync } from '@/features/settings/useReminderSync';
 import { useWorkoutSync } from '@/features/sync/useWorkoutSync';
@@ -67,6 +68,7 @@ export default function TabsLayout() {
         <Tabs.Screen name="pip" options={{ href: null }} />
       </Tabs>
       <MiniWorkoutBar />
+      <LiveNotificationHost />
       <MissingWeightsSheet />
       <RewardModal />
     </>

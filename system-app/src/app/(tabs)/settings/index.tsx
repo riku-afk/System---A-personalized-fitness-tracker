@@ -1,5 +1,7 @@
 import { MyAvatar } from '@/features/avatars/components/MyAvatar';
+import { liveNotificationSupported } from '@/features/sessions/liveNotification/live';
 import { playSfx } from '@/features/sound/sfx';
+import { useLiveNotificationStore } from '@/store/liveNotification';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -61,6 +63,8 @@ export default function SettingsScreen() {
   const mode = useThemeStore((s) => s.mode);
   const setMode = useThemeStore((s) => s.setMode);
   const alwaysAnimate = usePetMotionStore((s) => s.alwaysAnimate);
+  const liveNotification = useLiveNotificationStore((s) => s.enabled);
+  const setLiveNotification = useLiveNotificationStore((s) => s.setEnabled);
   const setAlwaysAnimate = usePetMotionStore((s) => s.setAlwaysAnimate);
   const soundOn = useSoundStore((s) => s.enabled);
   const setSoundOn = useSoundStore((s) => s.setEnabled);
@@ -212,6 +216,14 @@ export default function SettingsScreen() {
             }
           />
         </SettingsChoice>
+        {liveNotificationSupported() ? (
+          <SettingsSwitch
+            title="Workout notification"
+            caption="Shows your current set and the rest countdown, with a Complete set button, while a workout is running"
+            value={liveNotification}
+            onValueChange={setLiveNotification}
+          />
+        ) : null}
       </SettingsGroup>
 
       {pet ? (

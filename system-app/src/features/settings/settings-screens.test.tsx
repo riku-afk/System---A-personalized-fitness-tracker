@@ -30,10 +30,16 @@ import { useAuthStore } from '@/store/auth';
 import { useGuestStore } from '@/store/guest';
 import { usePlanStore } from '@/store/plan';
 import { playSfx } from '@/features/sound/sfx';
+import { liveNotificationSupported } from '@/features/sessions/liveNotification/live';
+import { useLiveNotificationStore } from '@/store/liveNotification';
 import { usePetMotionStore } from '@/store/petMotion';
 import { useSoundStore } from '@/store/sound';
 import { useThemeStore } from '@/store/theme';
 import { useVotesStore } from '@/store/votes';
+
+jest.mock('@/features/sessions/liveNotification/live', () => ({
+  liveNotificationSupported: jest.fn(() => false),
+}));
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
@@ -225,6 +231,30 @@ describe('SettingsScreen', () => {
       await fireEvent.press(screen.getByRole('switch', { name: 'Sound effects' }));
       expect(useSoundStore.getState().enabled).toBe(true);
       expect(playSfx).toHaveBeenCalledWith('pip-happy', expect.anything());
+    });
+  });
+
+  describe('workout notification', () => {
+    afterEach(() => jest.mocked(liveNotificationSupported).mockReturnValue(false));
+
+    it('is hidden where the notification cannot run (web, iOS, Expo Go)', async () => {
+      signedIn();
+      await render(<SettingsScreen />);
+      expect(screen.queryByRole('switch', { name: 'Workout notification' })).toBeNull();
+    });
+
+    it('switches on and off, and remembers it', async () => {
+      jest.mocked(liveNotificationSupported).mockReturnValue(true);
+      useLiveNotificationStore.setState({ enabled: true });
+      signedIn();
+      await render(<SettingsScreen />);
+      const toggle = screen.getByRole('switch', { name: 'Workout notification' });
+      expect(toggle).toBeChecked();
+
+      await fireEvent.press(toggle);
+      expect(useLiveNotificationStore.getState().enabled).toBe(false);
+      await fireEvent.press(screen.getByRole('switch', { name: 'Workout notification' }));
+      expect(useLiveNotificationStore.getState().enabled).toBe(true);
     });
   });
 
