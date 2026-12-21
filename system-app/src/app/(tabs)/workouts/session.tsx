@@ -76,6 +76,8 @@ export default function WorkoutSessionScreen() {
   const [chosen, setChosen] = useState<string | null | undefined>(undefined);
   const { ref: scrollRef, api: scrollApi, scrollProps } = useScrollKeeper();
   const tops = useRef<Record<string, number>>({});
+  // An exercise that opened by itself and may need to be brought back into view (see openExercise).
+  const reveal = useRef<string | null>(null);
   const advance = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => void (advance.current && clearTimeout(advance.current)), []);
 
@@ -108,12 +110,31 @@ export default function WorkoutSessionScreen() {
   const setsTotal = exercises.reduce((n, e) => n + (e.skipped ? 0 : e.sets.length), 0);
   const unticked = setsTotal - totals.totalSets;
 
-  /** Unfolds an exercise and brings it to the top of the list. */
-  const openExercise = (key: string | null) => {
+  /**
+   * Unfolds an exercise. When the user taps a card it also comes to the top of the list, which
+   * makes up for the card that folds above it. When the app opens the next exercise by itself
+   * (after the last set, or a skip) the page stays where it is: the cards just cascade. It only
+   * moves, and only upwards, if the folding card left the new one above the visible area.
+   */
+  const openExercise = (key: string | null, byUser = true) => {
     setChosen(key);
-    const y = key ? tops.current[key] : undefined;
-    if (y !== undefined)
-      scrollRef.current?.scrollTo({ y: Math.max(0, y - spacing.md), animated: true });
+    if (!key) return;
+    if (byUser) {
+      const y = tops.current[key];
+      if (y !== undefined)
+        scrollRef.current?.scrollTo({ y: Math.max(0, y - spacing.md), animated: true });
+    } else if (key !== openKey) {
+      reveal.current = key;
+    }
+  };
+
+  /** Once an exercise that opened by itself is laid out, keeps its header from sitting above the screen. */
+  const keepInView = (key: string, y: number) => {
+    if (reveal.current !== key) return;
+    reveal.current = null;
+    const top = y - spacing.md;
+    if (top < scrollApi.getMetrics().offset)
+      scrollRef.current?.scrollTo({ y: Math.max(0, top), animated: true });
   };
 
   /** After a tick: once the exercise is complete, fold it and open the next one a moment later. */
@@ -125,7 +146,7 @@ export default function WorkoutSessionScreen() {
       if (!state) return;
       const here = state.exercises.find((e) => e.key === key);
       if (!here || !isExerciseDone(here)) return;
-      openExercise(nextExerciseKey(state.exercises, key));
+      openExercise(nextExerciseKey(state.exercises, key), false);
     }, ADVANCE_MS);
   };
 
@@ -225,6 +246,7 @@ export default function WorkoutSessionScreen() {
               previous={previousSets(history, exercise.exerciseId)}
               onLayout={(event) => {
                 tops.current[exercise.key] = event.nativeEvent.layout.y;
+                keepInView(exercise.key, event.nativeEvent.layout.y);
               }}
               onToggleOpen={() => openExercise(openKey === exercise.key ? null : exercise.key)}
               onChangeSet={(i, patch) => update((s) => updateSet(s, exercise.key, i, patch))}
@@ -256,7 +278,7 @@ export default function WorkoutSessionScreen() {
                 update((s) => setSkipped(s, exercise.key, skipping));
                 if (skipping && openKey === exercise.key) {
                   const after = useSessionStore.getState().session?.exercises ?? [];
-                  openExercise(nextExerciseKey(after, exercise.key));
+                  openExercise(nextExerciseKey(after, exercise.key), false);
                 }
               }}
             />
