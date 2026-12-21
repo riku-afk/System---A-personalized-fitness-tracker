@@ -1,3 +1,4 @@
+import '@/lib/webDevWarnings';
 import { backOptions } from '@/components/nav/BackButton';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRouter, type Theme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';

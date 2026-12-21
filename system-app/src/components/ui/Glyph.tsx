@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 /** Stroke icons on a 24 x 24 grid. They take whatever colour you pass, so they follow the theme. */
@@ -29,17 +30,22 @@ export interface GlyphProps {
   strokeWidth?: number;
 }
 
+/**
+ * Decorative, so screen readers skip it. The web build of react-native-svg does not know the
+ * native props and would hand them to the DOM (React warns), so it gets `aria-hidden` instead.
+ */
+const HIDDEN_FROM_READERS =
+  Platform.OS === 'web'
+    ? ({ 'aria-hidden': true } as const)
+    : ({
+        accessibilityElementsHidden: true,
+        importantForAccessibility: 'no-hide-descendants',
+      } as const);
+
 /** Decorative: the control or text next to it carries the meaning. */
 export function Glyph({ name, size = 20, color, strokeWidth = 2 }: GlyphProps) {
   return (
-    <Svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" {...HIDDEN_FROM_READERS}>
       {name in FILLED ? (
         <Path d={FILLED[name as keyof typeof FILLED]} fill={color} />
       ) : (
