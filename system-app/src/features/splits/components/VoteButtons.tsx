@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import { nextVote, type VoteValue } from '@/features/splits/logic';
 import { compactTouchTarget, radius, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 export interface VoteButtonsProps {
   score: number;
@@ -29,7 +30,7 @@ export function VoteButtons({
   const arrow = (value: 1 | -1) => {
     const active = vote === value;
     return (
-      <Pressable
+      <PressableScale
         accessibilityRole="button"
         accessibilityLabel={value === 1 ? 'Upvote' : 'Downvote'}
         accessibilityHint={disabled ? disabledHint : undefined}
@@ -47,7 +48,7 @@ export function VoteButtons({
         <Text variant="label" style={{ color: active ? colors.onPrimary : colors.text }}>
           {value === 1 ? '▲' : '▼'}
         </Text>
-      </Pressable>
+      </PressableScale>
     );
   };
 

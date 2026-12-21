@@ -4,13 +4,14 @@ import DateTimePicker, {
 } from '@react-native-community/datetimepicker';
 import { format, subYears } from 'date-fns';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { Text } from '@/components/ui/Text';
 import { WheelDatePicker } from '@/components/ui/WheelDatePicker';
 import { minTouchTarget, radius, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 export interface DateFieldProps {
   label: string;
@@ -64,7 +65,7 @@ export function DateField({
       <Text variant="label" color="textSecondary">
         {label}
       </Text>
-      <Pressable
+      <PressableScale
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${value ? text : 'not set'}`}
         accessibilityHint="Opens the date picker"
@@ -78,7 +79,7 @@ export function DateField({
         ]}
       >
         <Text color={value ? 'text' : 'textSecondary'}>{text}</Text>
-      </Pressable>
+      </PressableScale>
       {Platform.OS === 'ios' && showIos ? (
         <DateTimePicker
           value={value ?? initialDate}

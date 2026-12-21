@@ -1,12 +1,8 @@
-import {
-  AccessibilityInfo,
-  Pressable,
-  StyleSheet,
-  View,
-  type LayoutChangeEvent,
-} from 'react-native';
+import { AccessibilityInfo, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { Glyph, Text } from '@/components/ui';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { RiseIn } from '@/components/ui/RiseIn';
 import { formatMuscles } from '@/features/plan/exercises';
 import { SET_COLUMNS, SetRow } from '@/features/sessions/components/SetRow';
 import {
@@ -18,6 +14,7 @@ import {
 } from '@/features/sessions/logic';
 import { MAX_SETS, type SessionSet } from '@/lib/schemas';
 import { compactTouchTarget, radius, spacing, useTheme } from '@/theme';
+import { motion } from '@/theme/motion';
 
 export interface ExerciseBlockProps {
   exercise: LiveExercise;
@@ -68,8 +65,11 @@ export function ExerciseBlock({
         : `${exercise.targetSets} × ${exercise.targetReps}${exercise.targetWeight ? ` · ${exercise.targetWeight} kg` : ' · bodyweight'}`;
 
   return (
-    <View
+    <RiseIn
       onLayout={onLayout}
+      rise={motion.enter.rise}
+      ms={motion.enter.ms}
+      delay={Math.min(position - 1, motion.enter.maxStaggered) * motion.enter.staggerMs}
       style={[
         styles.block,
         {
@@ -80,7 +80,7 @@ export function ExerciseBlock({
       ]}
     >
       <View style={styles.headRow}>
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel={`${name}, ${subtitle}`}
           accessibilityState={{ expanded }}
@@ -120,9 +120,9 @@ export function ExerciseBlock({
               color={colors.textSecondary}
             />
           )}
-        </Pressable>
+        </PressableScale>
         {skipped ? (
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
             accessibilityLabel={`Restore ${name}`}
             onPress={onToggleSkip}
@@ -131,12 +131,12 @@ export function ExerciseBlock({
             <Text variant="label" color="primary">
               Restore
             </Text>
-          </Pressable>
+          </PressableScale>
         ) : null}
       </View>
 
       {expanded ? (
-        <View style={styles.body}>
+        <RiseIn rise={motion.body.rise} ms={motion.body.ms} style={styles.body}>
           <View
             style={styles.thead}
             accessibilityElementsHidden
@@ -177,7 +177,7 @@ export function ExerciseBlock({
 
           <View style={styles.foot}>
             {sets.length < MAX_SETS ? (
-              <Pressable
+              <PressableScale
                 accessibilityRole="button"
                 accessibilityLabel={`Add set to ${name}`}
                 onPress={onAddSet}
@@ -187,10 +187,10 @@ export function ExerciseBlock({
                 <Text variant="label" color="primary">
                   Add set
                 </Text>
-              </Pressable>
+              </PressableScale>
             ) : null}
             {sets.length > 1 ? (
-              <Pressable
+              <PressableScale
                 accessibilityRole="button"
                 accessibilityLabel={`Remove ${name} set ${sets.length}`}
                 onPress={() => onRemoveSet(sets.length - 1)}
@@ -200,10 +200,10 @@ export function ExerciseBlock({
                 <Text variant="label" color="textSecondary">
                   Set
                 </Text>
-              </Pressable>
+              </PressableScale>
             ) : null}
             <View style={styles.spacer} />
-            <Pressable
+            <PressableScale
               accessibilityRole="button"
               accessibilityLabel={`Skip ${name}`}
               onPress={onToggleSkip}
@@ -212,11 +212,11 @@ export function ExerciseBlock({
               <Text variant="label" color="textSecondary">
                 Skip exercise
               </Text>
-            </Pressable>
+            </PressableScale>
           </View>
-        </View>
+        </RiseIn>
       ) : null}
-    </View>
+    </RiseIn>
   );
 }
 

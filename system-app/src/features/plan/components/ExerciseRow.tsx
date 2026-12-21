@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { useReorderableDrag } from 'react-native-reorderable-list';
 
 import { Glyph, Text } from '@/components/ui';
@@ -14,6 +14,7 @@ import {
   typography,
   useTheme,
 } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 /** What the inline fields change. `targetWeight` is undefined for bodyweight work. */
 export type ExercisePrescription = Pick<PlanExercise, 'sets' | 'reps' | 'targetWeight'>;
@@ -166,7 +167,7 @@ export function ExerciseRow({
       style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
     >
       <View style={styles.top}>
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel={`Reorder ${exercise.name}`}
           accessibilityHint="Press and hold, then drag"
@@ -176,9 +177,9 @@ export function ExerciseRow({
           <Text color="textSecondary" style={styles.handleGlyph}>
             {'☰'}
           </Text>
-        </Pressable>
+        </PressableScale>
 
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel={`Edit ${exercise.name}, ${formatPrescription(exercise)}`}
           accessibilityHint="Change the name and muscles"
@@ -194,9 +195,9 @@ export function ExerciseRow({
                 : ''}
             </Text>
           </View>
-        </Pressable>
+        </PressableScale>
 
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel={`Remove ${exercise.name}`}
           onPress={onRemove}
@@ -204,7 +205,7 @@ export function ExerciseRow({
           style={styles.remove}
         >
           <Glyph name="close" size={18} color={colors.textSecondary} />
-        </Pressable>
+        </PressableScale>
       </View>
 
       <View style={styles.fields}>

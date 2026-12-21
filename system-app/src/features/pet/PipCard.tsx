@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Card, Glyph, Text } from '@/components/ui';
 import { outfitDescription } from './Accessories';
@@ -6,6 +6,7 @@ import { PipPortrait } from '@/features/pet/PipPortrait';
 import { usePet } from '@/features/pet/usePet';
 import { radius, spacing, useTheme } from '@/theme';
 import { ITEMS } from '@/features/pet/items';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 const MOOD_LINE = {
   happy: 'Feeling great',
@@ -27,7 +28,7 @@ export function PipCard({ onOpen }: { onOpen: () => void }) {
   const { pet, mood, coins } = view;
   const needsCare = mood === 'hungry' || mood === 'sad';
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={`${pet.name}. ${MOOD_LINE[mood]}. ${coins} coins. ${outfitDescription(pet.equipped) ? `Wearing ${outfitDescription(pet.equipped)}. ` : ''}Open Pip`}
       onPress={onOpen}
@@ -54,7 +55,7 @@ export function PipCard({ onOpen }: { onOpen: () => void }) {
           <Glyph name="chevronRight" size={20} color={colors.textSecondary} />
         )}
       </Card>
-    </Pressable>
+    </PressableScale>
   );
 }
 

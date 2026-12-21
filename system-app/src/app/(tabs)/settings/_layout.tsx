@@ -5,7 +5,7 @@ import { SETTINGS_HREF } from '@/lib/routes';
 
 export default function SettingsLayout() {
   return (
-    <Stack>
+    <Stack screenOptions={{ animation: 'slide_from_right' }}>
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen
         name="profile"

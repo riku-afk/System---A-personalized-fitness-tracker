@@ -86,7 +86,7 @@ export default function RootLayout() {
           <ProfileLoadError />
         ) : (
           // Auth gate: signed out -> (auth), incomplete profile -> setup, otherwise -> (tabs).
-          <Stack screenOptions={{ headerShown: false }}>
+          <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
             <Stack.Protected guard={status === 'ready' && !onboarding && !needsPet}>
               <Stack.Screen name="(tabs)" />
             </Stack.Protected>

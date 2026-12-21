@@ -1,6 +1,6 @@
 import { format } from 'date-fns';
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Pip } from '@/components/Pip';
 import { Button, Screen, ScreenHeader, Text } from '@/components/ui';
@@ -32,6 +32,7 @@ import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
 import { useSessionsStore } from '@/store/sessions';
 import { featurePanel, spacing } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 /** Home: what to do now (Today), then how the week is going, Pip, quests and muscle coverage. */
 export default function HomeScreen() {
@@ -71,14 +72,14 @@ export default function HomeScreen() {
             .replace('Good ', '')
             .replace(/^./, (c) => c.toUpperCase())}, ${profile?.username ?? 'Athlete'}.`}
           trailing={
-            <Pressable
+            <PressableScale
               accessibilityRole="button"
               accessibilityLabel="Profile and settings"
               onPress={() => router.push(SETTINGS_HREF)}
               hitSlop={6}
             >
               <MyAvatar size={52} />
-            </Pressable>
+            </PressableScale>
           }
         />
         <HomeChips

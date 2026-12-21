@@ -1,10 +1,11 @@
 import { BundledImage } from '@/components/BundledImage';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Glyph, Ring, Text } from '@/components/ui';
 import type { LevelProgress } from '@/features/gamification/levels';
 import { compactTouchTarget, radius, spacing, useTheme } from '@/theme';
 import { petArt } from '../../../../assets/system/pet';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 export interface HomeChipsProps {
   progress: LevelProgress;
@@ -22,7 +23,7 @@ export function HomeChips({ progress, streak, coins, onOpenProgress, onOpenPip }
 
   return (
     <View style={styles.row}>
-      <Pressable
+      <PressableScale
         accessibilityRole="button"
         accessibilityLabel={`Level ${progress.level}. Open progress`}
         onPress={onOpenProgress}
@@ -31,7 +32,7 @@ export function HomeChips({ progress, streak, coins, onOpenProgress, onOpenPip }
       >
         <Ring size={22} stroke={3.5} fraction={progress.fraction} />
         <Text variant="label">Lv {progress.level}</Text>
-      </Pressable>
+      </PressableScale>
 
       <View accessible accessibilityLabel={`${streak} day streak`} style={chip}>
         <Glyph name="flame" size={16} color={colors.musclePrimary} />
@@ -39,7 +40,7 @@ export function HomeChips({ progress, streak, coins, onOpenProgress, onOpenPip }
       </View>
 
       {coins !== null ? (
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel={`${coins} coins. Open Pip`}
           onPress={onOpenPip}
@@ -53,7 +54,7 @@ export function HomeChips({ progress, streak, coins, onOpenProgress, onOpenPip }
             accessibilityIgnoresInvertColors
           />
           <Text variant="label">{coins}</Text>
-        </Pressable>
+        </PressableScale>
       ) : null}
     </View>
   );

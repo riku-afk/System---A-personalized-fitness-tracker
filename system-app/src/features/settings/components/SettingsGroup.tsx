@@ -1,8 +1,9 @@
 import { Children, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Glyph, Text, Toggle } from '@/components/ui';
 import { fontFamilies, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 /** Height of a one-line row. */
 const ROW_HEIGHT = 54;
@@ -112,7 +113,7 @@ export function SettingsLink({
 }) {
   const { colors } = useTheme();
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? title}
       accessibilityHint={value}
@@ -126,7 +127,7 @@ export function SettingsLink({
         </Text>
       ) : null}
       <Glyph name="chevronRight" size={16} color={colors.textSecondary} />
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -141,7 +142,7 @@ export function SettingsAction({
   danger?: boolean;
 }) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={title}
       onPress={onPress}
@@ -150,7 +151,7 @@ export function SettingsAction({
       <Text color={danger ? 'danger' : 'text'} style={[styles.rowTitle, styles.rowText]}>
         {title}
       </Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 

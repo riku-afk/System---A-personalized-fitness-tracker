@@ -1,9 +1,10 @@
 import { format } from 'date-fns';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Card, Text } from '@/components/ui';
 import { spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 export interface WeeklySetsCardProps {
   /** Oldest first; the last week is the current one. */
@@ -52,7 +53,7 @@ export function WeeklySetsCard({ weeks }: WeeklySetsCardProps) {
         {weeks.map((week, i) => {
           const isSelected = i === selected;
           return (
-            <Pressable
+            <PressableScale
               key={week.start.getTime()}
               accessibilityRole="radio"
               accessibilityLabel={`${i === last ? 'This week' : `Week of ${format(week.start, 'd MMM')}`}: ${week.sets} sets`}
@@ -78,7 +79,7 @@ export function WeeklySetsCard({ weeks }: WeeklySetsCardProps) {
               >
                 {labelFor(i)}
               </Text>
-            </Pressable>
+            </PressableScale>
           );
         })}
       </View>

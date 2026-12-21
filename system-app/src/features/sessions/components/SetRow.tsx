@@ -1,10 +1,18 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { Glyph, Text } from '@/components/ui';
+import { PressableScale } from '@/components/ui/PressableScale';
 import { parseNumberInput } from '@/features/plan/exercises';
 import { MAX_REPS, MAX_WEIGHT_KG, type SessionSet } from '@/lib/schemas';
 import { fontFamilies, radius, spacing, typography, useTheme } from '@/theme';
+import { motion } from '@/theme/motion';
 
 export interface SetRowProps {
   /** 0-based position in the exercise. */
@@ -94,8 +102,32 @@ export function SetRow({
   const { colors } = useTheme();
   const n = index + 1;
 
+  // 0 = open, 1 = done. The "done" colours sit on top and fade in, so only opacity moves.
+  const done = useSharedValue(set.done ? 1 : 0);
+  const pop = useSharedValue(1);
+  const wasDone = useRef(set.done);
+  useEffect(() => {
+    if (wasDone.current === set.done) return;
+    wasDone.current = set.done;
+    done.value = withTiming(set.done ? 1 : 0, { duration: motion.tick.fadeMs });
+    // A small pop on ticking only, so unticking stays quiet.
+    if (set.done) {
+      pop.value = withSequence(
+        withTiming(motion.tick.popScale, { duration: motion.tick.popInMs }),
+        withTiming(1, { duration: motion.tick.popOutMs }),
+      );
+    }
+  }, [set.done, done, pop]);
+  const fillStyle = useAnimatedStyle(() => ({ opacity: done.value }));
+  const idleGlyphStyle = useAnimatedStyle(() => ({ opacity: 1 - done.value }));
+  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
+
   return (
-    <View style={[styles.row, set.done && { backgroundColor: colors.primarySoft }]}>
+    <View style={styles.row}>
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.rowFill, { backgroundColor: colors.primarySoft }, fillStyle]}
+      />
       <Text variant="label" color="textSecondary" style={styles.number}>
         {n}
       </Text>
@@ -128,30 +160,34 @@ export function SetRow({
           onChange={(reps) => onChange({ reps })}
         />
       </View>
-      <Pressable
+      <PressableScale
         accessibilityRole="checkbox"
         accessibilityLabel={`${exerciseName} set ${n} done`}
         accessibilityState={{ checked: set.done, disabled: !!disabled }}
         disabled={disabled}
         onPress={onToggleDone}
-        style={[
-          styles.done,
-          { backgroundColor: set.done ? colors.primary : colors.surfaceAlt },
-          disabled && styles.dim,
-        ]}
+        style={[styles.done, { backgroundColor: colors.surfaceAlt }, disabled && styles.dim]}
       >
-        <Glyph
-          name="check"
-          size={18}
-          strokeWidth={2.6}
-          color={set.done ? colors.onPrimary : colors.textSecondary}
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.doneFill, { backgroundColor: colors.primary }, fillStyle]}
         />
-      </Pressable>
+        <Animated.View style={[styles.glyph, popStyle]}>
+          <Animated.View style={[StyleSheet.absoluteFill, idleGlyphStyle]}>
+            <Glyph name="check" size={GLYPH} strokeWidth={2.6} color={colors.textSecondary} />
+          </Animated.View>
+          <Animated.View style={[StyleSheet.absoluteFill, fillStyle]}>
+            <Glyph name="check" size={GLYPH} strokeWidth={2.6} color={colors.onPrimary} />
+          </Animated.View>
+        </Animated.View>
+      </PressableScale>
     </View>
   );
 }
 
 const TICK = 40;
+const GLYPH = 18;
+const TICK_RADIUS = radius.sm + 2;
 
 /** Column widths shared with the table header in the exercise block. */
 export const SET_COLUMNS = { number: 26, previous: 1.25, field: 1, done: TICK } as const;
@@ -164,6 +200,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     paddingHorizontal: spacing.lg,
   },
+  rowFill: { ...StyleSheet.absoluteFill },
   number: { width: SET_COLUMNS.number, textAlign: 'center' },
   previous: { flex: SET_COLUMNS.previous, textAlign: 'center' },
   field: { flex: SET_COLUMNS.field },
@@ -178,9 +215,11 @@ const styles = StyleSheet.create({
   done: {
     width: TICK,
     height: TICK,
-    borderRadius: radius.sm + 2,
+    borderRadius: TICK_RADIUS,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  doneFill: { ...StyleSheet.absoluteFill, borderRadius: TICK_RADIUS },
+  glyph: { width: GLYPH, height: GLYPH },
   dim: { opacity: 0.5 },
 });

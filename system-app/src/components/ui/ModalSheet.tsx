@@ -1,7 +1,17 @@
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { Text } from '@/components/ui/Text';
+import { useModalPresence } from '@/components/ui/useModalPresence';
 import { compactTouchTarget, radius, spacing, useTheme } from '@/theme';
 
 export interface ModalSheetProps {
@@ -22,25 +32,37 @@ const SHEET_MAX_WIDTH = 640;
 /** Bottom sheet over a dimmed backdrop. Works on native and web. */
 export function ModalSheet({ visible, title, onClose, children, tall = false }: ModalSheetProps) {
   const { colors } = useTheme();
+  const { height } = useWindowDimensions();
+  const { present, progress } = useModalPresence(visible);
+  // The backdrop fades and the sheet rises from below the screen. Opacity and translate only.
+  const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
+  const sheetStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: (1 - progress.value) * height }],
+  }));
+
+  if (!present) return null;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible transparent animationType="none" onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={styles.fill}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Pressable
-          accessibilityLabel="Dismiss"
-          accessibilityRole="button"
-          style={[styles.backdrop, { backgroundColor: colors.overlay }]}
-          onPress={onClose}
-        />
-        <View
+        <Animated.View style={[styles.backdrop, backdropStyle]}>
+          <Pressable
+            accessibilityLabel="Dismiss"
+            accessibilityRole="button"
+            style={[styles.backdrop, { backgroundColor: colors.overlay }]}
+            onPress={onClose}
+          />
+        </Animated.View>
+        <Animated.View
           accessibilityViewIsModal
           style={[
             styles.sheet,
             tall && styles.tall,
             { backgroundColor: colors.background, borderColor: colors.border },
+            sheetStyle,
           ]}
         >
           <View style={[styles.grabber, { backgroundColor: colors.border }]} />
@@ -65,7 +87,7 @@ export function ModalSheet({ visible, title, onClose, children, tall = false }: 
             </Pressable>
           </View>
           <View style={[styles.body, tall && styles.bodyTall]}>{children}</View>
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );

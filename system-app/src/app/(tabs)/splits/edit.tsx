@@ -1,6 +1,6 @@
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import {
   Button,
@@ -27,6 +27,7 @@ import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
 import { useSplitDraft } from '@/store/splitDraft';
 import { minTouchTarget, radius, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 const VISIBILITY_OPTIONS = [
   { value: 'public', label: 'Public' },
@@ -152,7 +153,7 @@ export default function EditSplitScreen() {
         {DAY_KEYS.map((key) => {
           const day = draft.days[key];
           return (
-            <Pressable
+            <PressableScale
               key={key}
               accessibilityRole="button"
               accessibilityLabel={`${DAY_LABELS[key].long}: ${day ? day.title : 'not planned'}`}
@@ -168,7 +169,7 @@ export default function EditSplitScreen() {
               <Text color="textSecondary">
                 {day ? (day.restDay ? 'Rest' : `${day.exercises.length} ex.`) : '+'}
               </Text>
-            </Pressable>
+            </PressableScale>
           );
         })}
       </Card>

@@ -22,7 +22,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { OfflineNotice } from '@/components/OfflineNotice';
+import { RiseIn } from '@/components/ui/RiseIn';
 import { useTabBarStore } from '@/store/tabBar';
+import { motion } from '@/theme/motion';
 import { spacing, useTheme } from '@/theme';
 
 export interface ScreenProps {
@@ -188,26 +190,29 @@ export function Screen({
           importantForAccessibility="no-hide-descendants"
         />
       )}
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <OfflineNotice />
-        {scroll ? (
-          <ScreenScrollContext.Provider value={scrollApi}>
-            <ScrollView
-              ref={scrollRef}
-              contentContainerStyle={[contentStyle, centered && styles.centered]}
-              keyboardShouldPersistTaps="handled"
-              {...scrollProps}
-            >
-              {children}
-            </ScrollView>
-          </ScreenScrollContext.Provider>
-        ) : (
-          <View style={[styles.flex, contentStyle, centered && styles.centered]}>{children}</View>
-        )}
-      </KeyboardAvoidingView>
+      {/* Every screen eases in when it opens. On the web, where stacks do not animate, this is the push. */}
+      <RiseIn rise={motion.screen.rise} ms={motion.screen.ms} style={styles.flex}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <OfflineNotice />
+          {scroll ? (
+            <ScreenScrollContext.Provider value={scrollApi}>
+              <ScrollView
+                ref={scrollRef}
+                contentContainerStyle={[contentStyle, centered && styles.centered]}
+                keyboardShouldPersistTaps="handled"
+                {...scrollProps}
+              >
+                {children}
+              </ScrollView>
+            </ScreenScrollContext.Provider>
+          ) : (
+            <View style={[styles.flex, contentStyle, centered && styles.centered]}>{children}</View>
+          )}
+        </KeyboardAvoidingView>
+      </RiseIn>
     </SafeAreaView>
   );
 }

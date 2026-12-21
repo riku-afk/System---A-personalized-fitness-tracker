@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Glyph, Text } from '@/components/ui';
 import { formatSet, formatVolume, sessionTotals, setVolume } from '@/features/sessions/logic';
 import type { SessionExercise } from '@/lib/schemas';
 import { compactTouchTarget, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 /** Height of the closed row, so a list of them can be sized in rows. */
 export const EXERCISE_SUMMARY_ROW_HEIGHT = 64;
@@ -29,7 +30,7 @@ export function ExerciseSummaryRow({
 
   return (
     <View style={!last && { borderBottomColor: colors.border, borderBottomWidth: 1 }}>
-      <Pressable
+      <PressableScale
         accessibilityRole="button"
         accessibilityLabel={`${exercise.name}, ${summary}`}
         accessibilityState={{ expanded: open }}
@@ -49,7 +50,7 @@ export function ExerciseSummaryRow({
           size={18}
           color={colors.textSecondary}
         />
-      </Pressable>
+      </PressableScale>
 
       {open ? (
         <View style={styles.sets}>

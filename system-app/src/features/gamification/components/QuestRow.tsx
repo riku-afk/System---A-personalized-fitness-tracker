@@ -1,5 +1,5 @@
 import { BundledImage } from '@/components/BundledImage';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Glyph, Ring, Text } from '@/components/ui';
 import type { Quest } from '@/features/gamification/quests';
@@ -7,6 +7,7 @@ import type { ClaimKind } from '@/features/pet/coins';
 import { useQuestClaim } from '@/features/pet/QuestClaim';
 import { radius, spacing, useTheme } from '@/theme';
 import { petArt } from '../../../../assets/system/pet';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 const ICON = 40;
 
@@ -71,7 +72,7 @@ export function QuestRow({ quest, claim }: { quest: Quest; claim?: ClaimKind }) 
       </View>
 
       {state.status === 'claimable' ? (
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel={`Claim ${state.amount} coins for ${quest.title}`}
           accessibilityState={{ disabled: !reward.ready || reward.busy, busy: reward.busy }}
@@ -92,7 +93,7 @@ export function QuestRow({ quest, claim }: { quest: Quest; claim?: ClaimKind }) 
           <Text variant="label" style={{ color: colors.onPrimary, fontWeight: '800' }}>
             Claim +{state.amount}
           </Text>
-        </Pressable>
+        </PressableScale>
       ) : quest.done ? null : (
         <Text variant="label" color="textSecondary">
           {quest.progress}/{quest.goal}

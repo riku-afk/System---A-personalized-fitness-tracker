@@ -1,9 +1,10 @@
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Toast, { type ToastConfig, type ToastConfigParams } from 'react-native-toast-message';
 
 import { Text } from '@/components/ui/Text';
 import { radius, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 type Tone = 'success' | 'error' | 'info';
 
@@ -20,7 +21,7 @@ function ToastCard({ tone, text1, text2, hide }: ToastConfigParams<unknown> & { 
   const label = { success: 'Success', error: 'Error', info: 'Notice' }[tone];
 
   return (
-    <Pressable
+    <PressableScale
       onPress={() => hide()}
       accessibilityRole={tone === 'error' ? 'alert' : 'text'}
       accessibilityLabel={[label, text1, text2].filter(Boolean).join('. ')}
@@ -56,7 +57,7 @@ function ToastCard({ tone, text1, text2, hide }: ToastConfigParams<unknown> & { 
           </Text>
         ) : null}
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 

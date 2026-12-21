@@ -1,13 +1,5 @@
 import { useState } from 'react';
-import {
-  FlatList,
-  Pressable,
-  ScrollView,
-  SectionList,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { FlatList, ScrollView, SectionList, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Chip, ModalSheet, Text } from '@/components/ui';
 import {
@@ -28,6 +20,7 @@ import {
   typography,
   useTheme,
 } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 export interface ExercisePickerModalProps {
   visible: boolean;
@@ -91,7 +84,7 @@ export function ExercisePickerModal({
   const renderItem = ({ item }: { item: LibraryExercise }) => {
     const checked = selected.includes(item.id);
     return (
-      <Pressable
+      <PressableScale
         accessibilityRole="checkbox"
         accessibilityState={{ checked }}
         accessibilityLabel={`${item.name}, ${formatMuscles(item.primary)}`}
@@ -128,7 +121,7 @@ export function ExercisePickerModal({
             </Text>
           ) : null}
         </View>
-      </Pressable>
+      </PressableScale>
     );
   };
 

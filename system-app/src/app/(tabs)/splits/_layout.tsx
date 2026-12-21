@@ -5,7 +5,7 @@ import { SPLIT_EDIT_HREF, SPLITS_HREF } from '@/lib/routes';
 
 export default function SplitsLayout() {
   return (
-    <Stack>
+    <Stack screenOptions={{ animation: 'slide_from_right' }}>
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="[id]" options={{ title: 'Split', ...backOptions(SPLITS_HREF) }} />
       <Stack.Screen name="edit" options={{ title: 'Your split', ...backOptions(SPLITS_HREF) }} />

@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
 import { compactTouchTarget, radius, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 export type ChipTone = 'neutral' | 'primary' | 'secondary' | 'accent';
 
@@ -51,7 +52,7 @@ export function Chip({
   if (!onPress) return <View style={style}>{content}</View>;
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
@@ -60,7 +61,7 @@ export function Chip({
       style={style}
     >
       {content}
-    </Pressable>
+    </PressableScale>
   );
 }
 

@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import { AVATARS, type AvatarId } from '@/features/avatars/avatars';
 import { Avatar } from '@/features/avatars/components/Avatar';
 import { preloadAssets } from '@/lib/preloadAssets';
 import { spacing } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 export interface AvatarPickerProps {
   value: AvatarId;
@@ -29,7 +30,7 @@ export function AvatarPicker({ value, onChange, label = 'Profile picture' }: Ava
         {AVATARS.map((avatar) => {
           const selected = avatar.id === value;
           return (
-            <Pressable
+            <PressableScale
               key={avatar.id}
               accessibilityRole="radio"
               accessibilityLabel={avatar.label}
@@ -41,7 +42,7 @@ export function AvatarPicker({ value, onChange, label = 'Profile picture' }: Ava
               <Text variant="caption" color={selected ? 'text' : 'textSecondary'}>
                 {avatar.label}
               </Text>
-            </Pressable>
+            </PressableScale>
           );
         })}
       </View>

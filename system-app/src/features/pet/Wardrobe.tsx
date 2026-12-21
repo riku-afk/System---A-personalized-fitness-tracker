@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
 import { playSfx } from '@/features/sound/sfx';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, ModalSheet, Text } from '@/components/ui';
 import { spacing, radius, useTheme } from '@/theme';
 import { buyCosmetic, setEquipped, isPetError } from './api';
 import { SLOTS, COSMETICS, cosmeticIds, buyBlock, type CosmeticId } from './cosmetics';
 import { PetSprite } from './PetSprite';
 import type { PetView } from './usePet';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 export function Wardrobe({
   uid,
@@ -92,7 +93,7 @@ export function Wardrobe({
                   ? 'Owned'
                   : buyBlock(id, pet.owned, level, coins);
             return (
-              <Pressable
+              <PressableScale
                 key={id}
                 accessibilityRole="button"
                 accessibilityState={{ selected: id === selected }}
@@ -112,7 +113,7 @@ export function Wardrobe({
                     ? state
                     : [`${c.price} coins`, state].filter(Boolean).join(' · ')}
                 </Text>
-              </Pressable>
+              </PressableScale>
             );
           })}
         <Text>{item.blurb}</Text>

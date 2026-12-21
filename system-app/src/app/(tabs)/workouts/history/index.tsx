@@ -1,6 +1,6 @@
 import { format } from 'date-fns';
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, Glyph, LoadingList, Screen, Text } from '@/components/ui';
 import { InfiniteBox } from '@/components/ui/InfiniteBox';
@@ -16,6 +16,7 @@ import { WORKOUTS_HREF } from '@/lib/routes';
 import { useAuthStore } from '@/store/auth';
 import { useSessionsStore } from '@/store/sessions';
 import { radius, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 /** Workouts shown at first, and added each time the list is scrolled to its end. */
 const WORKOUTS_PER_BATCH = 5;
@@ -152,7 +153,7 @@ function SessionRow({
   const sets = `${session.totalSets} ${session.totalSets === 1 ? 'set' : 'sets'}`;
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={`${session.title}, ${formatSessionDate(session.startedAt)}, ${duration}, ${session.totalSets} sets${waiting ? ', waiting to sync' : ''}`}
       onPress={onPress}
@@ -178,7 +179,7 @@ function SessionRow({
         ) : null}
       </View>
       <Glyph name="chevronRight" size={18} color={colors.textSecondary} />
-    </Pressable>
+    </PressableScale>
   );
 }
 

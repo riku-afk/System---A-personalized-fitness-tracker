@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
 import { minTouchTarget, radius, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 export interface CheckboxProps {
   checked: boolean;
@@ -26,7 +27,7 @@ export function Checkbox({
   return (
     <View style={styles.wrapper}>
       <View style={styles.row}>
-        <Pressable
+        <PressableScale
           accessibilityRole="checkbox"
           accessibilityLabel={accessibilityLabel}
           accessibilityState={{ checked }}
@@ -45,7 +46,7 @@ export function Checkbox({
               ✓
             </Text>
           ) : null}
-        </Pressable>
+        </PressableScale>
         <View style={styles.label}>{children}</View>
       </View>
       {error ? (

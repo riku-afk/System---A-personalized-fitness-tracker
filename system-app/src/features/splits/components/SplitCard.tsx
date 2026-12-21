@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Card, Glyph, Text } from '@/components/ui';
 import { VoteButtons } from '@/features/splits/components/VoteButtons';
@@ -6,6 +6,7 @@ import { formatSummary, summarizeSplit, type VoteValue } from '@/features/splits
 import { DAY_KEYS, DAY_LABELS } from '@/lib/dates';
 import type { SplitDays } from '@/lib/schemas';
 import { radius, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 export interface SplitCardProps {
   name: string;
@@ -44,7 +45,7 @@ export function SplitCard({
   return (
     <Card style={styles.card}>
       <View style={styles.head}>
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel={`${name}${inUse ? ', in use' : ''}. ${formatSummary(summary)}`}
           onPress={onPress}
@@ -76,12 +77,12 @@ export function SplitCard({
               {description}
             </Text>
           ) : null}
-        </Pressable>
+        </PressableScale>
         {voting ? <VoteButtons {...voting} /> : null}
       </View>
 
       {/* The same card again as one big target: the week at a glance, and where it leads. */}
-      <Pressable
+      <PressableScale
         onPress={onPress}
         accessible={false}
         importantForAccessibility="no-hide-descendants"
@@ -138,7 +139,7 @@ export function SplitCard({
             <Glyph name="chevronRight" size={12} color={colors.textSecondary} />
           </View>
         </View>
-      </Pressable>
+      </PressableScale>
     </Card>
   );
 }

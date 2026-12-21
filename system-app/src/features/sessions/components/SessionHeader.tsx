@@ -1,9 +1,10 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { IconButton, Text } from '@/components/ui';
 import { formatClock, formatVolume } from '@/features/sessions/logic';
 import { useNow } from '@/lib/useNow';
 import { compactTouchTarget, radius, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 export interface SessionHeaderProps {
   title: string;
@@ -67,7 +68,7 @@ export function SessionHeader({
           </Text>
           <Elapsed startedAt={startedAt} />
         </View>
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel="Finish workout"
           onPress={onFinish}
@@ -76,7 +77,7 @@ export function SessionHeader({
           <Text variant="label" style={{ color: colors.onPrimary }}>
             Finish
           </Text>
-        </Pressable>
+        </PressableScale>
       </View>
 
       <View style={styles.stats}>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Card, Chip, ModalSheet, Text } from '@/components/ui';
 import {
@@ -12,6 +12,7 @@ import { earnedOn } from '@/features/gamification/badgeText';
 import { Medal } from '@/features/gamification/components/Medal';
 import { ProgressBar } from '@/features/gamification/components/ProgressBar';
 import { radius, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 type Filter = 'all' | 'earned' | 'todo';
 
@@ -172,7 +173,7 @@ export function BadgesPanel({ earned, snapshot }: BadgesPanelProps) {
             const date = earned[def.id];
             const p = achievementProgress(def, snapshot);
             return (
-              <Pressable
+              <PressableScale
                 key={def.id}
                 accessibilityRole="button"
                 accessibilityLabel={`${def.name}. ${def.description} ${
@@ -206,7 +207,7 @@ export function BadgesPanel({ earned, snapshot }: BadgesPanelProps) {
                 >
                   {status(def, date, snapshot)}
                 </Text>
-              </Pressable>
+              </PressableScale>
             );
           })}
         </View>

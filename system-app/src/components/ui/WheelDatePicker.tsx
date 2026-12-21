@@ -1,7 +1,6 @@
 import { getDaysInMonth } from 'date-fns';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -11,6 +10,7 @@ import {
 
 import { Text } from '@/components/ui/Text';
 import { radius, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 const ITEM_HEIGHT = 44;
 const VISIBLE_ROWS = 5;
@@ -95,7 +95,7 @@ function Wheel({ label, items, index, onIndexChange, flex = 1 }: WheelProps) {
         contentContainerStyle={{ paddingVertical: ITEM_HEIGHT * Math.floor(VISIBLE_ROWS / 2) }}
       >
         {items.map((item, i) => (
-          <Pressable
+          <PressableScale
             key={item}
             accessibilityRole="button"
             accessibilityLabel={`${label} ${item}`}
@@ -114,7 +114,7 @@ function Wheel({ label, items, index, onIndexChange, flex = 1 }: WheelProps) {
             >
               {item}
             </Text>
-          </Pressable>
+          </PressableScale>
         ))}
       </ScrollView>
       <View

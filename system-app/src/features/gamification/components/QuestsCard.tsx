@@ -1,9 +1,10 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Card, Glyph, Text } from '@/components/ui';
 import { QuestRow } from '@/features/gamification/components/QuestRow';
 import type { Quest } from '@/features/gamification/quests';
 import { spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 /** A short list of quests separated by hairlines. */
 export function QuestList({ daily, weekly }: { daily: Quest | null; weekly: readonly Quest[] }) {
@@ -54,7 +55,7 @@ export function QuestsCard({
         <Text variant="heading" accessibilityRole="header">
           Quests
         </Text>
-        <Pressable
+        <PressableScale
           accessibilityRole="link"
           accessibilityLabel="See all quests and badges"
           onPress={onOpen}
@@ -65,7 +66,7 @@ export function QuestsCard({
             See all
           </Text>
           <Glyph name="chevronRight" size={14} color={colors.primary} />
-        </Pressable>
+        </PressableScale>
       </View>
       <QuestList daily={daily} weekly={weekly} />
     </Card>

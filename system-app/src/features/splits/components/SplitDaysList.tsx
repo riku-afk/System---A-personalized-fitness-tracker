@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Card, Glyph, Text } from '@/components/ui';
 import { formatPrescription } from '@/features/plan/exercises';
 import { DAY_KEYS, DAY_LABELS, type DayKey } from '@/lib/dates';
 import type { SplitDays } from '@/lib/schemas';
 import { spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 /**
  * The planned days of a split in one card: the day, how much is in it and its title. Tap a day
@@ -35,7 +36,7 @@ export function SplitDaysList({ days }: { days: SplitDays }) {
               }
             }
           >
-            <Pressable
+            <PressableScale
               accessibilityRole="button"
               accessibilityLabel={`${DAY_LABELS[key].long}, ${day.title}, ${summary}`}
               accessibilityState={{ expanded, disabled: day.restDay }}
@@ -64,7 +65,7 @@ export function SplitDaysList({ days }: { days: SplitDays }) {
                   color={colors.textSecondary}
                 />
               )}
-            </Pressable>
+            </PressableScale>
             {expanded ? (
               <View style={styles.exercises}>
                 {day.exercises.map((exercise) => (

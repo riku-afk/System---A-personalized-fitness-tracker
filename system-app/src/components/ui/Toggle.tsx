@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet } from 'react-native';
+import { Animated, Easing, StyleSheet } from 'react-native';
 
 import { useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 export interface ToggleProps {
   value: boolean;
@@ -36,7 +37,7 @@ export function Toggle({
   }, [value, position]);
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="switch"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ checked: value, disabled }}
@@ -62,7 +63,7 @@ export function Toggle({
           },
         ]}
       />
-    </Pressable>
+    </PressableScale>
   );
 }
 

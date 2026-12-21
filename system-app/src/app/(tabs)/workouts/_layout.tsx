@@ -5,7 +5,7 @@ import { HISTORY_HREF, WORKOUTS_HREF } from '@/lib/routes';
 
 export default function WorkoutsLayout() {
   return (
-    <Stack>
+    <Stack screenOptions={{ animation: 'slide_from_right' }}>
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="[day]" options={{ title: 'Edit day', ...backOptions(WORKOUTS_HREF) }} />
       {/* The screen draws its own top bar: minimise, clock and Finish. */}

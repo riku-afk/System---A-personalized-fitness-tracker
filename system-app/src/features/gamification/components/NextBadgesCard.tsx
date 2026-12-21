@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Card, Glyph, Text } from '@/components/ui';
 import {
@@ -9,6 +9,7 @@ import {
 import { Medal } from '@/features/gamification/components/Medal';
 import { ProgressBar } from '@/features/gamification/components/ProgressBar';
 import { spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 /** The three unearned badges closest to done: what to aim for next. */
 export function NextBadgesCard({
@@ -34,7 +35,7 @@ export function NextBadgesCard({
         <Text variant="heading" accessibilityRole="header">
           Closest badges
         </Text>
-        <Pressable
+        <PressableScale
           accessibilityRole="link"
           accessibilityLabel="See all badges"
           onPress={onSeeAll}
@@ -45,7 +46,7 @@ export function NextBadgesCard({
             All badges
           </Text>
           <Glyph name="chevronRight" size={14} color={colors.primary} />
-        </Pressable>
+        </PressableScale>
       </View>
       {next.length === 0 ? (
         <Text color="textSecondary">Every badge you can work towards is earned.</Text>

@@ -1,5 +1,7 @@
-import { Pressable, StyleSheet, type PressableProps } from 'react-native';
+import { StyleSheet, type PressableProps } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+
+import { PressableScale } from '@/components/ui/PressableScale';
 
 import { minTouchTarget, radius, useTheme } from '@/theme';
 
@@ -40,7 +42,7 @@ export function IconButton({
   const { colors } = useTheme();
   const color = variant === 'outlined' ? colors.text : colors.primary;
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={4}
@@ -68,7 +70,7 @@ export function IconButton({
           />
         ))}
       </Svg>
-    </Pressable>
+    </PressableScale>
   );
 }
 

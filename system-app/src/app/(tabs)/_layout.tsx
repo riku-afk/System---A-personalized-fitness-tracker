@@ -1,4 +1,5 @@
 import { Tabs } from 'expo-router';
+import { Easing } from 'react-native';
 
 import { ErrorFallback } from '@/components/ErrorFallback';
 import { FloatingTabBar } from '@/components/nav/FloatingTabBar';
@@ -16,6 +17,7 @@ import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
 
 import { useTheme } from '@/theme';
+import { motion } from '@/theme/motion';
 
 /** A crash inside a tab shows the fallback with the tab bar still working. */
 export { ErrorFallback as ErrorBoundary };
@@ -48,6 +50,12 @@ export default function TabsLayout() {
         screenOptions={{
           headerShown: false,
           sceneStyle: { backgroundColor: colors.background },
+          // Tabs slide and fade into each other instead of cutting. Works on the web too.
+          animation: 'shift',
+          transitionSpec: {
+            animation: 'timing',
+            config: { duration: motion.screen.tabMs, easing: Easing.out(Easing.cubic) },
+          },
         }}
       >
         <Tabs.Screen name="index" options={{ title: 'Home' }} />

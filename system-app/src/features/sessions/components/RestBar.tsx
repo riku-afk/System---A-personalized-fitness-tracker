@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, Vibration, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, Vibration, View } from 'react-native';
 
 import { Ring, Text } from '@/components/ui';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { RiseIn } from '@/components/ui/RiseIn';
 import {
   DEFAULT_REST_SECONDS,
   REST_STEP_SECONDS,
@@ -9,8 +11,10 @@ import {
   restRemainingSeconds,
   type ActiveSession,
 } from '@/features/sessions/logic';
+import { haptics } from '@/lib/haptics';
 import { useNow } from '@/lib/useNow';
 import { compactTouchTarget, radius, spacing, useTheme } from '@/theme';
+import { motion } from '@/theme/motion';
 
 export interface RestBarProps {
   session: ActiveSession;
@@ -45,7 +49,9 @@ export function RestBar({
   }, [over]);
 
   return (
-    <View
+    <RiseIn
+      rise={motion.rest.rise}
+      ms={motion.rest.ms}
       style={[styles.bar, { backgroundColor: colors.surfaceAlt, borderColor: colors.borderStrong }]}
     >
       <Ring
@@ -71,25 +77,31 @@ export function RestBar({
       </View>
       {!over ? (
         <>
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
             accessibilityLabel={`Shorten rest by ${REST_STEP_SECONDS} seconds`}
-            onPress={() => onAdjust(-REST_STEP_SECONDS)}
+            onPress={() => {
+              haptics.tap();
+              onAdjust(-REST_STEP_SECONDS);
+            }}
             style={[styles.adjust, { backgroundColor: colors.surface }]}
           >
             <Text variant="label">{`−${REST_STEP_SECONDS}`}</Text>
-          </Pressable>
-          <Pressable
+          </PressableScale>
+          <PressableScale
             accessibilityRole="button"
             accessibilityLabel={`Add ${REST_STEP_SECONDS} seconds of rest`}
-            onPress={() => onAdjust(REST_STEP_SECONDS)}
+            onPress={() => {
+              haptics.tap();
+              onAdjust(REST_STEP_SECONDS);
+            }}
             style={[styles.adjust, { backgroundColor: colors.surface }]}
           >
             <Text variant="label">{`+${REST_STEP_SECONDS}`}</Text>
-          </Pressable>
+          </PressableScale>
         </>
       ) : null}
-      <Pressable
+      <PressableScale
         accessibilityRole="button"
         accessibilityLabel={over ? 'Dismiss' : 'Skip'}
         onPress={onDismiss}
@@ -98,8 +110,8 @@ export function RestBar({
         <Text variant="label" style={{ color: colors.onPrimary }}>
           {over ? 'Dismiss' : 'Skip'}
         </Text>
-      </Pressable>
-    </View>
+      </PressableScale>
+    </RiseIn>
   );
 }
 

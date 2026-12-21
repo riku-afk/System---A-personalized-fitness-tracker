@@ -1,6 +1,6 @@
 import { useRouter, useSegments } from 'expo-router';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import { formatClock, restRemainingSeconds, type ActiveSession } from '@/features/sessions/logic';
@@ -9,6 +9,7 @@ import { useAuthStore } from '@/store/auth';
 import { selectActiveSession, useSessionStore } from '@/store/session';
 import { useTabBarStore } from '@/store/tabBar';
 import { featurePanel, radius, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 const BAR_HEIGHT = 58;
 const GAP = spacing.sm;
@@ -67,7 +68,7 @@ function Bar({
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom }]}>
-      <Pressable
+      <PressableScale
         accessibilityRole="button"
         accessibilityLabel={`Resume ${session.title} workout`}
         accessibilityHint={`${elapsed} elapsed, ${done} of ${total} sets done`}
@@ -97,7 +98,7 @@ function Bar({
             { backgroundColor: colors.primary, width: `${total ? (done / total) * 100 : 0}%` },
           ]}
         />
-      </Pressable>
+      </PressableScale>
     </View>
   );
 }

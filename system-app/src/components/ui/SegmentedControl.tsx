@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
 import { fontFamilies, minTouchTarget, radius, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 export interface SegmentedControlProps<T extends string> {
   label: string;
@@ -44,7 +45,7 @@ export function SegmentedControl<T extends string>({
         {options.map((option) => {
           const selected = option.value === value;
           return (
-            <Pressable
+            <PressableScale
               key={option.value}
               accessibilityRole="radio"
               accessibilityLabel={option.label}
@@ -67,7 +68,7 @@ export function SegmentedControl<T extends string>({
               >
                 {option.label}
               </Text>
-            </Pressable>
+            </PressableScale>
           );
         })}
       </View>

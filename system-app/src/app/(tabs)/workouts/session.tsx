@@ -1,6 +1,6 @@
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ScrollView, StyleSheet, View } from 'react-native';
 
 import {
   Button,
@@ -12,6 +12,8 @@ import {
   Screen,
   Text,
 } from '@/components/ui';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { RiseIn } from '@/components/ui/RiseIn';
 import { ScreenScrollContext, useScrollKeeper } from '@/components/ui/Screen';
 import { ExerciseEditorModal } from '@/features/plan/components/ExerciseEditorModal';
 import { ExercisePickerModal } from '@/features/plan/components/ExercisePickerModal';
@@ -42,6 +44,7 @@ import {
   toggleSetDone,
   updateSet,
 } from '@/features/sessions/logic';
+import { haptics } from '@/lib/haptics';
 import { WORKOUTS_HREF } from '@/lib/routes';
 import { MAX_SESSION_EXERCISES } from '@/lib/schemas';
 import { useNow } from '@/lib/useNow';
@@ -51,6 +54,7 @@ import { useRewardStore } from '@/store/reward';
 import { selectActiveSession, useSessionHydrated, useSessionStore } from '@/store/session';
 import { useSessionsStore } from '@/store/sessions';
 import { radius, spacing, useTheme } from '@/theme';
+import { motion } from '@/theme/motion';
 
 type Dialog = 'finish' | 'discard' | null;
 
@@ -231,10 +235,12 @@ export default function WorkoutSessionScreen() {
           {...scrollProps}
         >
           {exercises.length === 0 ? (
-            <Card>
-              <Text variant="heading">Empty workout</Text>
-              <Text color="textSecondary">Add an exercise to start logging sets.</Text>
-            </Card>
+            <RiseIn rise={motion.enter.rise} ms={motion.enter.ms}>
+              <Card>
+                <Text variant="heading">Empty workout</Text>
+                <Text color="textSecondary">Add an exercise to start logging sets.</Text>
+              </Card>
+            </RiseIn>
           ) : null}
 
           {exercises.map((exercise, index) => (
@@ -269,7 +275,10 @@ export default function WorkoutSessionScreen() {
                 const next = useSessionStore
                   .getState()
                   .session?.exercises.find((e) => e.key === exercise.key);
-                afterTick(exercise.key, !!next && isExerciseDone(next));
+                const nowDone = !!next && isExerciseDone(next);
+                if (nowDone) haptics.success();
+                else haptics.tap();
+                afterTick(exercise.key, nowDone);
               }}
               onAddSet={() => update((s) => addSet(s, exercise.key))}
               onRemoveSet={(i) => update((s) => removeSet(s, exercise.key, i))}
@@ -285,13 +294,15 @@ export default function WorkoutSessionScreen() {
           ))}
 
           {exercises.length > 0 && firstOpen === null ? (
-            <Card accessibilityLiveRegion="polite">
-              <Text variant="heading">All exercises done</Text>
-              <Text color="textSecondary">Add another exercise, or finish your workout.</Text>
-            </Card>
+            <RiseIn rise={motion.enter.rise} ms={motion.enter.ms}>
+              <Card accessibilityLiveRegion="polite">
+                <Text variant="heading">All exercises done</Text>
+                <Text color="textSecondary">Add another exercise, or finish your workout.</Text>
+              </Card>
+            </RiseIn>
           ) : null}
 
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
             accessibilityLabel="Add exercise"
             onPress={() => setPicking(true)}
@@ -301,7 +312,7 @@ export default function WorkoutSessionScreen() {
             <Text variant="label" color="textSecondary">
               Add exercise
             </Text>
-          </Pressable>
+          </PressableScale>
           <Button title="Discard workout" variant="ghost" onPress={() => setDialog('discard')} />
         </ScrollView>
       </ScreenScrollContext.Provider>

@@ -1,8 +1,11 @@
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
+import { useModalPresence } from '@/components/ui/useModalPresence';
 import { radius, spacing, useTheme } from '@/theme';
+import { motion } from '@/theme/motion';
 
 export interface ConfirmDialogProps {
   visible: boolean;
@@ -30,19 +33,37 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const { colors } = useTheme();
+  const { present, progress } = useModalPresence(visible);
+  // The backdrop fades; the dialog fades and grows a little. Opacity and scale only.
+  const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
+  const dialogStyle = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [
+      { scale: motion.modal.dialogFrom + (1 - motion.modal.dialogFrom) * progress.value },
+    ],
+  }));
+
+  if (!present) return null;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <View style={[styles.center, { backgroundColor: colors.overlay }]}>
+    <Modal visible transparent animationType="none" onRequestClose={onCancel}>
+      <View style={styles.center}>
+        <Animated.View
+          style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }, backdropStyle]}
+        />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={cancelLabel}
           style={StyleSheet.absoluteFill}
           onPress={onCancel}
         />
-        <View
+        <Animated.View
           accessibilityViewIsModal
-          style={[styles.dialog, { backgroundColor: colors.surface, borderColor: colors.border }]}
+          style={[
+            styles.dialog,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+            dialogStyle,
+          ]}
         >
           <Text variant="heading" accessibilityRole="header">
             {title}
@@ -57,7 +78,7 @@ export function ConfirmDialog({
               loading={loading}
             />
           </View>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

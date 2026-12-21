@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { AnatomyMap } from '@/components/AnatomyMap';
 import { Pip } from '@/components/Pip';
@@ -34,6 +34,7 @@ import { HISTORY_HREF } from '@/lib/routes';
 import { useAuthStore } from '@/store/auth';
 import { usePlanStore } from '@/store/plan';
 import { radius, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 const SIDE_OPTIONS = [
   { value: 'front', label: 'Front' },
@@ -200,7 +201,7 @@ function DayDetails({
               {`${day.exercises.length} ${day.exercises.length === 1 ? 'exercise' : 'exercises'} · ${sets} sets · ~${estimatedMinutes(sets)} min`}
             </Text>
           </View>
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
             accessibilityLabel="Edit day"
             onPress={onEdit}
@@ -210,7 +211,7 @@ function DayDetails({
             <Text variant="label" color="primary">
               Edit
             </Text>
-          </Pressable>
+          </PressableScale>
         </View>
 
         {running ? (
@@ -322,7 +323,7 @@ function MuscleFocus({
         <Text variant="heading" accessibilityRole="header">
           Muscle focus
         </Text>
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel="Week coverage"
           onPress={onOpenCoverage}
@@ -333,7 +334,7 @@ function MuscleFocus({
             Week coverage
           </Text>
           <Glyph name="chevronRight" size={14} color={colors.primary} />
-        </Pressable>
+        </PressableScale>
       </View>
 
       <View style={styles.chips}>

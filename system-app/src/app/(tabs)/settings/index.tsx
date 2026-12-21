@@ -2,10 +2,11 @@ import { MyAvatar } from '@/features/avatars/components/MyAvatar';
 import { playSfx } from '@/features/sound/sfx';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import Constants from 'expo-constants';
 
+import { PressableScale } from '@/components/ui/PressableScale';
 import { Card, Screen, ScreenHeader, SegmentedControl, Text } from '@/components/ui';
 import { levelProgress } from '@/features/gamification/levels';
 import { getCurrentUser, hasPasswordLogin, signOutUser } from '@/features/auth/api';
@@ -149,14 +150,14 @@ export default function SettingsScreen() {
             {`Level ${level.level} · ${xp.toLocaleString('en-US')} XP`}
           </Text>
         </View>
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel="Edit profile"
           onPress={() => router.push(SETTINGS_PROFILE_HREF)}
           style={[styles.editPill, { backgroundColor: colors.surfaceAlt }]}
         >
           <Text style={styles.editText}>Edit</Text>
-        </Pressable>
+        </PressableScale>
       </Card>
 
       {guest ? <GuestNotice /> : null}

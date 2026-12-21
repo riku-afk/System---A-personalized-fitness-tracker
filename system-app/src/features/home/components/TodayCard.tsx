@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
 import { Pip } from '@/components/Pip';
@@ -11,6 +11,7 @@ import { DAY_LABELS, type DayKey } from '@/lib/dates';
 import { MUSCLES, MUSCLE_GROUPS } from '@/lib/muscles';
 import type { PlanDay } from '@/lib/schemas';
 import { featurePanel, minTouchTarget, radius, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 export interface TodayCardProps {
   state: TodayState;
@@ -270,14 +271,14 @@ export function TodayCard({
             <View style={styles.ctaMain}>
               <Button title="Start workout" variant="inverse" onPress={onStart} />
             </View>
-            <Pressable
+            <PressableScale
               accessibilityRole="button"
               accessibilityLabel="Preview exercises"
               onPress={() => setPreviewing(true)}
               style={({ pressed }) => [styles.preview, pressed && styles.pressed]}
             >
               <Glyph name="list" size={22} color={featurePanel.text} />
-            </Pressable>
+            </PressableScale>
           </View>
           <PreviewSheet
             day={day}

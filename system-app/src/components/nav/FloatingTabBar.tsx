@@ -1,12 +1,13 @@
 import { BundledImage } from '@/components/BundledImage';
 import type { Tabs } from 'expo-router';
 import { useEffect, useState, type ComponentProps } from 'react';
-import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
 import { useKeyboardVisible } from '@/lib/useKeyboardVisible';
 import { useTabBarStore } from '@/store/tabBar';
 import { minTouchTarget, radius, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
@@ -95,7 +96,7 @@ export function FloatingTabBar({
           };
 
           return (
-            <Pressable
+            <PressableScale
               key={route.key}
               accessibilityRole="tab"
               accessibilityLabel={label}
@@ -125,7 +126,7 @@ export function FloatingTabBar({
               >
                 {label}
               </Text>
-            </Pressable>
+            </PressableScale>
           );
         })}
       </View>

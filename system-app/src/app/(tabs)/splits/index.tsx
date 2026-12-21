@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import {
   Button,
@@ -45,6 +45,7 @@ import { usePlanStore } from '@/store/plan';
 import { useSplitDraft } from '@/store/splitDraft';
 import { useVotesStore } from '@/store/votes';
 import { radius, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 type Tab = 'presets' | 'community' | 'mine';
 
@@ -229,7 +230,7 @@ export default function SplitsScreen() {
       ) : null}
 
       {tab === 'mine' && !guest ? (
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel="Create a split"
           onPress={createSplit}
@@ -239,7 +240,7 @@ export default function SplitsScreen() {
           <Text variant="label" color="textSecondary">
             Build your own split
           </Text>
-        </Pressable>
+        </PressableScale>
       ) : null}
 
       {tab !== 'presets' && !guest ? (

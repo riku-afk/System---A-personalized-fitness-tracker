@@ -1,9 +1,10 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import type { WeekPlan } from '@/features/plan/anatomy';
 import { DAY_KEYS, DAY_LABELS, type DayKey } from '@/lib/dates';
 import { radius, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 export interface WeekStripProps {
   plan: WeekPlan;
@@ -44,7 +45,7 @@ export function WeekStrip({ plan, selected, today, onSelect, dates }: WeekStripP
         const ink = isSelected ? colors.onPrimary : colors.text;
         const muted = isSelected ? colors.onPrimary : colors.textSecondary;
         return (
-          <Pressable
+          <PressableScale
             key={key}
             accessibilityRole="tab"
             accessibilityLabel={`${DAY_LABELS[key].long}${isToday ? ', today' : ''}, ${describeDay(day)}`}
@@ -80,7 +81,7 @@ export function WeekStrip({ plan, selected, today, onSelect, dates }: WeekStripP
                     : { borderColor: 'transparent' },
               ]}
             />
-          </Pressable>
+          </PressableScale>
         );
       })}
     </View>

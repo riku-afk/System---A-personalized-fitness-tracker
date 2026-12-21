@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View, Pressable } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, Screen, Text } from '@/components/ui';
 import { Avatar } from '@/features/avatars/components/Avatar';
@@ -20,6 +20,7 @@ import { useAuthStore } from '@/store/auth';
 import { useAvatarId } from '@/store/avatar';
 import { useOnboardingStore } from '@/store/onboarding';
 import { radius, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 /**
  * The walkthrough after registering: who the user is, what best describes them, and a
@@ -152,7 +153,7 @@ function LevelCard({
   const { colors } = useTheme();
   const copy = LEVEL_COPY[level];
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="radio"
       accessibilityState={{ selected }}
       accessibilityLabel={`${copy.label}. ${copy.tagline}. ${copy.summary}`}
@@ -189,7 +190,7 @@ function LevelCard({
           </Text>
         ))}
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 

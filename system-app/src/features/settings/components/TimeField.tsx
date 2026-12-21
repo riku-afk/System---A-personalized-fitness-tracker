@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui';
 import {
@@ -8,6 +8,7 @@ import {
   shiftReminderTime,
 } from '@/features/settings/reminders';
 import { fontFamilies, minTouchTarget, spacing, useTheme } from '@/theme';
+import { PressableScale } from '@/components/ui/PressableScale';
 
 export interface TimeFieldProps {
   label: string;
@@ -36,7 +37,7 @@ export function TimeField({ label, value, onChange, disabled = false }: TimeFiel
   const step = (minutes: number) => onChange(formatReminderTime(shiftReminderTime(time, minutes)));
 
   const button = (item: (typeof STEPS)[number]) => (
-    <Pressable
+    <PressableScale
       key={item.minutes}
       accessibilityRole="button"
       accessibilityLabel={item.spoken}
@@ -48,7 +49,7 @@ export function TimeField({ label, value, onChange, disabled = false }: TimeFiel
       <Text variant="label" style={styles.stepText}>
         {item.short}
       </Text>
-    </Pressable>
+    </PressableScale>
   );
 
   return (
